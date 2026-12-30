@@ -23,7 +23,7 @@ This plan is the source of truth for the Android SSH agent. See the [restart han
 
 ## Current checkpoint · 2026-12-30
 
-G4's approval/signing implementation and main Waydroid acceptance flow have now been exercised, including security-review fixes in `01c6373`. A follow-up review found additional canonical-hop-key and replay-cache-limit items; fixes are in progress. G4 remains pending final verification, visual screenshot inspection, and independent review of the follow-up changes.
+G4's approval/signing implementation and main Waydroid acceptance flow have now been exercised, including security-review fixes in `01c6373` and `e658bf9`. The canonical-hop-key and replay-cache-limit fixes are committed and tested; the replay-cache test was strengthened to exercise the production cache directly. Independent review remains pending. G4 remains pending final verification, visual screenshot inspection, and review of the follow-up changes.
 
 **Verified so far:**
 
@@ -32,7 +32,7 @@ G4's approval/signing implementation and main Waydroid acceptance flow have now 
 - `scripts/lab-waydroid-test.sh` completed twice in fresh disposable lab runs. Both runs passed direct approval/signing, unbound authentication and wrong-host rejection without a prompt, denial, disconnect cancellation, timeout without signing, concurrent-client isolation, a real stock-SSH forwarded hop, and process-restart key rotation. Both ended with `SSH lab stopped.`
 - The G3 `lab-test` regression passed: direct and workstation fixture logins succeeded, and the destination-constrained agent rejected the workstation as a destination.
 - Teardown spot-check found no ADB reverse mappings, lab runtime directories, lab listeners, or lab processes.
-- `git diff --check` passed before the latest follow-up edits. The initial G4 implementation and checkpoint are committed in `5a6c103` and follow-up documentation commits; the first security-review fixes are committed in `01c6373`. Canonical hop-key validation and replay-cache capacity documentation/tests are currently uncommitted and require verification and independent review.
+- The latest forced lab run passed 16 JVM tests with zero failures. `git diff --check` passed before this run. The initial G4 implementation and checkpoint are committed in `5a6c103` and follow-up documentation commits; the security-review fixes are committed in `01c6373` and `e658bf9`, with the production-cache test-quality correction in the current follow-up. Independent reviews of the security fixes and evidence updates remain pending.
 
 **Resume with these steps, in order:**
 
