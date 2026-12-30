@@ -95,7 +95,7 @@ class LabAgentTest {
         assertTrue(cache.reserve(first))
         assertTrue(!cache.reserve(first))
         repeat(255) { index -> assertTrue(cache.reserve(ByteArray(32) { (index + 11).toByte() })) }
-        val freshAtCapacity = ByteArray(32) { 0x7f.toByte() }
+        val freshAtCapacity = ByteArray(32) { it.toByte() }
         assertTrue(!cache.reserve(freshAtCapacity))
     }
 
