@@ -1,0 +1,123 @@
+package dev.droid007.lab
+
+import com.hierynomus.sshj.signature.SignatureEdDSA
+import dev.droid007.approval.VerifiedIdentity
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
+import net.schmizz.sshj.common.Buffer
+import net.schmizz.sshj.common.SecurityUtils
+import net.schmizz.sshj.signature.SignatureECDSA
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LabAgentTest {
+    private val host = hostKey()
+    private val hop = hostKey()
+    private val signer = KeyPairGenerator.getInstance("EC").apply {
+        initialize(ECGenParameterSpec("secp256r1"))
+    }.generateKeyPair()
+    private val session = ByteArray(32) { 1 }
+    private val forwardingSession = ByteArray(32) { 2 }
+    private val target = LabTarget(VerifiedIdentity("target", "qa", "fixture"), blob(host), blob(hop))
+    private val agent = LabAgent(signer, target) { true }
+
+    @Test
+    fun signsTheExactHostBoundPayloadOnlyOnce() {
+        assertReply(6, agent.accept(bind(host, session)))
+        val request = signRequest()
+        val approved = agent.accept(request) as AgentAction.Confirm
+        val response = Buffer.PlainBuffer(agent.sign(approved))
+        assertEquals(14, response.readByte().toInt())
+        val verifier = SignatureECDSA.Factory256().create()
+        verifier.initVerify(signer.public)
+        verifier.update(approved.payload)
+        assertTrue(verifier.verify(response.readStringAsBytes()))
+        assertEquals(0, response.available())
+        assertReply(5, agent.accept(request))
+    }
+
+    @Test
+    fun rejectsAlteredUsernameSessionDestinationAndUnboundAuthentication() {
+        assertReply(5, agent.accept(signRequest()))
+        assertReply(6, agent.accept(bind(host, session)))
+        assertReply(5, agent.accept(signRequest(username = "other")))
+        assertReply(5, agent.accept(signRequest(sessionId = forwardingSession)))
+        assertReply(5, agent.accept(signRequest(hostBlob = blob(hop))))
+        assertReply(5, agent.accept(signRequest(method = "publickey")))
+        assertTrue(agent.accept(signRequest()) is AgentAction.Confirm)
+    }
+
+    @Test
+    fun checksBindSignatureAndAllowsOnlyTheEnrolledHop() {
+        assertReply(28, agent.accept(bind(host, session, signedBy = hop)))
+        assertReply(28, agent.accept(bind(host, forwardingSession, forwarding = true)))
+        assertReply(6, agent.accept(bind(hop, forwardingSession, forwarding = true)))
+        assertReply(28, agent.accept(bind(hop, session, forwarding = true)))
+        assertReply(28, agent.accept(bind(host, forwardingSession)))
+        assertReply(6, agent.accept(bind(host, session)))
+        assertTrue((agent.accept(signRequest()) as AgentAction.Confirm).forwarded)
+    }
+
+    @Test
+    fun rejectsReplayedSessionsAcrossAgentConnections() {
+        val seen = mutableSetOf<String>()
+        val reserve = { id: ByteArray -> seen.add(id.joinToString(",")) }
+        val first = LabAgent(signer, target, reserve)
+        val second = LabAgent(signer, target, reserve)
+
+        assertReply(6, first.accept(bind(host, session)))
+        assertReply(28, second.accept(bind(host, session)))
+        assertReply(28, first.accept(bind(host, forwardingSession)))
+        assertReply(6, second.accept(bind(host, forwardingSession)))
+    }
+
+    @Test
+    fun failsClosedOnUnknownKeyManagementAndMalformedFrames() {
+        assertReply(5, agent.accept(byteArrayOf(17)))
+        assertReply(5, agent.accept(byteArrayOf(19)))
+        assertReply(5, agent.accept(byteArrayOf()))
+        assertReply(5, agent.accept(byteArrayOf(11, 0)))
+        assertReply(5, agent.accept(byteArrayOf(27, 0)))
+    }
+
+    private fun signRequest(
+        username: String = "qa",
+        sessionId: ByteArray = session,
+        hostBlob: ByteArray = target.hostKey,
+        method: String = "publickey-hostbound-v00@openssh.com",
+    ): ByteArray {
+        val payload = Buffer.PlainBuffer().putString(sessionId).putByte(50)
+            .putString(username).putString("ssh-connection").putString(method).putBoolean(true)
+            .putString("ecdsa-sha2-nistp256").putString(blob(signer)).putString(hostBlob)
+        return Buffer.PlainBuffer().putByte(13).putString(blob(signer)).putString(payload.compactData)
+            .putUInt32(0).compactData
+    }
+
+    private fun bind(
+        key: KeyPair,
+        id: ByteArray,
+        forwarding: Boolean = false,
+        signedBy: KeyPair = key,
+    ): ByteArray {
+        val signature = SignatureEdDSA.Factory().create()
+        signature.initSign(signedBy.private)
+        signature.update(id)
+        return Buffer.PlainBuffer().putByte(27).putString("session-bind@openssh.com")
+            .putString(blob(key)).putString(id).putSignature("ssh-ed25519", signature.encode(signature.sign()))
+            .putBoolean(forwarding).compactData
+    }
+
+    private fun assertReply(code: Byte, action: AgentAction) {
+        assertArrayEquals(byteArrayOf(code), (action as AgentAction.Reply).payload)
+    }
+
+    private fun blob(key: KeyPair): ByteArray = Buffer.PlainBuffer().putPublicKey(key.public).compactData
+
+    private fun hostKey(): KeyPair {
+        check(SecurityUtils.isBouncyCastleRegistered())
+        return KeyPairGenerator.getInstance("Ed25519", "BC").generateKeyPair()
+    }
+}

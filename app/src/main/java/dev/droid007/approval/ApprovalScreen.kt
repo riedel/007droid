@@ -109,4 +109,5 @@ private fun VerifiedRequest(identity: VerifiedIdentity) {
     Text(stringResource(R.string.approval_host, identity.host))
     Text(stringResource(R.string.approval_username, identity.username))
     Text(stringResource(R.string.approval_fingerprint, identity.fingerprint))
+    identity.hop?.let { Text(stringResource(R.string.approval_hop, it)) }
 }

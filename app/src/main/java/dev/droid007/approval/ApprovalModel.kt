@@ -5,7 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 
-internal data class VerifiedIdentity(val host: String, val username: String, val fingerprint: String)
+internal data class VerifiedIdentity(
+    val host: String,
+    val username: String,
+    val fingerprint: String,
+    val hop: String? = null,
+)
 
 internal data class ApprovalRequest(
     val id: Long,
@@ -29,11 +34,12 @@ internal class ApprovalModel(private val nowMillis: () -> Long) : ViewModel() {
 
     private var nextId = 0L
 
-    fun receive(identity: VerifiedIdentity, reportedCaller: String?, lifetimeMillis: Long) {
+    fun receive(identity: VerifiedIdentity, reportedCaller: String?, lifetimeMillis: Long): Long {
         require(lifetimeMillis > 0)
         state = ApprovalState.Pending(
             ApprovalRequest(++nextId, identity, reportedCaller, nowMillis() + lifetimeMillis),
         )
+        return nextId
     }
 
     fun decide(id: Long, approve: Boolean) {
@@ -46,6 +52,13 @@ internal class ApprovalModel(private val nowMillis: () -> Long) : ViewModel() {
         (request.deadlineMillis - nowMillis()).coerceAtLeast(0)
 
     fun expire(id: Long) = finish(id, ApprovalResult.Expired)
+
+    /** Ends a pending request when the caller's timeout fired, even if monotonic clocks disagree slightly. */
+    fun expireAfterTimeout(id: Long) {
+        val request = (state as? ApprovalState.Pending)?.request ?: return
+        if (request.id != id) return
+        state = ApprovalState.Finished(ApprovalResult.Expired)
+    }
 
     private fun finish(id: Long, result: ApprovalResult) {
         val request = (state as? ApprovalState.Pending)?.request ?: return

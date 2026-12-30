@@ -40,7 +40,7 @@ port_after() {
 }
 
 server_config() {
-    local role=$1 port=$2 forwarding=$3 marker=$4
+    local role=$1 port=$2 forwarding=$3 agent_forwarding=$4
     # OpenSSH applies remote TCP forwarding's admin ACL to Unix forwards too.
     # Permit the Unix socket, but restrict TCP binds to one reserved loopback port.
     cat <<EOF
@@ -57,15 +57,15 @@ KbdInteractiveAuthentication no
 PermitRootLogin no
 PermitUserRC no
 PermitTTY no
-AllowAgentForwarding no
+AllowAgentForwarding $agent_forwarding
 AllowTcpForwarding $forwarding
 AllowStreamLocalForwarding $forwarding
 GatewayPorts no
 PermitListen 127.0.0.1:1
 StreamLocalBindMask 0177
 X11Forwarding no
-LoginGraceTime 10
-ForceCommand printf '$marker\n'
+LoginGraceTime 35
+ForceCommand "$BASH" "$lab/$role.command" "$(command -v ssh)"
 EOF
 }
 
@@ -129,8 +129,16 @@ supervise() {
     printf 'restrict %s\n' "$(< "$lab/client-signing.pub")" > "$lab/target.authorized"
     printf 'workstation %s\ntarget %s\n' "$(< "$lab/workstation.host.pub")" \
         "$(< "$lab/target.host.pub")" > "$lab/known_hosts"
-    server_config workstation "$port_workstation" remote G3_WORKSTATION_OK > "$lab/workstation.config"
-    server_config target "$port_target" no G3_TARGET_OK > "$lab/target.config"
+    server_config workstation "$port_workstation" remote yes > "$lab/workstation.config"
+    server_config target "$port_target" no no > "$lab/target.config"
+    printf "printf 'G3_TARGET_OK\\\\n'\n" > "$lab/target.command"
+    cat > "$lab/workstation.command" <<'EOF'
+if [[ "${SSH_ORIGINAL_COMMAND:-}" == check-forwarded-hop && -S "${SSH_AUTH_SOCK:-}" ]]; then
+    lab=${0%/*}
+    exec "$1" -F "$lab/ssh_config" -o "IdentityAgent=$SSH_AUTH_SOCK" -i "$lab/android-signing.pub" target check
+fi
+printf 'G3_WORKSTATION_OK\n'
+EOF
     cat > "$lab/ssh_config" <<EOF
 Host workstation
     HostName 127.0.0.1

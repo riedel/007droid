@@ -1,6 +1,7 @@
 package dev.droid007.lab
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -8,30 +9,46 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.droid007.approval.ApprovalModel
+import dev.droid007.approval.ApprovalResult
+import dev.droid007.approval.ApprovalScreen
+import dev.droid007.approval.ApprovalState
+import dev.droid007.approval.VerifiedIdentity
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.IOException
 import java.security.KeyPairGenerator
+import java.security.MessageDigest
+import java.security.PublicKey
 import java.security.spec.ECGenParameterSpec
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.KeyType
 import net.schmizz.sshj.connection.channel.forwarded.AbstractForwardedChannel
 
 class LabActivity : ComponentActivity() {
-    private val lab by viewModels<LabProbe>()
+    private val lab by viewModels<LabConnection>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,20 +58,29 @@ class LabActivity : ComponentActivity() {
             intent.getStringExtra("fingerprint").orEmpty(),
             intent.getStringExtra("socket").orEmpty(),
         )
-        val output = checkNotNull(getExternalFilesDir(null)).resolve("transport.pub")
-        output.writeText(lab.publicCredential + "\n")
+        val target = lab.target(
+            endpoint.username,
+            intent.getStringExtra("targetHostKey"),
+            intent.getStringExtra("hopHostKey"),
+        )
+        val output = checkNotNull(getExternalFilesDir(null))
+        output.resolve("transport.pub").writeText(publicKeyLine(LabKeys.credential.public) + "\n")
+        output.resolve("signing.pub").writeText(publicKeyLine(LabKeys.signer.public) + "\n")
         setContent {
             MaterialTheme {
-                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Disposable SSH lab")
-                    Text(lab.status)
-                    Button(
-                        onClick = { lab.connect(endpoint) },
-                        enabled = endpoint.port in 1024..65535 && endpoint.username.isNotEmpty() &&
-                            endpoint.fingerprint.startsWith("SHA256:") && endpoint.socket.startsWith("/") &&
-                            !lab.started,
-                    ) {
-                        Text("Connect lab tunnel")
+                Surface {
+                    ApprovalScreen(lab.approvals.state, lab::decide, notice = "Disposable SSH lab") {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(lab.status)
+                            Button(
+                                onClick = { if (target != null) lab.connect(endpoint, target) },
+                                enabled = target != null && endpoint.port in 1024..65535 &&
+                                    endpoint.username.isNotEmpty() && endpoint.fingerprint.startsWith("SHA256:") &&
+                                    endpoint.socket.endsWith("/android.sock") && !lab.started,
+                            ) {
+                                Text("Connect lab tunnel")
+                            }
+                        }
                     }
                 }
             }
@@ -62,14 +88,32 @@ class LabActivity : ComponentActivity() {
     }
 }
 
-internal class LabProbe : ViewModel() {
-    private val credential = KeyPairGenerator.getInstance("EC").apply {
+private object LabKeys {
+    val credential = newKey()
+    val signer = newKey()
+    private val seenSessions = mutableSetOf<String>()
+
+    @Synchronized
+    fun reserveSession(session: ByteArray): Boolean =
+        seenSessions.size < 256 && seenSessions.add(Base64.encodeToString(session, Base64.NO_WRAP))
+
+    private fun newKey() = KeyPairGenerator.getInstance("EC").apply {
         initialize(ECGenParameterSpec("secp256r1"))
     }.generateKeyPair()
+}
 
-    val publicCredential = "${KeyType.fromKey(credential.public)} ${
-        Base64.encodeToString(Buffer.PlainBuffer().putPublicKey(credential.public).compactData, Base64.NO_WRAP)
-    }"
+private fun publicKeyLine(key: PublicKey): String =
+    "${KeyType.fromKey(key)} ${Base64.encodeToString(publicKeyBlob(key), Base64.NO_WRAP)}"
+
+private fun publicKeyBlob(key: PublicKey): ByteArray = Buffer.PlainBuffer().putPublicKey(key).compactData
+
+private const val APPROVAL_MILLIS = 20_000L
+
+internal class LabConnection : ViewModel() {
+    val approvals = ApprovalModel(SystemClock::elapsedRealtime)
+    private val channels = Semaphore(8)
+    private data class Decision(val requestId: Long, val answer: CompletableDeferred<Boolean>)
+    private var decision: Decision? = null
 
     var status by mutableStateOf("Waiting for lab enrollment")
         private set
@@ -77,7 +121,18 @@ internal class LabProbe : ViewModel() {
         private set
     private var transport: LabTransport? = null
 
-    fun connect(endpoint: LabEndpoint) {
+    fun target(username: String, hostKey: String?, hopKey: String?): LabTarget? {
+        val blob = decodeKey(hostKey) ?: return null
+        val hop = if (hopKey == null) null else decodeKey(hopKey) ?: return null
+        val hash = MessageDigest.getInstance("SHA-256").digest(publicKeyBlob(LabKeys.signer.public))
+        val fingerprint = "SHA256:" + Base64.encodeToString(hash, Base64.NO_WRAP or Base64.NO_PADDING)
+        return LabTarget(VerifiedIdentity("target (lab)", username, fingerprint), blob, hop)
+    }
+
+    private fun decodeKey(key: String?): ByteArray? =
+        key?.takeIf { it.length <= 512 }?.let { runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull() }
+
+    fun connect(endpoint: LabEndpoint, target: LabTarget) {
         if (started) return
         started = true
         status = "Connecting"
@@ -86,13 +141,14 @@ internal class LabProbe : ViewModel() {
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    tunnel.connect(endpoint, credential) { channel ->
-                        viewModelScope.launch(Dispatchers.IO) { serveProbe(channel) }
+                    tunnel.connect(endpoint, LabKeys.credential) { channel ->
+                        viewModelScope.launch(Dispatchers.IO) { serve(channel, target) }
                     }
                 }
                 status = "Remote Unix socket is ready"
             } catch (failure: Exception) {
-                withContext(Dispatchers.IO) { runCatching { tunnel.close() } }
+                withContext(NonCancellable + Dispatchers.IO) { runCatching { tunnel.close() } }
+                if (failure is CancellationException) throw failure
                 Log.w("007droidLab", "Transport connection failed", failure)
                 status = "Lab connection failed: ${failure.javaClass.simpleName}"
                 started = false
@@ -100,22 +156,112 @@ internal class LabProbe : ViewModel() {
         }
     }
 
+    fun decide(id: Long, approve: Boolean) {
+        val active = decision ?: return
+        if (active.requestId != id || active.answer.isCompleted) return
+        approvals.decide(id, approve)
+        val result = (approvals.state as? ApprovalState.Finished)?.result
+        active.answer.complete(result == ApprovalResult.Approved)
+    }
+
     override fun onCleared() {
         val tunnel = transport ?: return
         Thread { runCatching { tunnel.close() } }.start()
     }
 
-    // Transport proof only: the stock client gets an empty list; no signing message is accepted.
-    private fun serveProbe(channel: AbstractForwardedChannel) {
-        channel.use {
-            val input = DataInputStream(it.inputStream)
-            val output = DataOutputStream(it.outputStream)
-            if (input.readInt() == 1 && input.readUnsignedByte() == 11) {
-                output.writeInt(5)
-                output.writeByte(12)
-                output.writeInt(0)
-                output.flush()
+    private suspend fun confirm(identity: VerifiedIdentity, frames: Channel<ByteArray>): Boolean {
+        var acquired: Decision? = null
+        return try {
+            val active = withContext(Dispatchers.Main.immediate) {
+                if (decision != null) return@withContext null
+                Decision(
+                    approvals.receive(identity, reportedCaller = null, lifetimeMillis = APPROVAL_MILLIS),
+                    CompletableDeferred(),
+                ).also {
+                    acquired = it
+                    decision = it
+                }
+            } ?: return false
+            val approved = withTimeoutOrNull(APPROVAL_MILLIS) {
+                select {
+                    frames.onReceiveCatching { false }
+                    active.answer.onAwait { it }
+                }
             }
+            if (approved == null) {
+                withContext(Dispatchers.Main.immediate) { approvals.expireAfterTimeout(active.requestId) }
+            }
+            approved == true
+        } finally {
+            acquired?.let { active ->
+                withContext(NonCancellable + Dispatchers.Main.immediate) {
+                    approvals.cancel(active.requestId)
+                    decision = null
+                }
+            }
+        }
+    }
+
+    private suspend fun serve(channel: AbstractForwardedChannel, target: LabTarget) {
+        try {
+            channel.use {
+                if (!channels.tryAcquire()) return
+                try {
+                    exchange(channel, target)
+                } finally {
+                    channels.release()
+                }
+            }
+        } catch (_: IOException) {
+            // The local SSH client can disconnect at any point in an authentication.
+        }
+    }
+
+    private suspend fun exchange(channel: AbstractForwardedChannel, target: LabTarget) = coroutineScope {
+        val agent = LabAgent(LabKeys.signer, target, LabKeys::reserveSession)
+        val frames = Channel<ByteArray>(capacity = 1)
+        val disconnected = AtomicBoolean()
+        val reader = launch {
+            val input = DataInputStream(channel.inputStream)
+            try {
+                while (true) {
+                    val size = input.readInt()
+                    if (size !in 1..16_384) break
+                    val frame = ByteArray(size)
+                    input.readFully(frame)
+                    frames.send(frame)
+                }
+            } catch (_: IOException) {
+                // EOF must wake a pending approval immediately.
+            } finally {
+                disconnected.set(true)
+                frames.close()
+            }
+        }
+        val output = DataOutputStream(channel.outputStream)
+        try {
+            for (frame in frames) {
+                val action = agent.accept(frame)
+                val response = when (action) {
+                    is AgentAction.Reply -> action.payload
+                    is AgentAction.Confirm -> {
+                        val hop = if (action.forwarded) "workstation (lab)" else null
+                        if (confirm(target.identity.copy(hop = hop), frames) && !disconnected.get()) {
+                            agent.sign(action)
+                        } else {
+                            agentFailure
+                        }
+                    }
+                }
+                if (disconnected.get()) break
+                output.writeInt(response.size)
+                output.write(response)
+                output.flush()
+                if (action is AgentAction.Confirm) break
+            }
+        } finally {
+            reader.cancel()
+            channel.close()
         }
     }
 }
