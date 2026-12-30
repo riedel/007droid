@@ -10,6 +10,11 @@ let
     platforms-android-35
     system-images-android-35-default-x86-64
   ]);
+  waydroidWorkflow = pkgs.writeShellApplication {
+    name = "007droid-waydroid";
+    runtimeInputs = [ sdk pkgs.waydroid pkgs.coreutils pkgs.gawk pkgs.gnugrep pkgs.iproute2 ];
+    text = builtins.readFile ./scripts/waydroid.sh;
+  };
 in
 
 {
@@ -45,4 +50,26 @@ in
 
   scripts.doctor.exec = builtins.readFile ./scripts/doctor.sh;
   scripts.avd-start.exec = builtins.readFile ./scripts/avd-start.sh;
+  scripts.build-debug.exec = ''
+    cd "$DEVENV_ROOT" || exit
+    exec ./gradlew :app:assembleDebug "$@"
+  '';
+
+  profiles.waydroid.module = {
+    packages = [ pkgs.waydroid pkgs.weston ];
+    env.WAYLAND_DISPLAY = "waydroid-${builtins.substring 0 12 (builtins.hashString "sha256" config.devenv.root)}";
+
+    scripts.waydroid-check.exec = "exec ${lib.getExe waydroidWorkflow} check";
+    scripts.waydroid-deploy.exec = "exec ${lib.getExe waydroidWorkflow} deploy";
+    scripts.waydroid-shot.exec = "exec ${lib.getExe waydroidWorkflow} shot";
+
+    scripts.waydroid-display.exec = ''
+      set -eu
+      if [[ -z "''${XDG_RUNTIME_DIR:-}" || ! -d "$XDG_RUNTIME_DIR" || ! -O "$XDG_RUNTIME_DIR" ]]; then
+        printf 'Waydroid needs a user-owned XDG_RUNTIME_DIR for its Wayland socket.\n' >&2
+        exit 1
+      fi
+      exec weston --backend=headless --renderer=pixman --socket="$WAYLAND_DISPLAY" --idle-time=0
+    '';
+  };
 }
