@@ -28,15 +28,24 @@ restore() {
     device settings put system font_scale 1.0
     device wm size reset
     device wm density reset
-    device settings delete system font_scale >&2
-    if [[ "$(device settings get system font_scale)" == 1.0 ]]; then
-        device settings delete system font_scale >&2
-    fi
-    if [[ "$(display)" != "$original" ]]; then
-        echo "Could not restore the display on $serial. Original settings: $original" >&2
-        exit 1
-    fi
-    echo "Restored Waydroid display: $original" >&2
+    local stable=0 current attempt
+    for ((attempt=0; attempt<10; attempt++)); do
+        current=$(display)
+        if [[ "$current" == "$original" ]]; then
+            if (( ++stable == 3 )); then
+                echo "Restored Waydroid display: $original" >&2
+                return
+            fi
+        else
+            stable=0
+            if [[ "${current##*$'\n'}" == 1.0 || "${current##*$'\n'}" == "$scale" ]]; then
+                device settings delete system font_scale >&2
+            fi
+        fi
+        sleep .3
+    done
+    echo "Could not restore the display on $serial. Original settings: $original" >&2
+    exit 1
 }
 trap restore EXIT
 trap 'exit 1' HUP INT TERM
