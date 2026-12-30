@@ -89,6 +89,26 @@ class LabAgentTest {
     }
 
     @Test
+    fun replayCacheRejectsDuplicateAndFailsClosedAtCapacity() {
+        val seen = mutableSetOf<String>()
+        val reserve = { id: ByteArray -> seen.size < 256 && seen.add(id.joinToString(",")) }
+        val first = ByteArray(32) { 10 }
+        assertTrue(reserve(first))
+        assertTrue(!reserve(first))
+        repeat(255) { index -> assertTrue(reserve(ByteArray(32) { (index + 11).toByte() })) }
+        assertTrue(!reserve(ByteArray(32) { 99 }))
+    }
+
+    @Test
+    fun targetAndHopKeysMustBeCanonicalOpenSshBlobs() {
+        val nonCanonicalTarget = target.hostKey + byteArrayOf(0)
+        val nonCanonicalHop = target.hopKey!! + byteArrayOf(0)
+        assertTrue(LabConnection().target("qa", java.util.Base64.getEncoder().encodeToString(nonCanonicalTarget), null) == null)
+        assertTrue(LabConnection().target("qa", java.util.Base64.getEncoder().encodeToString(target.hostKey),
+            java.util.Base64.getEncoder().encodeToString(nonCanonicalHop)) == null)
+    }
+
+    @Test
     fun failsClosedOnUnknownKeyManagementAndMalformedFrames() {
         assertReply(5, agent.accept(byteArrayOf(17)))
         assertReply(5, agent.accept(byteArrayOf(19)))

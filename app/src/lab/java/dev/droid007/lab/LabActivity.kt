@@ -89,13 +89,15 @@ class LabActivity : ComponentActivity() {
 }
 
 private object LabKeys {
+    private const val MAX_BOUND_SESSIONS = 256
     val credential = newKey()
     val signer = newKey()
     private val seenSessions = mutableSetOf<String>()
 
+    /** Retain IDs for the process lifetime to reject replays; fail closed at the memory cap. */
     @Synchronized
     fun reserveSession(session: ByteArray): Boolean =
-        seenSessions.size < 256 && seenSessions.add(Base64.encodeToString(session, Base64.NO_WRAP))
+        seenSessions.size < MAX_BOUND_SESSIONS && seenSessions.add(Base64.encodeToString(session, Base64.NO_WRAP))
 
     private fun newKey() = KeyPairGenerator.getInstance("EC").apply {
         initialize(ECGenParameterSpec("secp256r1"))
@@ -125,8 +127,7 @@ internal class LabConnection : ViewModel() {
         val blob = decodeKey(hostKey) ?: return null
         val hop = if (hopKey == null) null else decodeKey(hopKey) ?: return null
         initializeLabCryptoProvider()
-        val hostPublicKey = runCatching { Buffer.PlainBuffer(blob).readPublicKey() }.getOrNull() ?: return null
-        if (!publicKeyBlob(hostPublicKey).contentEquals(blob)) return null
+        if (!isCanonicalHostKey(blob) || (hop != null && !isCanonicalHostKey(hop))) return null
         val fingerprint = hostFingerprint(blob) { hash ->
             Base64.encodeToString(hash, Base64.NO_WRAP or Base64.NO_PADDING)
         }
@@ -139,6 +140,11 @@ internal class LabConnection : ViewModel() {
 
     private fun decodeKey(key: String?): ByteArray? =
         key?.takeIf { it.length <= 512 }?.let { runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull() }
+
+    private fun isCanonicalHostKey(blob: ByteArray): Boolean {
+        val publicKey = runCatching { Buffer.PlainBuffer(blob).readPublicKey() }.getOrNull() ?: return false
+        return publicKeyBlob(publicKey).contentEquals(blob)
+    }
 
     fun connect(endpoint: LabEndpoint, target: LabTarget) {
         if (started) return
