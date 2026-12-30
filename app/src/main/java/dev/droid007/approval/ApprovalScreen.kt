@@ -78,18 +78,26 @@ internal fun ApprovalScreen(
                     }
                 }
             }
-            key(request?.id) {
-              BoxWithConstraints(Modifier.widthIn(max = 540.dp).fillMaxSize()) {
-                val scroll = rememberScrollState()
+            BoxWithConstraints(Modifier.widthIn(max = 540.dp).fillMaxSize()) {
+                val scroll = key(request?.id) { rememberScrollState() }
                 val compact = maxHeight < (195 * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
+                val announcement = request?.let {
+                    stringResource(R.string.approval_review_request, it.id, it.identity.username, it.identity.host)
+                }
                 Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
                     Column(
                         Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        ScreenHeading(
+                            stringResource(if (request == null) R.string.keys else R.string.approval_title),
+                            notice,
+                            Modifier.semantics {
+                                liveRegion = LiveRegionMode.Polite
+                                if (announcement != null) stateDescription = announcement
+                            },
+                        )
                         if (request != null) {
-                            ScreenHeading(stringResource(R.string.approval_title), notice,
-                                Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                             VerifiedRequest(request.identity)
                             request.reportedCaller?.let { caller ->
                                 Panel {
@@ -99,7 +107,7 @@ internal fun ApprovalScreen(
                                     Text(caller, style = MaterialTheme.typography.bodyLarge)
                                 }
                             }
-                            if (compact) Decisions { onDecision(request.id, it) }
+                            if (compact) key(request.id) { Decisions { onDecision(request.id, it) } }
                         } else {
                             if (state is ApprovalState.Finished) {
                                 val status = when (state.result) {
@@ -122,16 +130,16 @@ internal fun ApprovalScreen(
                                     }
                                 }
                             }
-                            ScreenHeading(stringResource(R.string.keys), notice)
                             demo()
                         }
                     }
                     if (request != null) {
-                        BackHandler { onDecision(request.id, false) }
-                        if (!compact) Decisions { onDecision(request.id, it) }
+                        key(request.id) {
+                            BackHandler { onDecision(request.id, false) }
+                            if (!compact) Decisions { onDecision(request.id, it) }
+                        }
                     }
                 }
-              }
             }
         }
     }

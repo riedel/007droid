@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">007droid</string>
     <string name="approval_title">SSH sign-in</string>
+    <string name="approval_review_request">Review request %1$d for %2$s at %3$s</string>
     <string name="keys">SSH keys</string>
     <string name="key_label">SSH key</string>
     <string name="latest_key">Recent activity · %1$s</string>

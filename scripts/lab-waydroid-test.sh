@@ -113,8 +113,6 @@ begin_request() {
             if [[ "$scenario" == forwarded ]]; then
                 find_prompt_text "Verified forwarding hop: Pinned SSH hop (lab) · $hop_fingerprint"
             fi
-            find_prompt_text "Approve once"
-            find_prompt_text "Deny"
             return
         fi
     done
@@ -155,10 +153,15 @@ reject_without_prompt() {
 }
 
 assert_no_approval() {
-    if grep -Fq 'text="Approve once"' <<< "$1"; then
+    if grep -Eq 'text="(SSH sign-in|Verified destination|Approve once|Deny)"' <<< "$1"; then
         printf '%s\n' 'An unexpected approval prompt is visible.' >&2
         exit 1
     fi
+}
+
+tap_decision() {
+    find_prompt_text "$1"
+    tap "$snapshot" "$1"
 }
 
 save_approval() {
@@ -171,7 +174,7 @@ save_approval() {
 
 begin_request approved "${client[@]}" target check
 save_approval direct
-tap "$snapshot" 'Approve once'
+tap_decision 'Approve once'
 finish_approved
 printf 'Direct approval: G3_TARGET_OK\n'
 
@@ -182,7 +185,7 @@ assert_no_approval "$snapshot"
 printf 'Unbound authentication and wrong host rejected without a prompt.\n'
 
 begin_request denied "${client[@]}" target check
-tap "$snapshot" Deny
+tap_decision Deny
 finish_rejected
 printf 'Denial: public-key authentication rejected.\n'
 
@@ -204,7 +207,8 @@ printf 'Timeout: public-key authentication rejected without a signature.\n'
 
 begin_request first-client "${client[@]}" target check
 reject_without_prompt concurrent "${client[@]}" target check
-tap "$(tree)" 'Approve once'
+snapshot=$(tree)
+tap_decision 'Approve once'
 finish_approved
 printf 'Concurrent request rejected; the first approval authorized only its original stream.\n'
 
@@ -212,7 +216,7 @@ ssh-keygen -q -t ed25519 -N '' -f "$dir/hop"
 printf 'restrict,agent-forwarding %s\n' "$(< "$dir/hop.pub")" >> "$dir/workstation.authorized"
 SSH_AUTH_SOCK="$dir/android.sock" begin_request forwarded "${client[@]}" -A -i "$dir/hop" workstation check-forwarded-hop
 save_approval forwarded
-tap "$snapshot" 'Approve once'
+tap_decision 'Approve once'
 finish_approved
 printf 'Stock SSH agent forwarding through the workstation: G3_TARGET_OK\n'
 

@@ -14,6 +14,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -27,12 +29,36 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.droid007.MainActivity
 import org.junit.Rule
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ApprovalScreenTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun liveHeadingUpdatesForNewAndReplacementRequests() {
+        val model = ApprovalModel { 0L }
+        compose.activityRule.scenario.onActivity {
+            it.setContent { ApprovalTheme { ApprovalScreen(model.state, model::decide) } }
+        }
+        val home = compose.onNodeWithText("SSH keys").fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Polite, home.config[SemanticsProperties.LiveRegion])
+
+        compose.runOnIdle { model.receive(sampleIdentity, null, 5_000) }
+        val pending = compose.onNodeWithText("SSH sign-in").fetchSemanticsNode()
+        assertEquals(home.id, pending.id)
+        assertEquals("Review request 1 for git at github.com",
+            pending.config[SemanticsProperties.StateDescription])
+
+        compose.runOnIdle { model.receive(sampleIdentity, null, 5_000) }
+        val replacement = compose.onNodeWithText("SSH sign-in").fetchSemanticsNode()
+        assertEquals(home.id, replacement.id)
+        assertEquals(LiveRegionMode.Polite, replacement.config[SemanticsProperties.LiveRegion])
+        assertEquals("Review request 2 for git at github.com",
+            replacement.config[SemanticsProperties.StateDescription])
+    }
 
     @Test
     fun previewSelectedKeyAndDenyWithBack() {
