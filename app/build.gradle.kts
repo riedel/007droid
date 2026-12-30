@@ -16,7 +16,7 @@ plugins {
 
 val hotSwanEnabled = providers.gradleProperty("enableHotSwan").orNull == "true"
 if (hotSwanEnabled) {
-    layout.buildDirectory.set(layout.projectDirectory.dir("build/hotswan"))
+    layout.buildDirectory.set(layout.projectDirectory.dir("build-hotswan"))
     apply(plugin = "com.github.skydoves.compose.hotswan.compiler")
 }
 

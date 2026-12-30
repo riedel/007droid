@@ -23,13 +23,15 @@ export ANDROID_SERIAL="$serial"
 
 app=dev.droid007.hotswan
 gradle_property=-PenableHotSwan=true
+# Keep the instrumented build's task history separate from the normal APK.
+gradle_cache="--project-cache-dir=$DEVENV_ROOT/.gradle/hotswan"
 # On Waydroid, run-as can fail to read HotSwan's private port file.
 # Without --app, the CLI can find the loopback listener and verify its package.
-cli_args=(--device "$serial" --gradle-arg="$gradle_property" --no-color)
+cli_args=(--device "$serial" --gradle-arg="$gradle_property" --gradle-arg="$gradle_cache" --no-color)
 
 if [[ "$mode" == launch ]]; then
-    ./gradlew :app:assembleDebug "$gradle_property"
-    adb -s "$serial" install -r app/build/hotswan/outputs/apk/debug/app-debug.apk
+    ./gradlew :app:assembleDebug "$gradle_property" "$gradle_cache"
+    adb -s "$serial" install -r app/build-hotswan/outputs/apk/debug/app-debug.apk
     launch=$(timeout 20s adb -s "$serial" shell am start -W -n "$app/dev.droid007.MainActivity")
     printf '%s\n' "$launch"
     grep -Eq '^Status: ok[[:space:]]*$' <<<"$launch"

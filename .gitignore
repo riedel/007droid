@@ -8,4 +8,5 @@
 /.hotswan/
 /local.properties
 /screenshots/
+/app/build-hotswan/
 **/build/

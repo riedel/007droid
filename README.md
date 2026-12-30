@@ -107,7 +107,7 @@ hotswan-waydroid reload app/src/main/java/dev/droid007/CounterScreen.kt
 hotswan-waydroid watch
 ```
 
-`launch` builds and installs `dev.droid007.hotswan`, then checks readiness. All commands resolve the local Waydroid serial again; `watch` keeps the serial verified at startup. Keep state outside the composable being edited so a structural reload can replace the screen without resetting it. Use `launch` again for changes that need a reinstall, such as a new resource or manifest change. Normal `build-debug` and `waydroid-deploy` still use `dev.droid007` and its separate APK without HotSwan.
+`launch` builds and installs `dev.droid007.hotswan`, then checks readiness. The wrapper keeps HotSwan's artifacts and Gradle task history separate from the normal build. All commands resolve the local Waydroid serial again; `watch` keeps the serial verified at startup. Keep state outside the composable being edited so a structural reload can replace the screen without resetting it. Use `launch` again for changes that need a reinstall, such as a new resource or manifest change. Normal `build-debug` and `waydroid-deploy` still use `dev.droid007` without HotSwan.
 
 ### Bootstrap devenv without installing it globally
 
