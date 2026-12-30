@@ -90,13 +90,12 @@ class LabAgentTest {
 
     @Test
     fun replayCacheRejectsDuplicateAndFailsClosedAtCapacity() {
-        val seen = mutableSetOf<String>()
-        val reserve = { id: ByteArray -> seen.size < 256 && seen.add(id.joinToString(",")) }
+        val cache = SessionReplayCache()
         val first = ByteArray(32) { 10 }
-        assertTrue(reserve(first))
-        assertTrue(!reserve(first))
-        repeat(255) { index -> assertTrue(reserve(ByteArray(32) { (index + 11).toByte() })) }
-        assertTrue(!reserve(ByteArray(32) { 99 }))
+        assertTrue(cache.reserve(first))
+        assertTrue(!cache.reserve(first))
+        repeat(255) { index -> assertTrue(cache.reserve(ByteArray(32) { (index + 11).toByte() })) }
+        assertTrue(!cache.reserve(ByteArray(32) { 99 }))
     }
 
     @Test

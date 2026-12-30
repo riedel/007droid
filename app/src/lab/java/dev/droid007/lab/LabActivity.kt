@@ -89,15 +89,12 @@ class LabActivity : ComponentActivity() {
 }
 
 private object LabKeys {
-    private const val MAX_BOUND_SESSIONS = 256
     val credential = newKey()
     val signer = newKey()
-    private val seenSessions = mutableSetOf<String>()
+    private val replayCache = SessionReplayCache()
 
-    /** Retain IDs for the process lifetime to reject replays; fail closed at the memory cap. */
     @Synchronized
-    fun reserveSession(session: ByteArray): Boolean =
-        seenSessions.size < MAX_BOUND_SESSIONS && seenSessions.add(Base64.encodeToString(session, Base64.NO_WRAP))
+    fun reserveSession(session: ByteArray): Boolean = replayCache.reserve(session)
 
     private fun newKey() = KeyPairGenerator.getInstance("EC").apply {
         initialize(ECGenParameterSpec("secp256r1"))

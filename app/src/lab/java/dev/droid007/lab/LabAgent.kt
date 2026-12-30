@@ -14,6 +14,15 @@ internal data class LabTarget(
     val hopFingerprint: String?,
 )
 
+/** Process-lifetime replay protection with a bounded, fail-closed memory budget. */
+internal class SessionReplayCache(private val capacity: Int = 256) {
+    private val sessions = mutableSetOf<List<Byte>>()
+
+    @Synchronized
+    fun reserve(session: ByteArray): Boolean =
+        sessions.size < capacity && sessions.add(session.toList())
+}
+
 internal val agentFailure = byteArrayOf(5)
 
 internal sealed interface AgentAction {
