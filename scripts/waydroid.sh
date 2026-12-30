@@ -34,6 +34,13 @@ device() {
     adb -s "$serial" "$@"
 }
 
+cleanup_screenshot() {
+    if [[ -n "$shot" ]]; then
+        rm -f -- "$shot" || true
+    fi
+    timeout --kill-after=1s 5s adb -s "$serial" shell rm -f "$remote" >/dev/null 2>&1 || true
+}
+
 if [[ "$(timeout 5s adb -s "$serial" get-state 2>/dev/null)" != device ]]; then
     timeout 8s adb connect "$serial" >&2 || true
     timeout 8s adb -s "$serial" wait-for-device ||
@@ -58,7 +65,7 @@ case "$mode" in
     shot)
         remote="/data/local/tmp/007droid-shot-$$.xml"
         shot=
-        trap 'device shell rm -f "$remote" >/dev/null 2>&1 || true; if [[ -n "$shot" ]]; then rm -f -- "$shot"; fi' EXIT
+        trap cleanup_screenshot EXIT
         timeout 15s adb -s "$serial" shell uiautomator dump "$remote" >&2
         hierarchy=$(timeout 5s adb -s "$serial" exec-out cat "$remote")
         [[ "$hierarchy" == *"package=\"$app\""* ]] ||
