@@ -8,7 +8,7 @@
 
 ## Build and verify
 
-- The only Gradle module is `:app`; `dev.droid007/.MainActivity` owns the counter state and calls `CounterScreen`. The SSH agent, helper, and lab in `PLAN.md` are planned work.
+- The only Gradle module is `:app`. `dev.droid007/.MainActivity` retains `ApprovalModel` across recreation and renders `ApprovalScreen`; synthetic request controls are in `app/src/debug/`. The demo never signs or opens an SSH connection.
 - From the root, run `devenv --no-tui shell -- doctor` and `devenv --no-tui shell -- build-debug`. Use the wrapper in the pinned shell: it supplies the read-only SDK and Nix-patched `aapt2`, generates `local.properties`, and keeps Gradle’s writable cache in `.gradle-user-home/`. Keep `devenv.lock` in sync when changing Nix inputs. The [build skill](.opencode/skills/android-compile/SKILL.md) covers the normal APK at `app/build/outputs/apk/debug/app-debug.apk`.
 - G0 uses `devenv --no-tui shell -- ./gradlew :app:testDebugUnitTest :app:assembleDebug` from a fresh checkout, then repeats warm. No Android target is needed; `NO-SOURCE` does not count as a JVM test pass. Once tests exist, filter with `:app:testDebugUnitTest --tests 'fully.qualified.TestClass.method'`. Use JVM tests for decisions, Compose tests for UI actions, and protocol evidence for network and security gates.
 - In `devenv --profile waydroid shell`, run `waydroid-check`, `build-debug`, `waydroid-deploy`, then `waydroid-shot`. Reuse the running guest and use the serial printed by `waydroid-check` for every device-directed ADB or reload command. Deploy installs the existing APK and preserves data. Inspect the PNG directly. See the [deploy](.opencode/skills/waydroid-deploy/SKILL.md) and [screenshot](.opencode/skills/waydroid-screenshot/SKILL.md) skills.

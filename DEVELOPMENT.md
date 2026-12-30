@@ -2,7 +2,7 @@
 
 ## Restart handoff
 
-The current product is **an Android SSH agent with per-request approval**. [PLAN.md](PLAN.md) replaces the earlier disk-unlock plan. The app is still a Compose counter; the normal APK has no Internet permission. The opt-in HotSwan APK is for UI iteration. The SSH agent, approval UI, test lab, helper, push, and hardware signer are not implemented.
+The current product is **an Android SSH agent with per-request approval**. The regular debug APK has a synthetic approval screen with no Internet permission. The opt-in HotSwan APK is for UI iteration. The phone-side SSH agent, helper, push, and hardware signer are not implemented.
 
 Development is **Waydroid first**: finish the shell and HotSwan loop, then exercise the product and recovery in Waydroid before touching a physical device at G8. The future SSH lab uses disposable unprivileged processes on Linux, not a container engine. Podman, KVM, and an AVD are not acceptance requirements.
 
@@ -12,11 +12,12 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 |---|---|---|
 | G0 | **PASS.** Fresh checkout built the APK and ran one JVM test with zero failures. The catalog is in use, and legacy emulator packages are opt-in. See the acceptance evidence below. | None. |
 | G1 | **PASS.** Project HotSwan launch, reload, and watch worked on Waydroid. Reloads retained state, and the normal APK rendered independently. | Explicit reload median was 5.41 s against the 5 s goal. |
-| G2–G9 | None. | Pending. |
+| G2 | **PASS.** JVM transition tests and the synthetic approval UI passed on Waydroid, including a real activity rotation. | None. |
+| G3–G9 | None. | Pending. |
 
 ### Resume here
 
-1. **Start G2 with synthetic requests.** Build and test the approval interaction with a fake source and deterministic clock and IDs. Keep the state holder outside the reloadable screen. See [the G2 acceptance criteria](PLAN.md#g2-build-only-the-approval-interaction).
+1. **Start with the G3 lab.** The synthetic UI is complete; real login work starts only after the [loopback lab](PLAN.md#g3-provision-a-disposable-user-level-ssh-lab) passes.
 2. **Reuse the current UI loop.** The host owner already enabled Waydroid, started headless Weston, and authorized the host ADB key. Use the [Waydroid workflow](README.md#waydroid-and-hotswan) and resolve the serial afresh with `waydroid-check`. A frozen container can be foregrounded. An `unauthorized` transport still needs approval even if `waydroid adb connect` succeeds. Capture over authorized ADB; headless Weston denied compositor capture.
 3. **Use host processes for G3 onward.** Put workstation, target, and later shim/push fixtures on distinct loopback ports with disposable keys and private runtime paths. Guest-to-host lab reachability via ADB reverse is **not yet verified**. ADB status and screenshots only prove the UI loop. Keep Waydroid as the test target until G7 passes; G8 introduces a physical device with the software signer first.
 
@@ -38,6 +39,12 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 - **PASS** for `hotswan-waydroid watch`: changing only the spacing literal in `CounterScreen.kt` took 4.82 s from save through confirmation. Pixels changed while `Count: 1`, the PID, and the APK timestamp were retained. Both explicit reload and watch invoked the Gradle task `:app:hotReloadDebug`; neither skipped Gradle in these runs.
 - **PASS** for the normal variant: the JVM test and APK build passed after the screen split. Normal `debugRuntimeClasspath` had no HotSwan dependency. From the `waydroid` profile, `doctor`, `build-debug`, `aapt dump permissions app/build/outputs/apk/debug/app-debug.apk`, `waydroid-deploy`, and `waydroid-shot` verified package `dev.droid007` without Internet permission and rendered the normal title and counter (`screenshots/waydroid-cbaHVf.png`, inspected). The pinned `aapt` now runs directly from `PATH`.
 - **PASS** for APK coexistence after `87ad1e8`: switching build modes initially removed the normal APK. The HotSwan wrapper now uses `app/build-hotswan/` and its own Gradle project cache. `build-debug` → `hotswan-waydroid launch` → `build-debug` → `hotswan-waydroid watch` preserved both APKs byte-for-byte across the other mode's operations. Watch reapplied the spacing edit in 4.89 s while preserving process and counter state. `aapt dump permissions` confirmed the two package IDs, and `waydroid-deploy` launched the existing normal APK afterward.
+
+## 2026-12-30 · G2 · synthetic approval
+
+- **PASS** on `06759e1` plus G2: `devenv --no-tui shell -- ./gradlew :app:clean :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease`; seven JVM tests, zero failures. Repeated the test and APK tasks successfully after the final layout adjustments.
+- **PASS** on the API 33 guest: `waydroid-check`, serial-scoped `adb install -r` for the debug and test APKs, then `adb -s "$serial" shell am instrument -w -r -e class dev.droid007.approval.ApprovalScreenTest dev.droid007.test/androidx.test.runner.AndroidJUnitRunner` reported `OK (5 tests)`. Tests cover double tap, cancellation, replacing a request, actual orientation change, and dark mode at 320 dp × 420 dp with 1.5× text. The replacement test exposed reuse of a stale accessibility action; keying the decision controls to the request ID keeps the old callback bound to its old request.
+- **PASS** visually: inspected pending and expired screens (`screenshots/waydroid-mcHD9g.png`, `screenshots/waydroid-eIqNvd.png`) and compact dark screenshots with both verified identity and reported caller scrolled into view. Long labels wrap and both decisions remain reachable. The debug fixture expires in 20 s; hierarchy checks confirmed both actions disappeared on expiry.
 
 ## Carried-over environment evidence
 

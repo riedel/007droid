@@ -4,7 +4,7 @@
 
 Keep your private SSH keys on your phone. Use them from your laptop, a remote development machine, or a coding sandbox. When a computer asks to sign in, 007droid shows you the destination and lets you approve once or deny.
 
-> The SSH agent is in design. The current APK is a Compose counter used to verify the development workflow.
+> The debug APK has a synthetic approval demo. It does not open an SSH connection or create signatures.
 
 ## One phone, several computers
 
@@ -53,7 +53,7 @@ If the connection drops during approval, the request expires. Reconnect and star
 ## Development status
 
 - The [implementation plan](PLAN.md) specifies the trust boundaries and gates. G4 is the first real SSH login with a disposable software key; StrongBox is deferred to G9.
-- G0 passed the fresh-checkout JVM and APK checks. G1 passed the opt-in HotSwan reload, watch, and normal APK checks on Waydroid. G2–G9 have not started.
+- G0–G2 passed: the fresh-checkout JVM/APK build, the Waydroid HotSwan loop, and the synthetic approval interaction. The Linux SSH lab and real login are separate gates.
 - Waydroid is the development target through G7; the first physical-device tests are G8. The Linux lab will use unprivileged loopback processes. Podman, KVM, and an AVD are not required.
 - For a fresh session, start with [AGENTS.md](AGENTS.md) and the [restart handoff](DEVELOPMENT.md#restart-handoff).
 
@@ -102,7 +102,7 @@ For live Compose edits, reuse the running guest from the opt-in HotSwan shell:
 devenv --profile hotswan shell
 hotswan-waydroid launch
 # Edit Compose code, then:
-hotswan-waydroid reload app/src/main/java/dev/droid007/CounterScreen.kt
+hotswan-waydroid reload app/src/main/java/dev/droid007/approval/ApprovalScreen.kt
 # Or start this before making edits:
 hotswan-waydroid watch
 ```

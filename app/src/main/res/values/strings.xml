@@ -1,5 +1,17 @@
 <resources>
     <string name="app_name">007droid</string>
-    <string name="counter">Count: %1$d</string>
-    <string name="increment">Increment</string>
+    <string name="approval_title">SSH sign-in</string>
+    <string name="approval_idle">Waiting for a signing request</string>
+    <string name="approval_pending">Review this sign-in request</string>
+    <string name="approval_approved">Approved once</string>
+    <string name="approval_denied">Request denied</string>
+    <string name="approval_expired">Request expired</string>
+    <string name="approval_cancelled">Request cancelled</string>
+    <string name="approval_verified">Verified SSH identity</string>
+    <string name="approval_host">Destination: %1$s</string>
+    <string name="approval_username">Username: %1$s</string>
+    <string name="approval_fingerprint">Key fingerprint: %1$s</string>
+    <string name="approval_reported_caller">Reported caller (unverified)</string>
+    <string name="approval_deny">Deny</string>
+    <string name="approval_approve">Approve once</string>
 </resources>
