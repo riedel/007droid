@@ -7,7 +7,12 @@ import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.KeyType
 import net.schmizz.sshj.signature.SignatureECDSA
 
-internal data class LabTarget(val identity: VerifiedIdentity, val hostKey: ByteArray, val hopKey: ByteArray?)
+internal data class LabTarget(
+    val identity: VerifiedIdentity,
+    val hostKey: ByteArray,
+    val hopKey: ByteArray?,
+    val hopFingerprint: String?,
+)
 
 internal val agentFailure = byteArrayOf(5)
 
@@ -65,7 +70,9 @@ internal class LabAgent(
         if (message.available() != 0 || session.size !in 16..64) return refused
         if (forwarding) {
             val hop = target.hopKey ?: return refused
-            if (hopSession != null || !host.contentEquals(hop) || !verifyHostSignature(host, session, signature)) {
+            if (hopSession != null || !host.contentEquals(hop) ||
+                !verifyHostSignature(host, session, signature) || !reserveSession(session)
+            ) {
                 return refused
             }
             hopSession = session

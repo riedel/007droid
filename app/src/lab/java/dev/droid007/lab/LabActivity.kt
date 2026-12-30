@@ -124,9 +124,17 @@ internal class LabConnection : ViewModel() {
     fun target(username: String, hostKey: String?, hopKey: String?): LabTarget? {
         val blob = decodeKey(hostKey) ?: return null
         val hop = if (hopKey == null) null else decodeKey(hopKey) ?: return null
-        val hash = MessageDigest.getInstance("SHA-256").digest(publicKeyBlob(LabKeys.signer.public))
-        val fingerprint = "SHA256:" + Base64.encodeToString(hash, Base64.NO_WRAP or Base64.NO_PADDING)
-        return LabTarget(VerifiedIdentity("target (lab)", username, fingerprint), blob, hop)
+        initializeLabCryptoProvider()
+        val hostPublicKey = runCatching { Buffer.PlainBuffer(blob).readPublicKey() }.getOrNull() ?: return null
+        if (!publicKeyBlob(hostPublicKey).contentEquals(blob)) return null
+        val fingerprint = hostFingerprint(blob) { hash ->
+            Base64.encodeToString(hash, Base64.NO_WRAP or Base64.NO_PADDING)
+        }
+        val identity = VerifiedIdentity("Pinned SSH target (lab)", username, fingerprint)
+        val hopFingerprint = hop?.let {
+            hostFingerprint(it) { hash -> Base64.encodeToString(hash, Base64.NO_WRAP or Base64.NO_PADDING) }
+        }
+        return LabTarget(identity, blob, hop, hopFingerprint)
     }
 
     private fun decodeKey(key: String?): ByteArray? =
@@ -245,7 +253,7 @@ internal class LabConnection : ViewModel() {
                 val response = when (action) {
                     is AgentAction.Reply -> action.payload
                     is AgentAction.Confirm -> {
-                        val hop = if (action.forwarded) "workstation (lab)" else null
+                        val hop = if (action.forwarded) "Pinned SSH hop (lab) · ${target.hopFingerprint}" else null
                         if (confirm(target.identity.copy(hop = hop), frames) && !disconnected.get()) {
                             agent.sign(action)
                         } else {
@@ -264,4 +272,9 @@ internal class LabConnection : ViewModel() {
             channel.close()
         }
     }
+}
+
+internal fun hostFingerprint(hostKeyBlob: ByteArray, encodeBase64: (ByteArray) -> String): String {
+    val hash = MessageDigest.getInstance("SHA-256").digest(hostKeyBlob)
+    return "SHA256:" + encodeBase64(hash)
 }

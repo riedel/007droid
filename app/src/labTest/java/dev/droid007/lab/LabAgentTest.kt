@@ -21,7 +21,7 @@ class LabAgentTest {
     }.generateKeyPair()
     private val session = ByteArray(32) { 1 }
     private val forwardingSession = ByteArray(32) { 2 }
-    private val target = LabTarget(VerifiedIdentity("target", "qa", "fixture"), blob(host), blob(hop))
+    private val target = LabTarget(VerifiedIdentity("target", "qa", "fixture"), blob(host), blob(hop), "hop-fixture")
     private val agent = LabAgent(signer, target) { true }
 
     @Test
@@ -68,10 +68,24 @@ class LabAgentTest {
         val first = LabAgent(signer, target, reserve)
         val second = LabAgent(signer, target, reserve)
 
+        assertReply(6, first.accept(bind(hop, forwardingSession, forwarding = true)))
+        assertReply(28, second.accept(bind(hop, forwardingSession, forwarding = true)))
         assertReply(6, first.accept(bind(host, session)))
         assertReply(28, second.accept(bind(host, session)))
-        assertReply(28, first.accept(bind(host, forwardingSession)))
-        assertReply(6, second.accept(bind(host, forwardingSession)))
+        val freshSession = ByteArray(32) { 3 }
+        assertReply(6, second.accept(bind(hop, freshSession, forwarding = true)))
+        val freshTargetSession = ByteArray(32) { 4 }
+        assertReply(6, second.accept(bind(host, freshTargetSession)))
+    }
+
+    @Test
+    fun approvalFingerprintUsesPinnedHostKey() {
+        val expectedHash = java.security.MessageDigest.getInstance("SHA-256").digest(target.hostKey)
+        val fingerprint = hostFingerprint(target.hostKey) {
+            assertArrayEquals(expectedHash, it)
+            java.util.Base64.getEncoder().withoutPadding().encodeToString(it)
+        }
+        assertEquals("SHA256:" + java.util.Base64.getEncoder().withoutPadding().encodeToString(expectedHash), fingerprint)
     }
 
     @Test

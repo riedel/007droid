@@ -25,6 +25,8 @@ trap cleanup EXIT
 read -r dir < "$DEVENV_STATE/ssh-lab.path"
 read -r workstation target < "$dir/ports"
 fingerprint=$(ssh-keygen -lf "$dir/workstation.host.pub" | awk '{print $2}')
+target_fingerprint=$(ssh-keygen -lf "$dir/target.host.pub" | awk '{print $2}')
+hop_fingerprint=$(ssh-keygen -lf "$dir/workstation.host.pub" | awk '{print $2}')
 adb -s "$serial" reverse --no-rebind "tcp:$workstation" "tcp:$workstation"
 mapped=$workstation
 adb -s "$serial" install -r app/build-ssh-lab/outputs/apk/debug/app-debug.apk
@@ -91,6 +93,8 @@ begin_request() {
         snapshot=$(tree)
         if grep -Fq 'text="Approve once"' <<< "$snapshot"; then
             grep -Fq "Username: $(id -un)" <<< "$snapshot"
+            grep -Fq 'Destination: Pinned SSH target (lab)' <<< "$snapshot"
+            grep -Fq "Key fingerprint: $target_fingerprint" <<< "$snapshot"
             return
         fi
     done
@@ -187,7 +191,7 @@ printf 'Concurrent request rejected; the first approval authorized only its orig
 ssh-keygen -q -t ed25519 -N '' -f "$dir/hop"
 printf 'restrict,agent-forwarding %s\n' "$(< "$dir/hop.pub")" >> "$dir/workstation.authorized"
 SSH_AUTH_SOCK="$dir/android.sock" begin_request forwarded "${client[@]}" -A -i "$dir/hop" workstation check-forwarded-hop
-grep -Fq 'Verified forwarding hop: workstation (lab)' <<< "$snapshot"
+grep -Fq "Verified forwarding hop: Pinned SSH hop (lab) · $hop_fingerprint" <<< "$snapshot"
 save_approval forwarded
 tap "$snapshot" 'Approve once'
 finish_approved

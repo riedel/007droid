@@ -53,6 +53,10 @@ private val labProvider = lazy {
     SecurityUtils.setSecurityProvider(provider.name)
 }
 
+internal fun initializeLabCryptoProvider() {
+    labProvider.value
+}
+
 private const val SOCKET_CHANNEL = "forwarded-streamlocal@openssh.com"
 
 private class SocketChannels(
