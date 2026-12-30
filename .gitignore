@@ -9,4 +9,5 @@
 /local.properties
 /screenshots/
 /app/build-hotswan/
+/app/build-ssh-lab/
 **/build/

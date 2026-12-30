@@ -15,9 +15,14 @@ plugins {
 }
 
 val hotSwanEnabled = providers.gradleProperty("enableHotSwan").orNull == "true"
+val sshLabEnabled = providers.gradleProperty("enableSshLab").orNull == "true"
+require(!hotSwanEnabled || !sshLabEnabled) { "Build HotSwan and the SSH lab separately." }
 if (hotSwanEnabled) {
     layout.buildDirectory.set(layout.projectDirectory.dir("build-hotswan"))
     apply(plugin = "com.github.skydoves.compose.hotswan.compiler")
+}
+if (sshLabEnabled) {
+    layout.buildDirectory.set(layout.projectDirectory.dir("build-ssh-lab"))
 }
 
 android {
@@ -48,6 +53,13 @@ android {
             applicationIdSuffix = ".hotswan"
         }
     }
+    if (sshLabEnabled) {
+        buildTypes.named("debug") { applicationIdSuffix = ".lab" }
+        sourceSets.named("debug") {
+            kotlin.directories += "src/lab/java"
+            manifest.srcFile("src/lab/AndroidManifest.xml")
+        }
+    }
 }
 
 dependencies {
@@ -60,4 +72,8 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.test.runner)
     androidTestImplementation(libs.test.ext.junit)
+    if (sshLabEnabled) {
+        debugImplementation(libs.sshj)
+        debugImplementation(libs.bcprov)
+    }
 }

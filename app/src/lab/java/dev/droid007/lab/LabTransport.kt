@@ -1,0 +1,79 @@
+package dev.droid007.lab
+
+import java.io.Closeable
+import java.security.KeyPair
+import java.security.Security
+import java.util.concurrent.TimeUnit
+import net.schmizz.sshj.SSHClient
+import net.schmizz.sshj.common.Buffer
+import net.schmizz.sshj.common.SSHPacket
+import net.schmizz.sshj.common.SecurityUtils
+import net.schmizz.sshj.connection.Connection
+import net.schmizz.sshj.connection.channel.OpenFailException
+import net.schmizz.sshj.connection.channel.forwarded.AbstractForwardedChannel
+import net.schmizz.sshj.connection.channel.forwarded.ForwardedChannelOpener
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+
+internal data class LabEndpoint(val port: Int, val username: String, val fingerprint: String, val socket: String)
+
+/** SSHJ handles transport, authentication and channel flow control; only the OpenSSH socket extension is added here. */
+internal class LabTransport : Closeable {
+    private val ssh = lazy {
+        labProvider.value
+        SSHClient()
+    }
+    private val client by ssh
+
+    fun connect(endpoint: LabEndpoint, credential: KeyPair, accept: (AbstractForwardedChannel) -> Unit) {
+        client.connectTimeout = 5_000
+        client.timeout = 5_000
+        client.addHostKeyVerifier(endpoint.fingerprint)
+        client.connect("127.0.0.1", endpoint.port)
+        client.authPublickey(endpoint.username, client.loadKeys(credential))
+        val connection = client.connection
+        connection.attach(SocketChannels(connection, endpoint.socket, accept))
+        connection.sendGlobalRequest(
+            "streamlocal-forward@openssh.com",
+            true,
+            Buffer.PlainBuffer().putString(endpoint.socket).compactData,
+        ).retrieve(5_000, TimeUnit.MILLISECONDS)
+        client.timeout = 0
+    }
+
+    override fun close() {
+        if (ssh.isInitialized()) client.close()
+    }
+}
+
+// API 33's platform provider named BC does not supply X25519. This runs only in the separate lab APK.
+private val labProvider = lazy {
+    val provider = BouncyCastleProvider()
+    Security.removeProvider(provider.name)
+    check(Security.addProvider(provider) != -1)
+    SecurityUtils.setSecurityProvider(provider.name)
+}
+
+private const val SOCKET_CHANNEL = "forwarded-streamlocal@openssh.com"
+
+private class SocketChannels(
+    private val connection: Connection,
+    private val expectedPath: String,
+    private val accept: (AbstractForwardedChannel) -> Unit,
+) : ForwardedChannelOpener {
+    override fun getChannelType(): String = SOCKET_CHANNEL
+
+    override fun handleOpen(packet: SSHPacket) {
+        val recipient = packet.readUInt32AsInt()
+        val window = packet.readUInt32()
+        val packetSize = packet.readUInt32()
+        val path = packet.readString()
+        packet.readString() // Reserved; OpenSSH sends an empty string.
+        if (path != expectedPath || packet.available() != 0) {
+            connection.sendOpenFailure(recipient, OpenFailException.Reason.ADMINISTRATIVELY_PROHIBITED, "Unknown socket")
+            return
+        }
+        val channel = object : AbstractForwardedChannel(connection, SOCKET_CHANNEL, recipient, window, packetSize, "", 0) {}
+        channel.confirm()
+        accept(channel)
+    }
+}

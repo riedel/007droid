@@ -14,14 +14,14 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 | G1 | **PASS.** Project HotSwan launch, reload, and watch worked on Waydroid. Reloads retained state, and the normal APK rendered independently. | Explicit reload median was 5.41 s against the 5 s goal. |
 | G2 | **PASS.** JVM transition tests and the synthetic approval UI passed on Waydroid, including a real activity rotation. | None. |
 | G3 | **PASS.** Pinned OpenSSH served both fixtures unprivileged; direct and forwarded logins, destination rejection, and teardown passed twice. | None. |
-| G4 | Waydroid read the lab workstation's SSH banner through a serial-scoped ADB reverse mapping. | App transport, live approval/signing, and failure cases. |
+| G4 | Waydroid reached the lab over ADB reverse; the lab APK authenticated to the pinned workstation and served an empty identity reply through a remote Unix socket. | Live approval/signing and failure cases. |
 | G5–G9 | None. | Pending. |
 
 ### Resume here
 
-1. **Start G4 at guest-to-lab reachability.** G3 is verified. Bring up the loopback lab, then verify one serial-scoped ADB reverse mapping and test the outbound SSH and remote Unix socket before integrating signing.
+1. **Resume G4 at approval/signing.** The app transport and remote Unix socket passed. Integrate and verify the protocol and the one-use approval against a stock SSH client.
 2. **Reuse the current UI loop.** The host owner already enabled Waydroid, started headless Weston, and authorized the host ADB key. Use the [Waydroid workflow](README.md#waydroid-and-hotswan) and resolve the serial afresh with `waydroid-check`. A frozen container can be foregrounded. An `unauthorized` transport still needs approval even if `waydroid adb connect` succeeds. Capture over authorized ADB; headless Weston denied compositor capture.
-3. **Use host processes for G3 onward.** Put workstation, target, and later shim/push fixtures on distinct loopback ports with disposable keys and private runtime paths. Guest-to-host lab reachability via ADB reverse is **not yet verified**. ADB status and screenshots only prove the UI loop. Keep Waydroid as the test target until G7 passes; G8 introduces a physical device with the software signer first.
+3. **Keep the lab on loopback.** The guest shell has reached the workstation through ADB reverse. That does not prove the app can authenticate or open the Unix socket. Keep Waydroid as the test target until G7 passes; G8 introduces a physical device with the software signer first.
 
 ## 2026-12-30 · G0 · JVM smoke test
 
@@ -56,6 +56,11 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 ## 2026-12-30 · G4 · guest-to-lab reachability
 
 - **PASS** on `3ad0574` for the network prerequisite. In `devenv --no-tui --profile lab --profile waydroid shell`, started the lab and used the serial from `waydroid-check` to run `adb -s "$serial" reverse --no-rebind "tcp:$workstation" "tcp:$workstation"`. `adb -s "$serial" shell "sleep 3 | toybox nc -w 4 127.0.0.1 $workstation | head -n 1"` returned `SSH-2.0-OpenSSH_10.6` from the workstation. The first probe with closed standard input produced no banner; keeping netcat's input open reproduced a successful read. Removed only that mapping and tore down the lab. This proves reachability from the guest shell, not authenticated app transport or signing.
+
+## 2026-12-30 · G4 · app transport sub-gate
+
+- **PASS** on `0155747` plus the transport variant. Built via `devenv --no-tui shell -- ./gradlew --project-cache-dir=.gradle/ssh-lab :app:assembleDebug -PenableSshLab=true`. Installed `app/build-ssh-lab/outputs/apk/debug/app-debug.apk` on the verified guest. Started `dev.droid007.lab/dev.droid007.lab.LabActivity` with the mapped `port`, lab `username`, pinned workstation SHA-256 `fingerprint`, and `$lab/android.sock` as `socket`. Pulled the public transport key from the lab APK's external files, authorized only that disposable public key on the workstation, and tapped **Connect lab tunnel**. The private key never left the app. The socket was mode 0600; `SSH_AUTH_SOCK="$lab/android.sock" ssh-add -l` reached the app and printed `The agent has no identities.` Removed only the test reverse mapping and tore down the lab afterward.
+- The lab APK uses SSHJ 0.41.2 for SSH plus a narrow OpenSSH `streamlocal-forward` adapter. The Waydroid API 33 platform `BC` provider lacked X25519; using the full Bouncy Castle 1.84 provider in the separate lab process resolved the failure without changing the host, device configuration, or normal APK. This proves authenticated transport and frame delivery, not approval or a signature. Use this verified stream to test the agent interface before considering an Android-native OpenSSH port.
 
 ## Carried-over environment evidence
 
