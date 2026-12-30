@@ -20,7 +20,7 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 ### Resume here
 
 1. **Finish G4 evidence only.** The approval/signing and rejection flows, normal build, permission/dependency isolation, and teardown checks are recorded below. Have a vision-capable reviewer inspect the latest ignored screenshots for legibility, verified destination/username/hop labels, and absence of secrets. Until then G4 remains pending.
-2. **Review and commit the verified sub-gate.** Follow `AGENTS.md`: focused Conventional Commit(s), independent subagent review of each commit, and re-review any fixes. Do not start G5 while G4's visual evidence or review is incomplete.
+2. **Review the committed G4 sub-gate.** Follow `AGENTS.md`: obtain an independent subagent review of each G4 implementation and evidence commit, address actionable findings, and re-review fixes. Do not start G5 while G4's visual evidence or review is incomplete.
 3. **Pause for MVP review after G4.** Resume subsequent gates only after that review. Keep Waydroid as the test target through G7; G8 introduces a physical device with the software signer first.
 
 ## 2026-12-30 · G0 · JVM smoke test
