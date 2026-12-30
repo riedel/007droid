@@ -66,9 +66,7 @@ private class SocketChannels(
         val recipient = packet.readUInt32AsInt()
         val window = packet.readUInt32()
         val packetSize = packet.readUInt32()
-        val path = packet.readString()
-        packet.readString() // Reserved; OpenSSH sends an empty string.
-        if (path != expectedPath || packet.available() != 0) {
+        if (!isExpectedSocketOpen(packet, expectedPath)) {
             connection.sendOpenFailure(recipient, OpenFailException.Reason.ADMINISTRATIVELY_PROHIBITED, "Unknown socket")
             return
         }
@@ -76,4 +74,13 @@ private class SocketChannels(
         channel.confirm()
         accept(channel)
     }
+}
+
+/** The open packet's remaining fields are the socket path and OpenSSH's reserved string, which must be empty. */
+internal fun isExpectedSocketOpen(packet: Buffer<*>, expectedPath: String): Boolean = try {
+    val path = packet.readString()
+    val reserved = packet.readString()
+    path == expectedPath && reserved.isEmpty() && packet.available() == 0
+} catch (_: Buffer.BufferException) {
+    false
 }

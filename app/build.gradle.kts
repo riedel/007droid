@@ -59,6 +59,9 @@ android {
             kotlin.directories += "src/lab/java"
             manifest.srcFile("src/lab/AndroidManifest.xml")
         }
+        sourceSets.named("testDebug") {
+            kotlin.directories += "src/labTest/java"
+        }
     }
 }
 
