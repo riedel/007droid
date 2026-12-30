@@ -108,12 +108,3 @@ nix --extra-experimental-features 'nix-command flakes' \
   develop 'https://nixomatic.com/?p=devenv' --accept-flake-config \
   --command -- devenv shell
 ```
-
-For build-only use on an x86_64 Docker host without Nix:
-
-```sh
-docker run --rm -it -v nix-store:/nix -v "$PWD:/workspace" -w /workspace nixos/nix \
-  nix --extra-experimental-features 'nix-command flakes' \
-  develop 'https://nixomatic.com/?p=devenv' --accept-flake-config \
-  --command -- devenv shell
-```

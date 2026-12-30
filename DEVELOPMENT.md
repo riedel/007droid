@@ -27,7 +27,7 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 ## 2026-12-30 · G0 · fresh-checkout acceptance
 
 - **PASS** on `c2669ad` with the JVM/catalog and shell changes overlaid in a fresh local clone. `devenv --no-tui shell -- doctor` passed in 7 s (JDK 17.0.21.1, ADB 37.0.4). `devenv --no-tui shell -- ./gradlew :app:testDebugUnitTest :app:assembleDebug` took 145 s with an empty project Gradle cache, including the Gradle wrapper download, and 2 s warm. No device commands were used. Cold: 41 executed tasks, one test with zero failures/errors, and a 9,315,115-byte APK. Warm: 41 up-to-date tasks. The Nix store was already populated; Gradle's unstripped `libandroidx.graphics.path.so` warning was nonfatal.
-- **PASS** for the shell split: the default SDK contains the Android SDK license file and excludes the emulator; `avd-start` is absent. `devenv --no-tui --profile avd shell` exposes `avd-start`, `emulator`, `avdmanager`, and the Android 35 image; no AVD boot was attempted. The README Nixomatic bootstrap also ran `doctor`; the Docker example was not run.
+- **PASS** for the shell split: the default SDK contains the Android SDK license file and excludes the emulator; `avd-start` is absent. `devenv --no-tui --profile avd shell` exposes `avd-start`, `emulator`, `avdmanager`, and the Android 35 image; no AVD boot was attempted. The README Nixomatic bootstrap also ran `doctor`.
 
 ## Carried-over environment evidence
 
