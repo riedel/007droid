@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -68,8 +69,13 @@ internal fun ApprovalScreen(
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
                     Glyph(Mark.Brand, size = 30.dp)
-                    Text(stringResource(R.string.app_name), Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(
+                        stringResource(R.string.app_name),
+                        Modifier.weight(1f).semantics { testTagsAsResourceId = true }
+                            .testTag(if (request == null) "home_header" else "pending_approval_header"),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
                     toggleTheme.current?.let { toggle ->
                         val label = stringResource(if (darkMode) R.string.light_mode else R.string.dark_mode)
                         IconButton(toggle, Modifier.semantics { contentDescription = label }) {

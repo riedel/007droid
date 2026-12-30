@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -183,6 +184,7 @@ class ApprovalScreenTest {
         }
         compose.onNodeWithText("git@github.com").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Host key fingerprint:", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("pending_approval_header").assertIsDisplayed()
         compose.onNodeWithText("Deny").performScrollTo().performClick()
         compose.onNodeWithText("Request denied").assertIsDisplayed()
     }

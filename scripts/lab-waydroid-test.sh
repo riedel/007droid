@@ -107,7 +107,7 @@ begin_request() {
     request_pid=$!
     for (( attempt = 0; attempt < 4; attempt++ )); do
         snapshot=$(tree)
-        if grep -Fq 'text="Verified destination"' <<< "$snapshot"; then
+        if grep -Fq 'resource-id="pending_approval_header"' <<< "$snapshot"; then
             find_prompt_text "$(id -un)@Pinned SSH target (lab)"
             find_prompt_text "Host key fingerprint: $target_fingerprint"
             if [[ "$scenario" == forwarded ]]; then
@@ -153,13 +153,14 @@ reject_without_prompt() {
 }
 
 assert_no_approval() {
-    if grep -Eq 'text="(SSH sign-in|Verified destination|Approve once|Deny)"' <<< "$1"; then
+    if grep -Fq 'resource-id="pending_approval_header"' <<< "$1"; then
         printf '%s\n' 'An unexpected approval prompt is visible.' >&2
         exit 1
     fi
 }
 
 tap_decision() {
+    snapshot=$(tree)
     find_prompt_text "$1"
     tap "$snapshot" "$1"
 }
@@ -207,7 +208,6 @@ printf 'Timeout: public-key authentication rejected without a signature.\n'
 
 begin_request first-client "${client[@]}" target check
 reject_without_prompt concurrent "${client[@]}" target check
-snapshot=$(tree)
 tap_decision 'Approve once'
 finish_approved
 printf 'Concurrent request rejected; the first approval authorized only its original stream.\n'
