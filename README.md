@@ -53,7 +53,7 @@ If the connection drops during approval, the request expires. Reconnect and star
 ## Development status
 
 - The [implementation plan](PLAN.md) specifies the trust boundaries and gates. G4 is the first real SSH login with a disposable software key; StrongBox is deferred to G9.
-- G0–G2 passed: the fresh-checkout JVM/APK build, the Waydroid HotSwan loop, and the synthetic approval interaction. The Linux SSH lab and real login are separate gates.
+- G0–G3 passed: the fresh-checkout JVM/APK build, the Waydroid HotSwan loop, the synthetic approval interaction, and the host-only SSH lab. The Android app does not yet sign SSH requests.
 - Waydroid is the development target through G7; the first physical-device tests are G8. The Linux lab will use unprivileged loopback processes. Podman, KVM, and an AVD are not required.
 - For a fresh session, start with [AGENTS.md](AGENTS.md) and the [restart handoff](DEVELOPMENT.md#restart-handoff).
 
@@ -108,6 +108,17 @@ hotswan-waydroid watch
 ```
 
 `launch` builds and installs `dev.droid007.hotswan`, then checks readiness. The wrapper keeps HotSwan's artifacts and Gradle task history separate from the normal build. All commands resolve the local Waydroid serial again; `watch` keeps the serial verified at startup. Keep state outside the composable being edited so a structural reload can replace the screen without resetting it. Use `launch` again for changes that need a reinstall, such as a new resource or manifest change. Normal `build-debug` and `waydroid-deploy` still use `dev.droid007` without HotSwan.
+
+### Disposable SSH lab
+
+```sh
+devenv --profile lab shell
+lab-up
+lab-test
+lab-down
+```
+
+The lab uses two loopback SSH listeners and a temporary destination-constrained agent. `lab-test` confirms the forwarded login and checks that the same key cannot authenticate to the workstation through the agent. The lab runs under your own UID, so it is a protocol fixture rather than a sandbox. `lab-up` prints its private runtime directory; `lab-down` stops the lab and removes that directory. Your normal SSH configuration and agent are not used.
 
 ### Bootstrap devenv without installing it globally
 

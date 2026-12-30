@@ -29,6 +29,11 @@ let
     runtimeInputs = [ sdk pkgs.coreutils waydroidWorkflow hotSwanCli ];
     text = builtins.readFile ./scripts/hotswan-waydroid.sh;
   };
+  sshLab = pkgs.writeShellApplication {
+    name = "007droid-ssh-lab";
+    runtimeInputs = [ pkgs.openssh pkgs.iproute2 pkgs.util-linux pkgs.gawk pkgs.gnugrep pkgs.coreutils ];
+    text = builtins.readFile ./scripts/ssh-lab.sh;
+  };
 in
 
 {
@@ -78,6 +83,12 @@ in
   };
 
   profiles.hotswan.module.packages = [ hotSwanWorkflow ];
+
+  profiles.lab.module.scripts = {
+    lab-up.exec = "exec ${lib.getExe sshLab} up";
+    lab-test.exec = "exec ${lib.getExe sshLab} test";
+    lab-down.exec = "exec ${lib.getExe sshLab} down";
+  };
 
   profiles.waydroid.module = {
     packages = [ pkgs.waydroid pkgs.weston ];

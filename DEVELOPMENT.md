@@ -13,11 +13,12 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 | G0 | **PASS.** Fresh checkout built the APK and ran one JVM test with zero failures. The catalog is in use, and legacy emulator packages are opt-in. See the acceptance evidence below. | None. |
 | G1 | **PASS.** Project HotSwan launch, reload, and watch worked on Waydroid. Reloads retained state, and the normal APK rendered independently. | Explicit reload median was 5.41 s against the 5 s goal. |
 | G2 | **PASS.** JVM transition tests and the synthetic approval UI passed on Waydroid, including a real activity rotation. | None. |
-| G3–G9 | None. | Pending. |
+| G3 | **PASS.** Pinned OpenSSH served both fixtures unprivileged; direct and forwarded logins, destination rejection, and teardown passed twice. | None. |
+| G4–G9 | None. | Pending. |
 
 ### Resume here
 
-1. **Start with the G3 lab.** The synthetic UI is complete; real login work starts only after the [loopback lab](PLAN.md#g3-provision-a-disposable-user-level-ssh-lab) passes.
+1. **Start G4 at guest-to-lab reachability.** G3 is verified. Bring up the loopback lab, then verify one serial-scoped ADB reverse mapping and test the outbound SSH and remote Unix socket before integrating signing.
 2. **Reuse the current UI loop.** The host owner already enabled Waydroid, started headless Weston, and authorized the host ADB key. Use the [Waydroid workflow](README.md#waydroid-and-hotswan) and resolve the serial afresh with `waydroid-check`. A frozen container can be foregrounded. An `unauthorized` transport still needs approval even if `waydroid adb connect` succeeds. Capture over authorized ADB; headless Weston denied compositor capture.
 3. **Use host processes for G3 onward.** Put workstation, target, and later shim/push fixtures on distinct loopback ports with disposable keys and private runtime paths. Guest-to-host lab reachability via ADB reverse is **not yet verified**. ADB status and screenshots only prove the UI loop. Keep Waydroid as the test target until G7 passes; G8 introduces a physical device with the software signer first.
 
@@ -45,6 +46,11 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 - **PASS** on `06759e1` plus G2: `devenv --no-tui shell -- ./gradlew :app:clean :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease`; seven JVM tests, zero failures. Repeated the test and APK tasks successfully after the final layout adjustments.
 - **PASS** on the API 33 guest: `waydroid-check`, serial-scoped `adb install -r` for the debug and test APKs, then `adb -s "$serial" shell am instrument -w -r -e class dev.droid007.approval.ApprovalScreenTest dev.droid007.test/androidx.test.runner.AndroidJUnitRunner` reported `OK (5 tests)`. Tests cover double tap, cancellation, replacing a request, actual orientation change, and dark mode at 320 dp × 420 dp with 1.5× text. The replacement test exposed reuse of a stale accessibility action; keying the decision controls to the request ID keeps the old callback bound to its old request.
 - **PASS** visually: inspected pending and expired screens (`screenshots/waydroid-mcHD9g.png`, `screenshots/waydroid-eIqNvd.png`) and compact dark screenshots with both verified identity and reported caller scrolled into view. Long labels wrap and both decisions remain reachable. The debug fixture expires in 20 s; hierarchy checks confirmed both actions disappeared on expiry.
+
+## 2026-12-30 · G3 · host-only SSH lab
+
+- **PASS** on `02c5ea9` plus the lab profile. `devenv --no-tui --profile lab shell` provides pinned OpenSSH 10.6p2. Two cycles of `lab-up`, `lab-test`, and `lab-down` ran as UID 1000. Each cycle proved a direct target command, a target command through the reverse Unix socket, positive control using the same private key against the workstation, and authentication rejection against the reachable workstation through the constrained agent. `ss` showed both listeners on loopback; the forwarded socket was mode 0600. Both teardown checks found neither listener nor the lab runtime directory.
+- OpenSSH strict-mode checks reject an `authorized_keys` parent under `/tmp`; the lab uses a private directory under `$HOME`. This OpenSSH version also applies its remote TCP forwarding ACL to Unix socket requests, so the workstation fixture uses `AllowTcpForwarding remote` with `PermitListen 127.0.0.1:1` and `GatewayPorts no`. This leaves a reserved loopback port as the only permitted TCP bind target. The regular shell emitted a harmless noninteractive startup warning; the tests require exact success-marker lines and distinguish authentication rejection from a connection failure.
 
 ## Carried-over environment evidence
 

@@ -13,7 +13,7 @@ This plan is the source of truth for the Android SSH agent. See the [restart han
 | G0 | Fresh shell builds a minimal debug APK and runs a JVM test | NixOS host | **Pass:** fresh-checkout test and APK build verified |
 | G1 | Project HotSwan workflow updates the running Waydroid app and preserves state | G0 | **Pass:** opt-in reload and watch verified on Waydroid; explicit reload median 5.41 s |
 | G2 | Approve, deny and expire synthetic requests in Compose | G1 | **Pass:** JVM transitions and Waydroid UI checks verified |
-| G3 | Stock SSH reaches the loopback test target through the test agent socket | G2 | Pending |
+| G3 | Stock SSH reaches the loopback test target through the test agent socket | G2 | **Pass:** direct and forwarded login, destination rejection, and teardown verified |
 | G4 | Waydroid approves a real SSH login using a temporary key | G3 | Pending |
 | G5 | Linux shim reports caller context to Waydroid | G4 | Pending |
 | G6 | Real UnifiedPush delivery triggers an approval in Waydroid | G5 | Pending |
