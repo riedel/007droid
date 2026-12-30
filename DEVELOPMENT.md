@@ -2,7 +2,7 @@
 
 ## Restart handoff
 
-The current product is **an Android SSH agent with per-request approval**. [PLAN.md](PLAN.md) replaces the earlier disk-unlock plan. The only app code in the checkout is the Compose counter, `dev.droid007/.MainActivity`; it has no network permission. The SSH agent, approval UI, test lab, helper, push, and hardware signer are not implemented. The uploaded README mentioned two product mockups; neither image was supplied. The images already under `screenshots/` show the counter or the HotSwan probe.
+The current product is **an Android SSH agent with per-request approval**. [PLAN.md](PLAN.md) replaces the earlier disk-unlock plan. The app is still a Compose counter; the normal APK has no Internet permission. The opt-in HotSwan APK is for UI iteration. The SSH agent, approval UI, test lab, helper, push, and hardware signer are not implemented.
 
 Development is **Waydroid first**: finish the shell and HotSwan loop, then exercise the product and recovery in Waydroid before touching a physical device at G8. The future SSH lab uses disposable unprivileged processes on Linux, not a container engine. Podman, KVM, and an AVD are not acceptance requirements.
 
@@ -11,12 +11,12 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 | Gate | Reusable evidence | Still open |
 |---|---|---|
 | G0 | **PASS.** Fresh checkout built the APK and ran one JVM test with zero failures. The catalog is in use, and legacy emulator packages are opt-in. See the acceptance evidence below. | None. |
-| G1 | The live `waydroid-check` passed again. The repository build/deploy/screenshot loop works. Three state-preserving, pixel-verified HotSwan edits passed in a temporary build. | Integrate the opt-in HotSwan configuration and serial-scoped reload command in the repository. Measure five warm edits, check CLI versus watch for literal-only edits, and verify a clean normal build with the final edit. |
+| G1 | **PASS.** Project HotSwan launch, reload, and watch worked on Waydroid. Reloads retained state, and the normal APK rendered independently. | Explicit reload median was 5.41 s against the 5 s goal. |
 | G2–G9 | None. | Pending. |
 
 ### Resume here
 
-1. **Make the successful HotSwan probe repeatable at G1.** Keep reload in an opt-in debug package. The probe needed a top-level `CounterScreen`, direct plugin application in the app module, and manual install/launch followed by `hotswan doctor` when `hotswan run` timed out. Three reloads took 5.29–5.71 s versus 8.85 s for build/install/launch; whether `watch` takes the literal-only fast path remains to be verified. The exact pins and evidence are below. Keep the normal app build free of live injection.
+1. **Start G2 with synthetic requests.** Build and test the approval interaction with a fake source and deterministic clock and IDs. Keep the state holder outside the reloadable screen. See [the G2 acceptance criteria](PLAN.md#g2-build-only-the-approval-interaction).
 2. **Reuse the current UI loop.** The host owner already enabled Waydroid, started headless Weston, and authorized the host ADB key. Use the [Waydroid workflow](README.md#waydroid-and-hotswan) and resolve the serial afresh with `waydroid-check`. A frozen container can be foregrounded. An `unauthorized` transport still needs approval even if `waydroid adb connect` succeeds. Capture over authorized ADB; headless Weston denied compositor capture.
 3. **Use host processes for G3 onward.** Put workstation, target, and later shim/push fixtures on distinct loopback ports with disposable keys and private runtime paths. Guest-to-host lab reachability via ADB reverse is **not yet verified**. ADB status and screenshots only prove the UI loop. Keep Waydroid as the test target until G7 passes; G8 introduces a physical device with the software signer first.
 
@@ -28,6 +28,15 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 
 - **PASS** on `c2669ad` with the JVM/catalog and shell changes overlaid in a fresh local clone. `devenv --no-tui shell -- doctor` passed in 7 s (JDK 17.0.21.1, ADB 37.0.4). `devenv --no-tui shell -- ./gradlew :app:testDebugUnitTest :app:assembleDebug` took 145 s with an empty project Gradle cache, including the Gradle wrapper download, and 2 s warm. No device commands were used. Cold: 41 executed tasks, one test with zero failures/errors, and a 9,315,115-byte APK. Warm: 41 up-to-date tasks. The Nix store was already populated; Gradle's unstripped `libandroidx.graphics.path.so` warning was nonfatal.
 - **PASS** for the shell split: the default SDK contains the Android SDK license file and excludes the emulator; `avd-start` is absent. `devenv --no-tui --profile avd shell` exposes `avd-start`, `emulator`, `avdmanager`, and the Android 35 image; no AVD boot was attempted. The README Nixomatic bootstrap also ran `doctor`.
+
+- **PASS** after the G1 pin changes (Gradle 9.3.1, AGP 9.1.1, Compose compiler 2.3.21, SDK/build tools 36): the same fresh-clone commands on `20542fd` plus the pins took 17 s for `doctor`, 188 s cold, and 4 s warm; one JVM test passed and the APK was 9,365,216 bytes.
+
+## 2026-12-30 · G1 · project HotSwan loop
+
+- **PASS** for launch and readiness on `3b57456` plus the G1 changes: `devenv --no-tui --profile hotswan shell -- hotswan-waydroid launch` built and launched the separate `dev.droid007.hotswan` debug APK. The running guest denied `run-as` access to the private port file, so the wrapper lets the CLI discover the loopback listener without `--app`. The CLI then verified the package and matching 2.4.3 app/plugin versions.
+- The first structural title edit reset the counter. Moving the state to `MainActivity` and the editable screen to `CounterScreen.kt` fixed it. On the retry, the structural edit took 21.03 s. Five warm literal edits with `hotswan-waydroid reload app/src/main/java/dev/droid007/CounterScreen.kt` took 6.55, 5.43, 4.80, 5.41, and 4.90 s (median 5.41 s, slowest 6.55 s), against 6.50 s for a warm build/install/launch. The explicit reload median missed the 5 s goal. The PID, APK installation timestamp, and `Count: 1` stayed unchanged. Inspected before/after PNGs and HotSwan's literal-edit zoom; the title pixels changed as expected.
+- **PASS** for `hotswan-waydroid watch`: changing only the spacing literal in `CounterScreen.kt` took 4.82 s from save through confirmation. Pixels changed while `Count: 1`, the PID, and the APK timestamp were retained. Both explicit reload and watch invoked the Gradle task `:app:hotReloadDebug`; neither skipped Gradle in these runs.
+- **PASS** for the normal variant: the JVM test and APK build passed after the screen split. Normal `debugRuntimeClasspath` had no HotSwan dependency. From the `waydroid` profile, `doctor`, `build-debug`, `aapt dump permissions app/build/outputs/apk/debug/app-debug.apk`, `waydroid-deploy`, and `waydroid-shot` verified package `dev.droid007` without Internet permission and rendered the normal title and counter (`screenshots/waydroid-cbaHVf.png`, inspected). The pinned `aapt` now runs directly from `PATH`.
 
 ## Carried-over environment evidence
 
@@ -59,7 +68,7 @@ These are component-level results from the earlier development session, not pass
 - Reviewed `hotswan setup` before applying. `setup --apply` rolled back after a Kotlin plugin classpath error; applying HotSwan directly in the app module built successfully. `hotswan run` timed out while checking the server; explicit APK install/activity launch followed by `hotswan doctor --device 192.168.240.112:5555` worked.
 - With the original inline activity body, HotSwan reported `NOT_RELOADABLE` for `MainActivity.onCreate`; the title changed but the counter reset. Moving the UI into a top-level `CounterScreen` composable in the probe let `hotswan reload app/src/main/java/dev/droid007/MainActivity.kt --device 192.168.240.112:5555` apply all three title edits, including reverting to `007droid`.
 - **PASS** for the probe: every reload changed pixels and kept `Count: 1`, the same process, and the same APK update timestamp. CLI wall times: 5.71 s, 5.29 s, 5.44 s (median 5.44 s, slowest 5.71 s); build/install/launch baseline for the probe was 8.85 s. Inspected `screenshots/hotswan-waydroid-compare.png` and `screenshots/hotswan-waydroid-zoom.png`. Removed the probe APK and verified the normal APK still showed the counter.
-- **PENDING**: integrating the compatible toolchain and reload workflow into the project.
+- The temporary probe was superseded by the project workflow verified at G1 above.
 
 ### G1 · Repeatable Waydroid debug loop
 

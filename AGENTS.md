@@ -1,11 +1,20 @@
-# Development instructions
+# 007droid development
 
-Read the [Android SSH agent plan](PLAN.md) and the [restart handoff](DEVELOPMENT.md#restart-handoff). Start at the first unverified gate. Record revision, commands, results, and limitations as PASS, BLOCKED, or PENDING. Reopen invalidated gates; pause at MVP review and before real enrollment.
+## Resume a gate
 
-- Reorder or reprioritize `PLAN.md` as evidence warrants; keep dependencies and acceptance criteria explicit. Defer complex nonblocking work. Change toolchain pins when useful, keep the lockfile in sync, and rerun affected checks. Ask before changing major scope, security, host, or device boundaries.
-- On an unexpected result, reproduce it with a bounded check and search upstream docs and issues on the web for a workaround. If none fits the current boundaries, stop dependent work, record the blocker, and defer it.
-- Commit verified gates or independently verifiable sub-gates with focused [Conventional Commits](https://www.conventionalcommits.org/). After committing, have a separate subagent review each commit’s diff and message for correctness, conciseness, and reviewability. Resolve actionable findings and re-review any follow-up.
-- Use the pinned devenv workflow: [compile the APK](.opencode/skills/android-compile/SKILL.md), [check and deploy to Waydroid](.opencode/skills/waydroid-deploy/SKILL.md), and [capture and review screenshots](.opencode/skills/waydroid-screenshot/SKILL.md).
-- Use HotSwan on a warm Waydroid target through G7; scope every ADB or reload command to its verified serial. Use JVM tests for decisions, Compose tests for UI actions, and protocol evidence for network and security behavior. Move to a physical device at G8.
-- Run disposable lab services as unprivileged Linux processes on loopback from G3. Use disposable keys and separate fixture/production variants. Ask before changing host settings or pairing a phone. Keep private keys out of logs, screenshots, Git, and the Nix store.
-- Verify destination and username on the phone; helper-supplied caller context is only a hint. Bind approval to one live signing request. Notifications cannot authorize signing; cancelled, expired, or disconnected requests cannot be replayed. Keep recovery access and never silently downgrade a hardware-backed profile.
+- Read [PLAN.md](PLAN.md) for acceptance criteria and the [restart handoff](DEVELOPMENT.md#restart-handoff) for evidence. Start at the first unverified gate. Record revision, commands, results, and limitations in `DEVELOPMENT.md` as PASS, BLOCKED, or PENDING; reopen invalidated gates. Pause for MVP review after G4 and before real enrollment.
+- Reproduce unexpected results with a bounded check and look for upstream workarounds. If none fits, record the blocker and stop dependent work. Ask before changing major scope, trust boundaries, host settings, or pairing a device.
+- Commit verified gates or independently verifiable sub-gates with focused Conventional Commits. Have a separate subagent review each commit’s diff and message; fix actionable findings and re-review follow-ups.
+
+## Build and verify
+
+- The only Gradle module is `:app`; `dev.droid007/.MainActivity` owns the counter state and calls `CounterScreen`. The SSH agent, helper, and lab in `PLAN.md` are planned work.
+- From the root, run `devenv --no-tui shell -- doctor` and `devenv --no-tui shell -- build-debug`. Use the wrapper in the pinned shell: it supplies the read-only SDK and Nix-patched `aapt2`, generates `local.properties`, and keeps Gradle’s writable cache in `.gradle-user-home/`. Keep `devenv.lock` in sync when changing Nix inputs. The [build skill](.opencode/skills/android-compile/SKILL.md) covers the normal APK at `app/build/outputs/apk/debug/app-debug.apk`.
+- G0 uses `devenv --no-tui shell -- ./gradlew :app:testDebugUnitTest :app:assembleDebug` from a fresh checkout, then repeats warm. No Android target is needed; `NO-SOURCE` does not count as a JVM test pass. Once tests exist, filter with `:app:testDebugUnitTest --tests 'fully.qualified.TestClass.method'`. Use JVM tests for decisions, Compose tests for UI actions, and protocol evidence for network and security gates.
+- In `devenv --profile waydroid shell`, run `waydroid-check`, `build-debug`, `waydroid-deploy`, then `waydroid-shot`. Reuse the running guest and use the serial printed by `waydroid-check` for every device-directed ADB or reload command. Deploy installs the existing APK and preserves data. Inspect the PNG directly. See the [deploy](.opencode/skills/waydroid-deploy/SKILL.md) and [screenshot](.opencode/skills/waydroid-screenshot/SKILL.md) skills.
+- Use warm Waydroid through G7; a physical device first enters at G8. The opt-in `avd` profile is outside the gates. For live edits, `devenv --profile hotswan shell` exposes `hotswan-waydroid launch`, `reload`, and `watch` for the separate `dev.droid007.hotswan` package. Keep state outside the reloadable composable.
+
+## SSH lab and approval
+
+- From G3, run lab services as unprivileged Linux processes on loopback, with disposable keys and separate fixture and production builds. ADB readiness does not prove guest-to-host lab reachability. Keep private keys out of logs, screenshots, Git, and the Nix store.
+- Verify destination and username on Android; helper-supplied caller context is only a hint. Bind approval to one live request. Push can wake the app but cannot authorize signing; cancellation, expiry, or disconnect ends the request. Keep independent recovery access and never silently downgrade a hardware-backed profile.

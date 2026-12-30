@@ -1,13 +1,29 @@
+buildscript {
+    if (providers.gradleProperty("enableHotSwan").orNull == "true") {
+        val catalog = project.extensions.getByType<VersionCatalogsExtension>().named("libs")
+        val version = catalog.findVersion("hotswan").get().requiredVersion
+        repositories { mavenCentral() }
+        dependencies {
+            classpath("com.github.skydoves.compose.hotswan:interpreter-compiler-gradle:$version")
+        }
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+}
+
+val hotSwanEnabled = providers.gradleProperty("enableHotSwan").orNull == "true"
+if (hotSwanEnabled) {
+    layout.buildDirectory.set(layout.projectDirectory.dir("build/hotswan"))
+    apply(plugin = "com.github.skydoves.compose.hotswan.compiler")
 }
 
 android {
     namespace = "dev.droid007"
-    compileSdk = 35
-    buildToolsVersion = "35.0.0"
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "dev.droid007"
@@ -25,10 +41,12 @@ android {
     buildFeatures {
         compose = true
     }
-}
 
-kotlin {
-    jvmToolchain(17)
+    if (hotSwanEnabled) {
+        buildTypes.named("debug") {
+            applicationIdSuffix = ".hotswan"
+        }
+    }
 }
 
 dependencies {

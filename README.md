@@ -53,21 +53,20 @@ If the connection drops during approval, the request expires. Reconnect and star
 ## Development status
 
 - The [implementation plan](PLAN.md) specifies the trust boundaries and gates. G4 is the first real SSH login with a disposable software key; StrongBox is deferred to G9.
-- The pinned debug APK build and Waydroid status, install, launch, and screenshot workflow work. HotSwan was tested on a separate temporary counter build.
-- G0 passed the fresh-checkout JVM and APK checks. G1 is open for integrating and timing HotSwan on Waydroid. G2–G9 have not started.
+- G0 passed the fresh-checkout JVM and APK checks. G1 passed the opt-in HotSwan reload, watch, and normal APK checks on Waydroid. G2–G9 have not started.
 - Waydroid is the development target through G7; the first physical-device tests are G8. The Linux lab will use unprivileged loopback processes. Podman, KVM, and an AVD are not required.
 - For a fresh session, start with [AGENTS.md](AGENTS.md) and the [restart handoff](DEVELOPMENT.md#restart-handoff).
 
 ## Development environment
 
-Run these commands from the repository root on x86_64 Linux with Nix and devenv. The pinned `android-nixpkgs` SDK avoids the default backend’s 32-bit Nix build dependency. Nix supplies the license files with the read-only SDK; to add components, update `devenv.nix` rather than running `sdkmanager` against the store. Gradle writes to `.gradle-user-home/` in the checkout.
+Run these commands from the repository root on x86_64 Linux with Nix and devenv. The pinned `android-nixpkgs` SDK avoids the default backend’s 32-bit Nix build dependency. The shell puts `adb`, `aapt`, and the other pinned build tools on `PATH`. Nix supplies the license files with the read-only SDK; to add components, update `devenv.nix` rather than running `sdkmanager` against the store. Gradle writes to `.gradle-user-home/` in the checkout.
 
 ```sh
 devenv --no-tui shell -- doctor
 devenv --no-tui shell -- ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The normal debug pins are JDK 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1, Kotlin and its Compose compiler plugin 2.1.21, Compose BOM 2025.05.00, and Android API 35 with build tools 35.0.0. Gradle plugin and library versions live in `gradle/libs.versions.toml`. For an APK without tests, run `devenv shell -- build-debug`; it writes `app/build/outputs/apk/debug/app-debug.apk`. Neither command needs a running Android target. The legacy emulator and system image are available via `devenv --profile avd shell -- avd-start` and aren't part of the Waydroid workflow.
+The normal debug pins are JDK 17, Gradle 9.3.1, Android Gradle Plugin 9.1.1, Compose compiler 2.3.21, Compose BOM 2025.05.00, and Android API 36 with build tools 36.0.0. Gradle plugin and library versions live in `gradle/libs.versions.toml`. For an APK without tests, run `devenv shell -- build-debug`; it writes `app/build/outputs/apk/debug/app-debug.apk`. Neither command needs a running Android target. The legacy emulator and system image are available via `devenv --profile avd shell -- avd-start` and aren't part of the Waydroid workflow.
 
 ### Waydroid and HotSwan
 
@@ -97,7 +96,18 @@ waydroid-shot
 
 `waydroid-check` requires authorized ADB and a booted guest. `waydroid-shot` prints a local PNG path under `screenshots/`. If you started a disposable session for this loop, stop it with `waydroid session stop` before closing Weston.
 
-This is the normal APK baseline. For G1, integrate the [verified HotSwan probe](DEVELOPMENT.md#hotswan-smoke-test-on-waydroid) as an opt-in debug workflow. The current build does not enable HotSwan.
+For live Compose edits, reuse the running guest from the opt-in HotSwan shell:
+
+```sh
+devenv --profile hotswan shell
+hotswan-waydroid launch
+# Edit Compose code, then:
+hotswan-waydroid reload app/src/main/java/dev/droid007/CounterScreen.kt
+# Or start this before making edits:
+hotswan-waydroid watch
+```
+
+`launch` builds and installs `dev.droid007.hotswan`, then checks readiness. All commands resolve the local Waydroid serial again; `watch` keeps the serial verified at startup. Keep state outside the composable being edited so a structural reload can replace the screen without resetting it. Use `launch` again for changes that need a reinstall, such as a new resource or manifest change. Normal `build-debug` and `waydroid-deploy` still use `dev.droid007` and its separate APK without HotSwan.
 
 ### Bootstrap devenv without installing it globally
 
