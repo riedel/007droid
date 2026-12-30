@@ -23,7 +23,7 @@ This plan is the source of truth for the Android SSH agent. See the [restart han
 
 ## Current checkpoint · 2026-12-30
 
-G4's approval/signing implementation and main Waydroid acceptance flow have now been exercised, including security-review fixes in `01c6373` and `e658bf9`. The canonical-hop-key and replay-cache-limit fixes are committed and tested; the replay-cache test was strengthened to exercise the production cache directly. Independent review remains pending. G4 remains pending final verification, visual screenshot inspection, and review of the follow-up changes.
+G4's approval/signing implementation and main Waydroid acceptance flow have now been exercised, including security-review fixes in `01c6373` and `e658bf9`. The canonical-hop-key and replay-cache-limit fixes are committed and tested; the replay-cache test exercises the production cache with a fresh ID at capacity. Visual review of the latest direct and forwarded screenshots passed. Independent review of the security and evidence follow-ups remains pending, so G4 is not yet marked Pass.
 
 **Verified so far:**
 
@@ -36,9 +36,8 @@ G4's approval/signing implementation and main Waydroid acceptance flow have now 
 
 **Resume with these steps, in order:**
 
-1. Have a vision-capable reviewer inspect the latest direct and forwarded approval screenshots (`screenshots/lab-direct-S0sKPZ.png` and `screenshots/lab-forwarded-E4PCob.png`) for legibility, verified destination/username/hop labels, and absence of secrets. The screenshots are git-ignored; prior reviewers could not view images, so this check cannot be inferred from screenshot creation or UI hierarchy alone.
-2. Obtain an independent subagent review of `01c6373` and each G4 documentation/evidence follow-up per `AGENTS.md`, address actionable findings, and re-review follow-up commits. The implementation and evidence updates are committed.
-3. Update G4 to Pass only after screenshot review and commit review are recorded. Then pause for MVP review before beginning G5 or any later gate.
+1. Obtain independent subagent review of the G4 security implementation and evidence follow-up commits per `AGENTS.md`; address actionable findings and re-review follow-ups. Changes are committed through `7c1ceab`.
+2. Update G4 to Pass only after all MVP exit criteria and commit reviews are recorded. Then pause for MVP review before beginning G5 or any later gate.
 
 After G4 is verified and reviewed, pause for MVP review before beginning G5 or any later gate.
 
