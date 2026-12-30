@@ -10,6 +10,7 @@ internal data class VerifiedIdentity(
     val username: String,
     val fingerprint: String,
     val hop: String? = null,
+    val keyName: String? = null,
 )
 
 internal data class ApprovalRequest(
@@ -33,9 +34,12 @@ internal class ApprovalModel(private val nowMillis: () -> Long) : ViewModel() {
         private set
 
     private var nextId = 0L
+    var lastKeyName: String? = null
+        private set
 
     fun receive(identity: VerifiedIdentity, reportedCaller: String?, lifetimeMillis: Long): Long {
         require(lifetimeMillis > 0)
+        lastKeyName = identity.keyName
         state = ApprovalState.Pending(
             ApprovalRequest(++nextId, identity, reportedCaller, nowMillis() + lifetimeMillis),
         )

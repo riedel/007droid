@@ -35,8 +35,20 @@ class ApprovalScreenTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun previewSelectedKeyAndDenyWithBack() {
+        compose.onNodeWithText("Lab server").performScrollTo().performClick()
+        compose.onNodeWithText("till@lab.example.org").assertIsDisplayed()
+        compose.onNodeWithText("Verified destination").assertIsDisplayed()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Request denied").assertIsDisplayed()
+        compose.onNodeWithText("Recent activity · Lab server").assertIsDisplayed()
+        approve().assertDoesNotExist()
+    }
+
+    @Test
     fun doubleTapConsumesTheAction() {
         openSample()
+        compose.onNodeWithText("New sample request").assertDoesNotExist()
         approve().performTouchInput { doubleClick() }
         compose.onNodeWithText("Approved once").assertIsDisplayed()
         approve().assertDoesNotExist()
@@ -45,10 +57,14 @@ class ApprovalScreenTest {
 
     @Test
     fun clickFromPreviousPromptCannotApproveReplacement() {
-        openSample()
+        val model = ApprovalModel { 0L }
+        model.receive(sampleIdentity, SAMPLE_CALLER, 1_000)
+        compose.activityRule.scenario.onActivity {
+            it.setContent { MaterialTheme { Surface { ApprovalScreen(model.state, model::decide) } } }
+        }
         val staleApproval = approve().fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
-        compose.onNodeWithText("Replace sample request").performScrollTo().performClick()
-        val replacement = compose.onNodeWithText("Username: backup-deploy")
+        compose.runOnIdle { model.receive(sampleIdentity.copy(username = "backup-deploy"), SAMPLE_CALLER, 1_000) }
+        val replacement = compose.onNodeWithText("backup-deploy@${sampleIdentity.host}")
         replacement.performScrollTo().assertIsDisplayed()
         compose.runOnIdle { staleApproval() }
 
@@ -59,10 +75,16 @@ class ApprovalScreenTest {
 
     @Test
     fun cancellationRemovesActionsAndRejectsLateClick() {
-        openSample()
+        val model = ApprovalModel { 0L }
+        val requestId = model.receive(sampleIdentity, SAMPLE_CALLER, 1_000)
+        compose.activityRule.scenario.onActivity {
+            it.setContent { MaterialTheme { Surface { ApprovalScreen(model.state, model::decide) } } }
+        }
         val staleApproval = approve().fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
-        compose.onNodeWithText("Cancel sample request").performScrollTo().performClick()
-        compose.runOnIdle { staleApproval() }
+        compose.runOnIdle {
+            model.cancel(requestId)
+            staleApproval()
+        }
 
         compose.onNodeWithText("Request cancelled").assertIsDisplayed()
         approve().assertDoesNotExist()
@@ -91,7 +113,8 @@ class ApprovalScreenTest {
     @Test
     fun compactDarkLayoutKeepsDecisionsReachableAtLargeFontSize() {
         val model = ApprovalModel { 0L }
-        model.receive(sampleIdentity.copy(username = "long-sample-deployment-user"), SAMPLE_CALLER, 1_000)
+        model.receive(sampleIdentity.copy(username = "long-sample-deployment-user",
+            host = "team-build-primary-europe-west-preview.example.test"), SAMPLE_CALLER, 1_000)
         compose.activityRule.scenario.onActivity {
             it.setContent {
                 val compactDensity = Density(LocalDensity.current.density, fontScale = 1.5f)
@@ -106,15 +129,52 @@ class ApprovalScreenTest {
                 }
             }
         }
-        compose.onNodeWithText("Verified SSH identity").assertIsDisplayed()
+        compose.onNodeWithText("Verified destination").performScrollTo().assertIsDisplayed()
         saveCompactScreenshot("compact-approval.png")
         compose.onNodeWithText(SAMPLE_CALLER).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Reported caller (unverified)").assertIsDisplayed()
+        compose.onNodeWithText("Reported caller (unverified)").performScrollTo().assertIsDisplayed()
         approve().assertIsDisplayed()
         compose.onNodeWithText("Deny").assertIsDisplayed()
         saveCompactScreenshot("compact-caller.png")
         approve().performClick()
         compose.onNodeWithText("Approved once").assertIsDisplayed()
+    }
+
+    @Test
+    fun decisionActionsRemainReachableAcrossPhoneViewportsAndLargeText() {
+        listOf(
+            Triple(393, 873, 1f),
+            Triple(360, 700, 1f),
+            Triple(360, 700, 1.5f),
+            Triple(360, 700, 2f),
+        ).forEach { (width, height, fontScale) ->
+            val model = ApprovalModel { 0L }
+            model.receive(
+                sampleIdentity.copy(host = "a-long-but-valid.example.test"),
+                SAMPLE_CALLER,
+                5_000,
+            )
+            compose.activityRule.scenario.onActivity {
+                it.setContent {
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                    ) {
+                        ApprovalTheme {
+                            Surface {
+                                Box(Modifier.width(width.dp).height(height.dp)) {
+                                    ApprovalScreen(model.state, model::decide)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            approve().assertIsDisplayed()
+            compose.onNodeWithText("Deny").assertIsDisplayed()
+            compose.onNodeWithText("Only approve if you started this sign-in.").assertIsDisplayed()
+            compose.onNodeWithText("Deny").performClick()
+            compose.onNodeWithText("Request denied").assertIsDisplayed()
+        }
     }
 
     private fun saveCompactScreenshot(name: String) {
@@ -127,7 +187,7 @@ class ApprovalScreenTest {
         screenshot.recycle()
     }
 
-    private fun openSample() = compose.onNodeWithText("New sample request").performClick()
+    private fun openSample() = compose.onNodeWithText("New sample request").performScrollTo().performClick()
 
     private fun approve() = compose.onNodeWithText("Approve once")
 }

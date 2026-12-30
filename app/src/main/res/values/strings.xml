@@ -1,16 +1,20 @@
 <resources>
     <string name="app_name">007droid</string>
     <string name="approval_title">SSH sign-in</string>
-    <string name="approval_idle">Waiting for a signing request</string>
-    <string name="approval_pending">Review this sign-in request</string>
+    <string name="keys">SSH keys</string>
+    <string name="key_label">SSH key</string>
+    <string name="latest_key">Recent activity · %1$s</string>
+    <string name="light_mode">Use light theme</string>
+    <string name="dark_mode">Use dark theme</string>
+    <string name="approval_home_title">No sign-in requests</string>
+    <string name="approval_home_body">When an SSH client needs a signature, review its verified destination here.</string>
+    <string name="approval_safety_note">Only approve if you started this sign-in.</string>
     <string name="approval_approved">Approved once</string>
     <string name="approval_denied">Request denied</string>
     <string name="approval_expired">Request expired</string>
     <string name="approval_cancelled">Request cancelled</string>
-    <string name="approval_verified">Verified SSH identity</string>
-    <string name="approval_host">Destination: %1$s</string>
-    <string name="approval_username">Username: %1$s</string>
-    <string name="approval_fingerprint">Key fingerprint: %1$s</string>
+    <string name="approval_verified">Verified destination</string>
+    <string name="approval_fingerprint">Host key fingerprint: %1$s</string>
     <string name="approval_hop">Verified forwarding hop: %1$s</string>
     <string name="approval_reported_caller">Reported caller (unverified)</string>
     <string name="approval_deny">Deny</string>

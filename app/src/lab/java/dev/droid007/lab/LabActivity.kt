@@ -5,23 +5,25 @@ import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.droid007.approval.ApprovalModel
 import dev.droid007.approval.ApprovalResult
 import dev.droid007.approval.ApprovalScreen
+import dev.droid007.approval.ApprovalTheme
+import dev.droid007.approval.CardTitle
+import dev.droid007.approval.Mark
+import dev.droid007.approval.Panel
+import androidx.compose.material3.MaterialTheme
 import dev.droid007.approval.ApprovalState
 import dev.droid007.approval.VerifiedIdentity
 import java.io.DataInputStream
@@ -52,6 +54,8 @@ class LabActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        actionBar?.hide()
+        enableEdgeToEdge()
         val endpoint = LabEndpoint(
             intent.getIntExtra("port", 0),
             intent.getStringExtra("username").orEmpty(),
@@ -67,10 +71,15 @@ class LabActivity : ComponentActivity() {
         output.resolve("transport.pub").writeText(publicKeyLine(LabKeys.credential.public) + "\n")
         output.resolve("signing.pub").writeText(publicKeyLine(LabKeys.signer.public) + "\n")
         setContent {
-            MaterialTheme {
+            ApprovalTheme {
                 Surface {
-                    ApprovalScreen(lab.approvals.state, lab::decide, notice = "Disposable SSH lab") {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ApprovalScreen(lab.approvals.state, lab::decide, "Disposable SSH lab", lab.approvals.lastKeyName) {
+                        Panel {
+                            CardTitle(Mark.Key, "Temporary lab key", MaterialTheme.colorScheme.primary)
+                            Text(target?.identity?.let { "${it.username}@${it.host}" } ?: "No pinned destination")
+                        }
+                        Panel {
+                            CardTitle(Mark.Laptop, "Lab workstation", MaterialTheme.colorScheme.primary)
                             Text(lab.status)
                             Button(
                                 onClick = { if (target != null) lab.connect(endpoint, target) },
@@ -128,7 +137,7 @@ internal class LabConnection : ViewModel() {
         val fingerprint = hostFingerprint(blob) { hash ->
             Base64.encodeToString(hash, Base64.NO_WRAP or Base64.NO_PADDING)
         }
-        val identity = VerifiedIdentity("Pinned SSH target (lab)", username, fingerprint)
+        val identity = VerifiedIdentity("Pinned SSH target (lab)", username, fingerprint, keyName = "Temporary lab key")
         val hopFingerprint = hop?.let {
             hostFingerprint(it) { hash -> Base64.encodeToString(hash, Base64.NO_WRAP or Base64.NO_PADDING) }
         }

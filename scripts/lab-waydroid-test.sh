@@ -92,9 +92,8 @@ begin_request() {
     for (( attempt = 0; attempt < 4; attempt++ )); do
         snapshot=$(tree)
         if grep -Fq 'text="Approve once"' <<< "$snapshot"; then
-            grep -Fq "Username: $(id -un)" <<< "$snapshot"
-            grep -Fq 'Destination: Pinned SSH target (lab)' <<< "$snapshot"
-            grep -Fq "Key fingerprint: $target_fingerprint" <<< "$snapshot"
+            grep -Fq "text=\"$(id -un)@Pinned SSH target (lab)\"" <<< "$snapshot"
+            grep -Fq "text=\"Host key fingerprint: $target_fingerprint\"" <<< "$snapshot"
             return
         fi
     done
