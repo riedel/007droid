@@ -54,21 +54,20 @@ If the connection drops during approval, the request expires. Reconnect and star
 
 - The [implementation plan](PLAN.md) specifies the trust boundaries and gates. G4 is the first real SSH login with a disposable software key; StrongBox is deferred to G9.
 - The pinned debug APK build and Waydroid status, install, launch, and screenshot workflow work. HotSwan was tested on a separate temporary counter build.
-- G0 is still open for the JVM smoke test and fresh-checkout acceptance. G1 is open for integrating and timing HotSwan on Waydroid. G2–G9 have not started.
+- G0 passed the fresh-checkout JVM and APK checks. G1 is open for integrating and timing HotSwan on Waydroid. G2–G9 have not started.
 - Waydroid is the development target through G7; the first physical-device tests are G8. The Linux lab will use unprivileged loopback processes. Podman, KVM, and an AVD are not required.
 - For a fresh session, start with [AGENTS.md](AGENTS.md) and the [restart handoff](DEVELOPMENT.md#restart-handoff).
 
 ## Development environment
 
-Run these commands from the repository root on x86_64 Linux with Nix and devenv. The devenv Android module uses the pinned `android-nixpkgs` backend, which avoids the default backend’s 32-bit Nix build dependency. The SDK is read-only in the Nix store. Gradle writes to `.gradle-user-home/` in the checkout.
+Run these commands from the repository root on x86_64 Linux with Nix and devenv. The pinned `android-nixpkgs` SDK avoids the default backend’s 32-bit Nix build dependency. Nix supplies the license files with the read-only SDK; to add components, update `devenv.nix` rather than running `sdkmanager` against the store. Gradle writes to `.gradle-user-home/` in the checkout.
 
 ```sh
-devenv shell
-doctor
-build-debug
+devenv --no-tui shell -- doctor
+devenv --no-tui shell -- ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The normal debug pins are JDK 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1, Kotlin and its Compose compiler plugin 2.1.21, Compose BOM 2025.05.00, and Android API 35 with build tools 35.0.0. The build emits `app/build/outputs/apk/debug/app-debug.apk` and does not need a running Android target.
+The normal debug pins are JDK 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1, Kotlin and its Compose compiler plugin 2.1.21, Compose BOM 2025.05.00, and Android API 35 with build tools 35.0.0. Gradle plugin and library versions live in `gradle/libs.versions.toml`. For an APK without tests, run `devenv shell -- build-debug`; it writes `app/build/outputs/apk/debug/app-debug.apk`. Neither command needs a running Android target. The legacy emulator and system image are available via `devenv --profile avd shell -- avd-start` and aren't part of the Waydroid workflow.
 
 ### Waydroid and HotSwan
 
@@ -106,6 +105,15 @@ If `devenv` is already available, use it directly. Otherwise use a Nixomatic she
 
 ```sh
 nix --extra-experimental-features 'nix-command flakes' \
+  develop 'https://nixomatic.com/?p=devenv' --accept-flake-config \
+  --command -- devenv shell
+```
+
+For build-only use on an x86_64 Docker host without Nix:
+
+```sh
+docker run --rm -it -v nix-store:/nix -v "$PWD:/workspace" -w /workspace nixos/nix \
+  nix --extra-experimental-features 'nix-command flakes' \
   develop 'https://nixomatic.com/?p=devenv' --accept-flake-config \
   --command -- devenv shell
 ```

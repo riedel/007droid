@@ -10,7 +10,7 @@ This plan is the source of truth for the Android SSH agent. See the [restart han
 
 | Gate | Smallest observable result | Depends on | Status |
 |---|---|---|---|
-| G0 | Fresh shell builds a minimal debug APK and runs a JVM test | NixOS host | **Partial:** APK build verified; JVM smoke test and fresh-checkout acceptance pending |
+| G0 | Fresh shell builds a minimal debug APK and runs a JVM test | NixOS host | **Pass:** fresh-checkout test and APK build verified |
 | G1 | Project HotSwan workflow updates the running Waydroid app and preserves state | G0 | **Partial:** three reloads passed in a temporary build; project integration and repeatable timing pending |
 | G2 | Approve, deny and expire synthetic requests in Compose | G1 | Pending |
 | G3 | Stock SSH reaches the loopback test target through the test agent socket | G2 | Pending |

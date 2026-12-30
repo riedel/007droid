@@ -1,15 +1,16 @@
 { config, inputs, lib, pkgs, ... }:
 
 let
-  # The devenv module's android-nixpkgs backend does not include system images.
-  sdk = inputs.android-nixpkgs.sdk.${pkgs.stdenv.hostPlatform.system} (sdkPkgs: with sdkPkgs; [
-    build-tools-35-0-0
-    cmdline-tools-latest
-    emulator
-    platform-tools
-    platforms-android-35
-    system-images-android-35-default-x86-64
-  ]);
+  sdk = inputs.android-nixpkgs.sdk.${pkgs.stdenv.hostPlatform.system} (sdkPkgs:
+    with sdkPkgs; [
+      build-tools-35-0-0
+      cmdline-tools-latest
+      platform-tools
+      platforms-android-35
+    ] ++ lib.optionals config.android.emulator.enable [
+      emulator
+      system-images-android-35-default-x86-64
+    ]);
   waydroidWorkflow = pkgs.writeShellApplication {
     name = "007droid-waydroid";
     runtimeInputs = [ sdk pkgs.waydroid pkgs.coreutils pkgs.gawk pkgs.gnugrep pkgs.iproute2 ];
@@ -22,11 +23,12 @@ in
     enable = true;
     platforms.version = [ "35" ];
     buildTools.version = [ "35.0.0" ];
+    emulator.enable = lib.mkDefault false;
+    systemImages.enable = false;
     ndk.enable = false;
   };
 
   languages.java.jdk.package = pkgs.jdk17;
-  packages = [ pkgs.util-linux ];
 
   env = {
     ANDROID_HOME = lib.mkForce "${sdk}/share/android-sdk";
@@ -34,8 +36,7 @@ in
   };
 
   enterShell = lib.mkMerge [
-    # The module's base SDK setup hook exports its own path. Select the SDK
-    # with the image before the module writes local.properties.
+    # Select the pinned SDK before the module writes local.properties.
     (lib.mkBefore ''
       export ANDROID_HOME=${lib.escapeShellArg config.env.ANDROID_HOME}
       export ANDROID_SDK_ROOT="$ANDROID_HOME"
@@ -44,16 +45,24 @@ in
       # The Android module writes an NDK path even when NDK is disabled.
       sed -i '/^ndk\.dir=/d' local.properties
       unset ANDROID_NDK_ROOT
-      export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+      export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
     '')
   ];
 
   scripts.doctor.exec = builtins.readFile ./scripts/doctor.sh;
-  scripts.avd-start.exec = builtins.readFile ./scripts/avd-start.sh;
   scripts.build-debug.exec = ''
     cd "$DEVENV_ROOT" || exit
     exec ./gradlew :app:assembleDebug "$@"
   '';
+
+  profiles.avd.module = {
+    android.emulator.enable = true;
+    packages = [ pkgs.util-linux ];
+    enterShell = lib.mkAfter ''
+      export PATH="$ANDROID_HOME/emulator:$PATH"
+    '';
+    scripts.avd-start.exec = builtins.readFile ./scripts/avd-start.sh;
+  };
 
   profiles.waydroid.module = {
     packages = [ pkgs.waydroid pkgs.weston ];
