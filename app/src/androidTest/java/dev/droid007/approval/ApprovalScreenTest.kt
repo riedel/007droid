@@ -141,6 +141,27 @@ class ApprovalScreenTest {
     }
 
     @Test
+    fun shortLandscapeLetsUserReadDestinationBeforeScrollingToDecision() {
+        val model = ApprovalModel { 0L }
+        model.receive(sampleIdentity, SAMPLE_CALLER, 5_000)
+        compose.activityRule.scenario.onActivity {
+            it.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                    ApprovalTheme {
+                        Box(Modifier.width(640.dp).height(280.dp)) {
+                            ApprovalScreen(model.state, model::decide)
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("git@github.com").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Host key fingerprint:", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Deny").performScrollTo().performClick()
+        compose.onNodeWithText("Request denied").assertIsDisplayed()
+    }
+
+    @Test
     fun decisionActionsRemainReachableAcrossPhoneViewportsAndLargeText() {
         listOf(
             Triple(393, 873, 1f),

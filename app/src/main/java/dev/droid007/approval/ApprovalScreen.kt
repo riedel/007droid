@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -78,14 +79,17 @@ internal fun ApprovalScreen(
                 }
             }
             key(request?.id) {
+              BoxWithConstraints(Modifier.widthIn(max = 540.dp).fillMaxSize()) {
                 val scroll = rememberScrollState()
-                Column(Modifier.widthIn(max = 540.dp).fillMaxSize().padding(horizontal = 14.dp)) {
+                val compact = maxHeight < (195 * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
+                Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
                     Column(
                         Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (request != null) {
-                            ScreenHeading(stringResource(R.string.approval_title), notice)
+                            ScreenHeading(stringResource(R.string.approval_title), notice,
+                                Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                             VerifiedRequest(request.identity)
                             request.reportedCaller?.let { caller ->
                                 Panel {
@@ -95,6 +99,7 @@ internal fun ApprovalScreen(
                                     Text(caller, style = MaterialTheme.typography.bodyLarge)
                                 }
                             }
+                            if (compact) Decisions { onDecision(request.id, it) }
                         } else {
                             if (state is ApprovalState.Finished) {
                                 val status = when (state.result) {
@@ -123,18 +128,19 @@ internal fun ApprovalScreen(
                     }
                     if (request != null) {
                         BackHandler { onDecision(request.id, false) }
-                        Decisions { onDecision(request.id, it) }
+                        if (!compact) Decisions { onDecision(request.id, it) }
                     }
                 }
+              }
             }
         }
     }
 }
 
 @Composable
-private fun ScreenHeading(title: String, notice: String?) {
+private fun ScreenHeading(title: String, notice: String?, modifier: Modifier = Modifier) {
     Column {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge,
+        Text(title, modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold)
         if (notice != null) Text(notice, style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant)

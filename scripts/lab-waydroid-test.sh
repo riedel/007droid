@@ -83,17 +83,38 @@ printf 'restrict %s\n' "$key" >> "$dir/target.authorized"
 printf 'restrict %s\n' "$key" >> "$dir/workstation.authorized"
 client=(ssh -F "$dir/ssh_config" -o "IdentityAgent=$dir/android.sock" -i "$dir/android-signing.pub")
 
+find_prompt_text() {
+    local expected=$1 attempt width height
+    for ((attempt = 0; attempt < 3; attempt++)); do
+        if grep -Fq "text=\"$expected\"" <<< "$snapshot"; then
+            return
+        fi
+        # The root node spans the app window. Swipe inside the details area, away from the buttons.
+        [[ "$snapshot" =~ bounds=\"\[0,0\]\[([0-9]+),([0-9]+)\]\" ]] || break
+        width=${BASH_REMATCH[1]} height=${BASH_REMATCH[2]}
+        adb -s "$serial" shell input swipe "$((width / 2))" "$((height * 48 / 100))" \
+            "$((width * 51 / 100))" "$((height * 18 / 100))" 350
+        snapshot=$(tree)
+    done
+    grep -Fq "text=\"$expected\"" <<< "$snapshot"
+}
+
 begin_request() {
-    local attempt
+    local scenario=$1 attempt
     request_log="$dir/$1.log"
     shift
     timeout 29s "$@" > "$request_log" 2>&1 &
     request_pid=$!
     for (( attempt = 0; attempt < 4; attempt++ )); do
         snapshot=$(tree)
-        if grep -Fq 'text="Approve once"' <<< "$snapshot"; then
-            grep -Fq "text=\"$(id -un)@Pinned SSH target (lab)\"" <<< "$snapshot"
-            grep -Fq "text=\"Host key fingerprint: $target_fingerprint\"" <<< "$snapshot"
+        if grep -Fq 'text="Verified destination"' <<< "$snapshot"; then
+            find_prompt_text "$(id -un)@Pinned SSH target (lab)"
+            find_prompt_text "Host key fingerprint: $target_fingerprint"
+            if [[ "$scenario" == forwarded ]]; then
+                find_prompt_text "Verified forwarding hop: Pinned SSH hop (lab) · $hop_fingerprint"
+            fi
+            find_prompt_text "Approve once"
+            find_prompt_text "Deny"
             return
         fi
     done
@@ -190,7 +211,6 @@ printf 'Concurrent request rejected; the first approval authorized only its orig
 ssh-keygen -q -t ed25519 -N '' -f "$dir/hop"
 printf 'restrict,agent-forwarding %s\n' "$(< "$dir/hop.pub")" >> "$dir/workstation.authorized"
 SSH_AUTH_SOCK="$dir/android.sock" begin_request forwarded "${client[@]}" -A -i "$dir/hop" workstation check-forwarded-hop
-grep -Fq "Verified forwarding hop: Pinned SSH hop (lab) · $hop_fingerprint" <<< "$snapshot"
 save_approval forwarded
 tap "$snapshot" 'Approve once'
 finish_approved
