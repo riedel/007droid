@@ -14,7 +14,8 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 | G1 | **PASS.** Project HotSwan launch, reload, and watch worked on Waydroid. Reloads retained state, and the normal APK rendered independently. | Explicit reload median was 5.41 s against the 5 s goal. |
 | G2 | **PASS.** JVM transition tests and the synthetic approval UI passed on Waydroid, including a real activity rotation. | None. |
 | G3 | **PASS.** Pinned OpenSSH served both fixtures unprivileged; direct and forwarded logins, destination rejection, and teardown passed twice. | None. |
-| G4–G9 | None. | Pending. |
+| G4 | Waydroid read the lab workstation's SSH banner through a serial-scoped ADB reverse mapping. | App transport, live approval/signing, and failure cases. |
+| G5–G9 | None. | Pending. |
 
 ### Resume here
 
@@ -51,6 +52,10 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 
 - **PASS** on `02c5ea9` plus the lab profile. `devenv --no-tui --profile lab shell` provides pinned OpenSSH 10.6p2. Two cycles of `lab-up`, `lab-test`, and `lab-down` ran as UID 1000. Each cycle proved a direct target command, a target command through the reverse Unix socket, positive control using the same private key against the workstation, and authentication rejection against the reachable workstation through the constrained agent. `ss` showed both listeners on loopback; the forwarded socket was mode 0600. Both teardown checks found neither listener nor the lab runtime directory.
 - OpenSSH strict-mode checks reject an `authorized_keys` parent under `/tmp`; the lab uses a private directory under `$HOME`. This OpenSSH version also applies its remote TCP forwarding ACL to Unix socket requests, so the workstation fixture uses `AllowTcpForwarding remote` with `PermitListen 127.0.0.1:1` and `GatewayPorts no`. This leaves a reserved loopback port as the only permitted TCP bind target. The regular shell emitted a harmless noninteractive startup warning; the tests require exact success-marker lines and distinguish authentication rejection from a connection failure.
+
+## 2026-12-30 · G4 · guest-to-lab reachability
+
+- **PASS** on `3ad0574` for the network prerequisite. In `devenv --no-tui --profile lab --profile waydroid shell`, started the lab and used the serial from `waydroid-check` to run `adb -s "$serial" reverse --no-rebind "tcp:$workstation" "tcp:$workstation"`. `adb -s "$serial" shell "sleep 3 | toybox nc -w 4 127.0.0.1 $workstation | head -n 1"` returned `SSH-2.0-OpenSSH_10.6` from the workstation. The first probe with closed standard input produced no banner; keeping netcat's input open reproduced a successful read. Removed only that mapping and tore down the lab. This proves reachability from the guest shell, not authenticated app transport or signing.
 
 ## Carried-over environment evidence
 
