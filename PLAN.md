@@ -14,12 +14,33 @@ This plan is the source of truth for the Android SSH agent. See the [restart han
 | G1 | Project HotSwan workflow updates the running Waydroid app and preserves state | G0 | **Pass:** opt-in reload and watch verified on Waydroid; explicit reload median 5.41 s |
 | G2 | Approve, deny and expire synthetic requests in Compose | G1 | **Pass:** JVM transitions and Waydroid UI checks verified |
 | G3 | Stock SSH reaches the loopback test target through the test agent socket | G2 | **Pass:** direct and forwarded login, destination rejection, and teardown verified |
-| G4 | Waydroid approves a real SSH login using a temporary key | G3 | Pending |
+| G4 | Waydroid approves a real SSH login using a temporary key | G3 | **Pending final verification and evidence** |
 | G5 | Linux shim reports caller context to Waydroid | G4 | Pending |
 | G6 | Real UnifiedPush delivery triggers an approval in Waydroid | G5 | Pending |
 | G7 | Both modes recover after interruption in Waydroid | G6 | Pending |
 | G8 | Physical Android device repeats the Waydroid flows with a disposable key | G7 | Pending |
 | G9 | Physical StrongBox key signs after biometric approval | G8 | Pending |
+
+## Current checkpoint · 2026-12-30
+
+G4's approval/signing implementation and main Waydroid acceptance flow have now been exercised. Normal-build/isolation checks and teardown verification are complete. G4 remains pending the visual screenshot review and independent commit review.
+
+**Verified so far:**
+
+- Lab JVM tests and lab debug APK build passed; the test results include 13 JVM tests with zero failures across approval, agent, transport, and Compose runtime tests.
+- The normal debug and release build plus JVM tests passed. The normal debug APK has no `INTERNET` permission, and its runtime classpath has no SSHJ, Bouncy Castle, or HotSwan dependencies.
+- `scripts/lab-waydroid-test.sh` completed twice in fresh disposable lab runs. Both runs passed direct approval/signing, unbound authentication and wrong-host rejection without a prompt, denial, disconnect cancellation, timeout without signing, concurrent-client isolation, a real stock-SSH forwarded hop, and process-restart key rotation. Both ended with `SSH lab stopped.`
+- The G3 `lab-test` regression passed: direct and workstation fixture logins succeeded, and the destination-constrained agent rejected the workstation as a destination.
+- Teardown spot-check found no ADB reverse mappings, lab runtime directories, lab listeners, or lab processes.
+- `git diff --check` passed. G4 implementation changes are still uncommitted; `8b90e26` is the latest commit.
+
+**Resume with these steps, in order:**
+
+1. Have a vision-capable reviewer inspect the latest direct and forwarded approval screenshots from the second run (`screenshots/lab-direct-rf9zxJ.png` and `screenshots/lab-forwarded-5JSdaO.png`) for legibility, verified destination/username/hop labels, and absence of secrets. The screenshots are git-ignored; the active session cannot view images, so this check cannot be inferred from screenshot creation or UI hierarchy alone.
+2. Commit the verified G4 implementation/evidence in focused Conventional Commits. Obtain an independent subagent review of each commit per `AGENTS.md`, address actionable findings, and re-review follow-up commits.
+3. Update G4 to Pass only after screenshot review and commit review are recorded. Then pause for MVP review before beginning G5 or any later gate.
+
+After G4 is verified and reviewed, pause for MVP review before beginning G5 or any later gate.
 
 ## G0. Establish the NixOS environment first
 
