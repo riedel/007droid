@@ -22,6 +22,10 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 4. **Use host processes for G3 onward.** Put workstation, target, and later shim/push fixtures on distinct loopback ports with disposable keys and private runtime paths. Guest-to-host lab reachability via ADB reverse is **not yet verified**. ADB status and screenshots only prove the UI loop. Keep Waydroid as the test target until G7 passes; G8 introduces a physical device with the software signer first.
 5. **Restart from the committed workflow.** `f017eb6` is the initial environment commit and `0ca1d4f` adds the verified Waydroid commands. The skills and plan are versioned with this handoff. Screenshots are ignored and `/tmp/opencode` logs are transient; the outcomes and reproduction details are recorded here. Free disk was about 2.2 GiB at the audit, worth rechecking before pulling another toolchain.
 
+## 2026-12-30 · G0 · JVM smoke test
+
+- **PASS** for the JVM sub-gate on `c2669ad` plus the test and catalog changes: `devenv --no-tui shell -- ./gradlew :app:testDebugUnitTest --tests 'dev.droid007.ComposeRuntimeSmokeTest'` took about 17 s with the existing Gradle cache and no reported downloads. The XML reported one test, zero failures or errors. It exercises the Compose state primitive used by the counter on the host JVM.
+
 ## Carried-over environment evidence
 
 These are component-level results from the earlier development session, not passes for the new plan’s gates.
