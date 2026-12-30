@@ -14,7 +14,7 @@ This plan is the source of truth for the Android SSH agent. See the [restart han
 | G1 | Project HotSwan workflow updates the running Waydroid app and preserves state | G0 | **Pass:** opt-in reload and watch verified on Waydroid; explicit reload median 5.41 s |
 | G2 | Approve, deny and expire synthetic requests in Compose | G1 | **Pass:** JVM transitions and Waydroid UI checks verified |
 | G3 | Stock SSH reaches the loopback test target through the test agent socket | G2 | **Pass:** direct and forwarded login, destination rejection, and teardown verified |
-| G4 | Waydroid approves a real SSH login using a temporary key | G3 | **Pending final verification and evidence** |
+| G4 | Waydroid approves a real SSH login using a temporary key | G3 | **Pass:** direct/forwarded approval, failure cases, process rotation, isolation, normal-build checks, screenshot review, and independent code reviews verified |
 | G5 | Linux shim reports caller context to Waydroid | G4 | Pending |
 | G6 | Real UnifiedPush delivery triggers an approval in Waydroid | G5 | Pending |
 | G7 | Both modes recover after interruption in Waydroid | G6 | Pending |
@@ -23,23 +23,22 @@ This plan is the source of truth for the Android SSH agent. See the [restart han
 
 ## Current checkpoint · 2026-12-30
 
-G4's approval/signing implementation and main Waydroid acceptance flow have now been exercised, including security-review fixes in `01c6373` and `e658bf9`. The canonical-hop-key and replay-cache-limit fixes are committed and tested; the replay-cache test exercises the production cache with a fresh ID at capacity. Visual review of the latest direct and forwarded screenshots passed. Independent review of the security and evidence follow-ups remains pending, so G4 is not yet marked Pass.
+G4 is **Pass**. The final implementation passed the direct and real forwarded-hop approval flows and all MVP failure cases in two fresh Waydroid lab runs. Normal debug/release checks, teardown, destination and hop fingerprint display, screenshot inspection, and independent reviews are complete. Review findings were fixed and the final follow-up commits were independently re-reviewed with no actionable findings.
 
 **Verified so far:**
 
-- Lab JVM tests and lab debug APK build passed; the test results include 13 JVM tests with zero failures across approval, agent, transport, and Compose runtime tests.
+- Lab JVM tests and lab debug APK build passed; the latest forced run reports 16 JVM tests with zero failures across approval, agent, transport, and Compose runtime tests.
 - The normal debug and release build plus JVM tests passed. The normal debug APK has no `INTERNET` permission, and its runtime classpath has no SSHJ, Bouncy Castle, or HotSwan dependencies.
-- `scripts/lab-waydroid-test.sh` completed twice in fresh disposable lab runs. Both runs passed direct approval/signing, unbound authentication and wrong-host rejection without a prompt, denial, disconnect cancellation, timeout without signing, concurrent-client isolation, a real stock-SSH forwarded hop, and process-restart key rotation. Both ended with `SSH lab stopped.`
+- `scripts/lab-waydroid-test.sh` completed twice against the final implementation in fresh disposable lab runs. Both runs passed direct approval/signing, unbound authentication and wrong-host rejection without a prompt, denial, disconnect cancellation, timeout without signing, concurrent-client isolation, a real stock-SSH forwarded hop, and process-restart key rotation. Both ended with `SSH lab stopped.`
 - The G3 `lab-test` regression passed: direct and workstation fixture logins succeeded, and the destination-constrained agent rejected the workstation as a destination.
 - Teardown spot-check found no ADB reverse mappings, lab runtime directories, lab listeners, or lab processes.
-- The latest forced lab run passed 16 JVM tests with zero failures. `git diff --check` passed before this run. The initial G4 implementation and checkpoint are committed in `5a6c103` and follow-up documentation commits; the security-review fixes are committed in `01c6373` and `e658bf9`, with the production-cache test-quality correction in the current follow-up. Independent reviews of the security fixes and evidence updates remain pending.
+- The latest forced lab run passed 16 JVM tests with zero failures. `git diff --check` passed. The initial G4 implementation, security fixes, test-quality corrections, and evidence updates are committed; independent reviews completed with findings addressed and no outstanding actionable items.
 
 **Resume with these steps, in order:**
 
-1. Obtain independent subagent review of the G4 security implementation and evidence follow-up commits per `AGENTS.md`; address actionable findings and re-review follow-ups. Changes are committed through `7c1ceab`.
-2. Update G4 to Pass only after all MVP exit criteria and commit reviews are recorded. Then pause for MVP review before beginning G5 or any later gate.
+1. **Pause for MVP review.** Do not begin G5 or later work until the user completes that review.
 
-After G4 is verified and reviewed, pause for MVP review before beginning G5 or any later gate.
+After MVP review, resume at G5 only if approved.
 
 ## G0. Establish the NixOS environment first
 
