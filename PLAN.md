@@ -32,12 +32,12 @@ G4's approval/signing implementation and main Waydroid acceptance flow have now 
 - `scripts/lab-waydroid-test.sh` completed twice in fresh disposable lab runs. Both runs passed direct approval/signing, unbound authentication and wrong-host rejection without a prompt, denial, disconnect cancellation, timeout without signing, concurrent-client isolation, a real stock-SSH forwarded hop, and process-restart key rotation. Both ended with `SSH lab stopped.`
 - The G3 `lab-test` regression passed: direct and workstation fixture logins succeeded, and the destination-constrained agent rejected the workstation as a destination.
 - Teardown spot-check found no ADB reverse mappings, lab runtime directories, lab listeners, or lab processes.
-- `git diff --check` passed. The G4 implementation and checkpoint are committed as `5a6c103` and `9286e32`; `9286e32` is the current HEAD. Independent implementation/evidence commit reviews are pending.
+- `git diff --check` passed. The G4 implementation and evidence are committed as `5a6c103`, `9286e32`, and `056545f`; `056545f` is the current HEAD. Independent commit reviews are pending.
 
 **Resume with these steps, in order:**
 
 1. Have a vision-capable reviewer inspect the latest direct and forwarded approval screenshots from the second run (`screenshots/lab-direct-rf9zxJ.png` and `screenshots/lab-forwarded-5JSdaO.png`) for legibility, verified destination/username/hop labels, and absence of secrets. The screenshots are git-ignored; the active session cannot view images, so this check cannot be inferred from screenshot creation or UI hierarchy alone.
-2. Commit the verified G4 implementation/evidence in focused Conventional Commits. Obtain an independent subagent review of each commit per `AGENTS.md`, address actionable findings, and re-review follow-up commits.
+2. Obtain an independent subagent review of each G4 commit per `AGENTS.md`, address actionable findings, and re-review follow-up commits. The implementation and evidence updates are already committed.
 3. Update G4 to Pass only after screenshot review and commit review are recorded. Then pause for MVP review before beginning G5 or any later gate.
 
 After G4 is verified and reviewed, pause for MVP review before beginning G5 or any later gate.
