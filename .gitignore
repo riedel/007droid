@@ -1,0 +1,11 @@
+/.devenv*
+/.direnv/
+/.android/
+/.gradle/
+/.gradle-user-home/
+/.kotlin/
+/.idea/
+/.hotswan/
+/local.properties
+/screenshots/
+**/build/
