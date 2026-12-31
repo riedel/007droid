@@ -88,7 +88,7 @@ Resolving/downvoting records the disposition but does **not** guarantee Copilot 
 - Make the smallest safe change that addresses the real issue.
 - Add or update a regression test for behavior or security findings. For UI behavior, prefer a Compose/instrumentation test; for pure decisions, prefer a JVM test.
 - Never weaken security boundaries just to satisfy a review. For 007droid, preserve the rules in `AGENTS.md`: approval is bound to one live request; synthetic fixtures stay debug-only; do not expose real enrollment data in screenshots; never silently downgrade hardware-backed signing.
-- For normal verification, use the repository’s pinned shell:
+- For local verification, use the repository’s pinned shell. The command below is intentionally broader than CI because it also runs `spotlessCheck`. The current CI-equivalent Gradle task list is maintained in `.github/workflows/ci.yml`:
 
 ```sh
 devenv --no-tui shell -- ./gradlew \
