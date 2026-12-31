@@ -77,6 +77,8 @@ If the connection drops during approval, the request expires. Reconnect and star
 
 Pushing a `v*` tag builds the opt-in enrollment APK, publishes it as a GitHub prerelease, and creates a GitHub artifact attestation for the APK. The APK is a debug-signed user-test build, not a production release; install it only for testing and do not rely on test-device keys. The same workflow captures the three README screenshots on a clean Android emulator and opens a pull request with any screenshot changes for review. See [the release workflow](.github/workflows/alpha-release.yml).
 
+After downloading an APK and its `.sha256` file from a release, verify the checksum with `sha256sum -c 007droid-enrollment-v<TAG>.apk.sha256` and the provenance with `gh attestation verify 007droid-enrollment-v<TAG>.apk -R riedel/007droid`.
+
 The project is licensed under the [MIT License](LICENSE). Contributors make no claim of copyright in portions generated solely by AI to the extent those portions are not protected by copyright; this does not change the license for human-authored contributions or the terms for third-party materials.
 
 ## Development environment
