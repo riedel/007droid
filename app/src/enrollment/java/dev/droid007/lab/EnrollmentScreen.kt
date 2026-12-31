@@ -777,6 +777,7 @@ private fun AddKeyDialog(
                 Field("Key name", name, { name = it })
                 Field("Destination hostname", host, { host = it; error = null }, enabled = !discovering)
                 Field("SSH port", port, { port = it.filter(Char::isDigit); error = null }, enabled = !discovering)
+                Text("This port is used only to discover the host key; the saved key profile records the hostname, username, and pinned host key.")
                 Field("Destination SSH username", username, { username = it })
                 Field("Trusted destination host public key", hostKey, {
                     hostKey = it
