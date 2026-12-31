@@ -97,7 +97,7 @@ capture_page() {
 }
 
 tap_node content-desc "Global menu"
-tap_node text "Light"
+tap_node text "Light color scheme"
 tap_node text "Keys"
 capture_page keys
 tap_node text "Machines"
