@@ -16,7 +16,7 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 | G3 | **PASS.** Pinned OpenSSH served both fixtures unprivileged; direct and forwarded logins, destination rejection, and teardown passed twice. | None. |
 | G4 | **PASS.** Final-code direct and forwarded approval, denial, cancellation, timeout, isolation, process key rotation, normal-build isolation, teardown, screenshot review, and independent code reviews completed. | Pause for MVP review before G5. |
 | G4A | **PENDING.** Phone-scale captures and UI regression checks are complete. | Observed usability walkthrough, accessibility inspection, remaining capture metadata/timings, final evidence and review. |
-| G4B | **PENDING.** User selected real enrollment rather than demo management controls. | Home flows, Keystore compatibility, verified workstation setup and deletion against disposable endpoints. |
+| G4B | **PENDING.** Enrollment and a positive stock SSH login have been exercised. | Mismatched workstation/destination pins and username rejection, unselected-key rejection, deletion during a real pending request, TalkBack/enlarged-text inspection, and final regression review. |
 | G5–G9 | None. | Pending. |
 
 ### Resume here
