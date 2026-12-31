@@ -1,0 +1,12 @@
+1798699038.049 [enrollment]
+  007droid
+  Global menu. ⋮. Button
+  Double-tap to activate
+Participant: I hear Global menu. I expect to find key management there.
+1798699059.911 [enter]
+  (no fresh speech captured)
+Participant: I have not heard a menu yet. I am listening for its announcement.
+1798699065.587 [listen]
+  (no fresh speech captured)
+Participant: I could not find the removal information. Global menu gave no spoken response, so I cannot tell where I am. I left everything unchanged.
+1798699071.509 [stop]

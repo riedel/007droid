@@ -1,0 +1,43 @@
+1798698959.400 [demo]
+  SSH keys
+[additional speech since previous observation]
+  007droid
+1798698969.503 [listen]
+  Use light theme. Button. Out of list
+  Double-tap to activate
+Participant: I heard SSH keys and a theme button. I will move on to find practice.
+1798698986.912 [tab]
+  Work Git. git@github.com. Button
+[additional speech since previous observation]
+  Double-tap to Preview sign-in
+Participant: I heard Work Git at github.com. I am looking for a practice request.
+1798698992.758 [tab]
+  Lab server. till@lab.example.org. Button
+[additional speech since previous observation]
+  Double-tap to Preview sign-in
+Participant: I heard Preview sign-in and then Lab server. I will listen for the Lab server action.
+1798698998.568 [listen]
+  (no fresh speech captured)
+Participant: I expect Preview sign-in to show a practice sign-in for till at lab.example.org.
+1798699004.685 [enter]
+  Review request 1 for till at lab.example.org. SSH sign-in
+[additional speech since previous observation]
+  Use light theme. Button
+Participant: I heard request 1 for till at lab.example.org. I will look for the option to turn it down.
+1798699010.469 [tab]
+  Approve once. Button
+  Double-tap to activate
+Participant: I heard Approve once. I will move past it to find the refusal option.
+1798699018.118 [tab]
+  Deny. Button
+  Double-tap to activate
+[additional speech since previous observation]
+  SSH keys
+Participant: I expect Deny to turn down this request.
+1798699025.293 [enter]
+  Request expired. Recent activity · Lab server
+[additional speech since previous observation]
+  Use light theme. Button
+  Use dark theme
+Participant: I could not confirm denial. I heard SSH keys and Request expired as I tried Deny, so I lost the live request.
+1798699031.331 [stop]

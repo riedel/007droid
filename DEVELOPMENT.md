@@ -158,6 +158,10 @@ These are component-level results from the earlier development session, not pass
 - **PASS — review follow-up to `516e3ec`**: repeated the build, focused Go tests and MCP walk above. One silent Tab was preserved before all five announcements and wrap. `@e5` succeeded again. The API keeps `screen_reader` as `TalkBack` and describes Tab order in `traversal`.
 - **PENDING — G4 accessibility**: keyboard order on the synthetic demo leaves swipe order, human audible review and enrollment screens unverified.
 
+### 2026-12-31 · Speech-only usability sessions
+
+**BLOCKED — independent task completion** at `3617ae0`. See the [tasks, commands, full transcripts and limitations](docs/usability-sessions.md) and [coverage matrix](docs/accessibility-walkthrough.md). The demo announced expiry instead of confirmed denial. In enrollment the participant lost context after Enter on the spoken Global menu and stopped before reaching removal. Timing and the distinction between keyboard and accessibility focus require follow-up. Logging restored to ERROR, TalkBack off. G4A/G4B human accessibility review remains **PENDING**.
+
 ### G1 · Repeatable Waydroid debug loop
 
 - Tested workflow committed as `0ca1d4f`. `build-debug` uses the normal pinned toolchain. The `waydroid` profile verifies the live local guest before using its ADB serial. The OpenCode skills linked from `AGENTS.md` cover the build, target setup, and visual review.
