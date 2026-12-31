@@ -17,36 +17,55 @@ if [[ -n ${SESSION:-} ]]; then
     if [[ $1 == demo || $1 == enrollment ]]; then
         mkdir -p build/speech
         mkdir "$dir"
-        echo "$pid" > "$dir/pid"
+        printf '%s\n%s\n' "$serial" "$pid" > "$dir/device"
     else
-        [[ $(cat "$dir/pid") == "$pid" && ! -e $dir/ended ]] || exit 1
+        [[ $(cat "$dir/device") == "$serial"$'\n'"$pid" && ! -e $dir/ended ]] || exit 1
     fi
-    exec > >(tee -a "$dir/transcript.txt")
+    exec 3>&1 > >(tee -a "$dir/transcript.txt")
+    writer=$!
+    finish_recording() {
+        local status=$?
+        exec 1>&3 3>&-
+        wait "$writer" || exit 1
+        if [[ $status == 0 && $action == stop ]]; then touch "$dir/ended"; fi
+        exit "$status"
+    }
+    trap finish_recording EXIT
 fi
 
 # Exclude old announcements and all UI metadata, including focus labels.
 read_speech() {
+    [[ $cutoff =~ ^[0-9]+\.[0-9]{3}$ ]] || exit 1
     android logcat -d --pid="$pid" -v epoch -T "$start" -e "'Speaking fragment|onFragmentRangeStarted'" |
+        awk -v from="$start" -v until="$cutoff" '$1 >= from && $1 < until' |
         sed -nE 's/^.* V talkback: SpeechControllerImpl: Speaking fragment text="(.*)", utteranceId=talkback_[0-9]+, .*/speech: \1/p; /onFragmentRangeStarted/s/^([0-9.]+) .*/word: \1/p'
 }
 
 for action in "$@"; do
     if [[ -n ${SESSION:-} && -f $dir/cursor ]]; then
         start=$(cat "$dir/cursor")
+        [[ $start =~ ^[0-9]+\.[0-9]{3}$ ]] || exit 1
+        if [[ -n ${COMMENT:-} ]]; then printf 'Participant: %s\n' "$COMMENT"; fi
+        cutoff=$(android date +%s.%3N)
         late=$(read_speech | sed -n 's/^speech: /  /p')
         if [[ -n $late ]]; then
             echo '[additional speech since previous observation]'
             echo "$late"
+            if [[ $action != listen && $action != stop ]]; then
+                printf '%s [withheld %s: review new speech first]\n' "$cutoff" "$action"
+                echo "$cutoff" > "$dir/cursor"
+                exit 0
+            fi
         fi
-        if [[ -n ${COMMENT:-} ]]; then printf 'Participant: %s\n' "$COMMENT"; fi
+        start=$cutoff
+    else
+        start=$(android date +%s.%3N)
     fi
-    start=$(android date +%s.%3N)
     [[ $start =~ ^[0-9]+\.[0-9]{3}$ ]] || exit 1
     if [[ -n ${SESSION:-} ]]; then
         printf '%s ' "$start"
         if [[ $action == stop ]]; then
             echo '[stop]'
-            touch "$dir/ended"
             exit 0
         fi
     fi
@@ -69,7 +88,7 @@ for action in "$@"; do
     last='' quiet=0
     for ((i=0; i<60; i++)); do
         sleep .3
-        if [[ -n ${SESSION:-} ]]; then android date +%s.%3N > "$dir/cursor"; fi
+        cutoff=$(android date +%s.%3N)
         now=$(read_speech)
         if [[ $now == "$last" ]]; then
             quiet=$((quiet+1))
@@ -79,6 +98,7 @@ for action in "$@"; do
         fi
         if (( quiet >= 5 && i >= 6 )); then break; fi
     done
+    if [[ -n ${SESSION:-} ]]; then echo "$cutoff" > "$dir/cursor"; fi
     [[ $(android pidof com.google.android.marvin.talkback) == "$pid" ]] || exit 1
     if [[ $now == *'speech: '* ]]; then
         sed -n 's/^speech: /  /p' <<<"$now"
