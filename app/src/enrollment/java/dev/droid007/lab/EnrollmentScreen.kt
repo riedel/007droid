@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -65,6 +66,10 @@ import dev.droid007.approval.Panel
 import java.io.ByteArrayOutputStream
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun EnrollmentHome(
@@ -746,25 +751,67 @@ private fun WorkstationRow(
 }
 
 @Composable
-private fun AddKeyDialog(onDismiss: () -> Unit, onSave: (String, String, String, String, Boolean) -> Unit) {
+private fun AddKeyDialog(
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, String, Boolean) -> Unit,
+) {
     var name by rememberSaveable { mutableStateOf("") }
     var host by rememberSaveable { mutableStateOf("") }
+    var port by rememberSaveable { mutableStateOf("22") }
     var username by rememberSaveable { mutableStateOf("") }
     var hostKey by rememberSaveable { mutableStateOf("") }
     var exportable by rememberSaveable { mutableStateOf(false) }
     val pin = remember(hostKey) { runCatching { EnrollmentStore.parseHostKey(hostKey) }.getOrNull() }
-    var confirmed by rememberSaveable(hostKey) { mutableStateOf(false) }
+    var confirmed by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
+    var discovering by remember { mutableStateOf(false) }
+    var candidateKey by remember { mutableStateOf<String?>(null) }
+    var candidateEndpoint by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    var candidateConfirmed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add SSH key") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Key name", name, { name = it })
-                Field("Destination hostname", host, { host = it })
+                Field("Destination hostname", host, { host = it; error = null }, enabled = !discovering)
+                Field("SSH port", port, { port = it.filter(Char::isDigit); error = null }, enabled = !discovering)
                 Field("Destination SSH username", username, { username = it })
-                Field("Trusted destination host public key", hostKey, { hostKey = it }, minLines = 2)
-                Text("Paste the host public key from a trusted source. The app displays and pins its SHA-256 fingerprint. The destination must use Ed25519 for this MVP.")
+                Field("Trusted destination host public key", hostKey, {
+                    hostKey = it
+                    confirmed = false
+                }, minLines = 2)
+                Text("Paste a host key from a trusted source, or manually discover the key presented by the destination. Discovery does not authenticate the server; verify the fingerprint independently before trusting it.")
+                OutlinedButton(
+                    enabled = !discovering && host.isNotBlank(),
+                    onClick = {
+                        val sshPort = port.toIntOrNull()
+                        if (sshPort == null || sshPort !in 1..65535) {
+                            error = "SSH port must be between 1 and 65535."
+                        } else {
+                            discovering = true
+                            error = null
+                            scope.launch {
+                                val probedHost = host.trim()
+                                try {
+                                    candidateKey = withContext(Dispatchers.IO) {
+                                        HostKeyDiscovery.discover(probedHost, sshPort)
+                                    }
+                                    candidateEndpoint = probedHost to sshPort
+                                    candidateConfirmed = false
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (failure: Exception) {
+                                    error = failure.message ?: "Could not discover the SSH host key."
+                                } finally {
+                                    discovering = false
+                                }
+                            }
+                        }
+                    },
+                ) { Text(if (discovering) "Discovering…" else "Discover host key") }
+                Text("The destination must use Ed25519 for this MVP.")
                 LabeledCheckboxRow(
                     "Exportable software key (encrypted at rest)",
                     exportable,
@@ -790,6 +837,41 @@ private fun AddKeyDialog(onDismiss: () -> Unit, onSave: (String, String, String,
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+    candidateKey?.let { candidate ->
+        val candidatePin = remember(candidate) {
+            runCatching { EnrollmentStore.parseHostKey(candidate) }.getOrNull()
+        }
+        AlertDialog(
+            onDismissRequest = { candidateKey = null },
+            title = { Text("Verify discovered host key") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("The key was received from the network and is not authenticated. Compare this fingerprint with a trusted source before accepting it:")
+                    Text(candidatePin?.fingerprint ?: "Unsupported or invalid host key", fontWeight = FontWeight.Bold)
+                    LabeledCheckboxRow(
+                        "I independently verified this fingerprint",
+                        candidateConfirmed,
+                        { candidateConfirmed = it },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = candidatePin != null && candidateConfirmed,
+                    onClick = {
+                        if (candidateEndpoint == (host.trim() to port.toIntOrNull())) {
+                            hostKey = candidate
+                            confirmed = true
+                        } else {
+                            error = "The hostname or SSH port changed. Discover the key again."
+                        }
+                        candidateKey = null
+                    },
+                ) { Text("Trust and save pin") }
+            },
+            dismissButton = { TextButton(onClick = { candidateKey = null }) { Text("Cancel") } },
+        )
+    }
 }
 
 @Composable
@@ -886,12 +968,14 @@ private fun Field(
     onChange: (String) -> Unit,
     minLines: Int = 1,
     secret: Boolean = false,
+    enabled: Boolean = true,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         modifier = Modifier.fillMaxWidth(),
+        enabled = enabled,
         minLines = minLines,
         singleLine = minLines == 1,
         visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
