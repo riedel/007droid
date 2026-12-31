@@ -15,7 +15,9 @@ This plan is the source of truth for the Android SSH agent. See the [restart han
 | G2 | Approve, deny and expire synthetic requests in Compose | G1 | **Pass:** JVM transitions and Waydroid UI checks verified |
 | G3 | Stock SSH reaches the loopback test target through the test agent socket | G2 | **Pass:** direct and forwarded login, destination rejection, and teardown verified |
 | G4 | Waydroid approves a real SSH login using a temporary key | G3 | **Pass:** direct/forwarded approval, failure cases, process rotation, isolation, normal-build checks, screenshot review, and independent code reviews verified |
-| G5 | Linux shim reports caller context to Waydroid | G4 | Pending |
+| G4A | Review a sign-in and manage the lab session at phone scale | G4 | **Pending:** usability and screenshot comparison |
+| G4B | Add and delete a real SSH key and connect a workstation from Home | G4A, MVP review | **In progress:** enrollment and successful stock SSH login verified; rejection and accessibility matrix remains |
+| G5 | Linux shim reports caller context to Waydroid | G4B | Pending |
 | G6 | Real UnifiedPush delivery triggers an approval in Waydroid | G5 | Pending |
 | G7 | Both modes recover after interruption in Waydroid | G6 | Pending |
 | G8 | Physical Android device repeats the Waydroid flows with a disposable key | G7 | Pending |
@@ -34,11 +36,7 @@ G4 is **Pass**. The final implementation passed the direct and real forwarded-ho
 - Teardown spot-check found no ADB reverse mappings, lab runtime directories, lab listeners, or lab processes.
 - The latest forced lab run passed 16 JVM tests with zero failures. `git diff --check` passed. The initial G4 implementation, security fixes, test-quality corrections, and evidence updates are committed; independent reviews completed with findings addressed and no outstanding actionable items.
 
-**Resume with these steps, in order:**
-
-1. **Pause for MVP review.** Do not begin G5 or later work until the user completes that review.
-
-After MVP review, resume at G5 only if approved.
+**MVP review:** G4A now has native phone-scale baseline and redesign captures. The remaining usability and accessibility review is recorded in [the development log](DEVELOPMENT.md#2026-12-30--g4a--viewport-finding). Pause after G4A for MVP review. G4B adds real enrollment from Home before G5.
 
 ## G0. Establish the NixOS environment first
 
@@ -127,6 +125,59 @@ Prototype the agent on Linux with a narrow OpenSSH patch for structured confirma
 **Pass when** an unsupported client fails closed, an altered session or username is denied, and two simultaneous clients cannot share approvals. Verify a real forwarded hop independently of the raw tunnel.
 
 **MVP exit** requires a successful command after approval, authentication failure on denial, cancellation on disconnect, no signature after timeout and a new public key after process death. Repeat from a fresh lab using stock clients and no HotSwan runtime. Capture the sanitized approval screen and correlated test results.
+
+## G4A. Make SSH approval and home usable on a phone
+
+The G4 captures show a flat list, tunnel controls beside the request, and small side-by-side decisions far from the identity. Waydroid currently reports **960 dp wide**. Establish a phone baseline before comparing with the two supplied Authenticator-style 007droid mocks. Keep G4's disposable credentials and authorization policy.
+
+### Capture at phone scale
+
+| Portrait profile | Full display px | Logical dpi | Approx. dp before insets | Font scale |
+|---|---:|---:|---:|---:|
+| Primary | 1080 × 2400 | 440 | 393 × 873 | 1.0 |
+| Shorter, close to mock proportions | 1080 × 2100 | 480 | 360 × 700 | 1.0 |
+| Large text | 1080 × 2100 | 480 | 360 × 700 | 1.5 and 2.0 |
+
+Use the authorized Waydroid serial from `waydroid-check`. Obtain permission before temporary guest overrides. Save original settings including unset values, restore on exit or interruption and verify restoration. Capture the old UI first. For each native PNG record revision, scenario, variant, theme, `wm size`, `wm density`, app `Configuration.fontScale`, Compose density, actual content bounds and system insets. Check pixel dimensions and measured dp width against the profile. At 1.0× a 16 sp body font has nominal size 44 px at 440 dpi or 48 px at 480 dpi. Use Android font scaling for larger settings. Resized images and constrained Compose previews alone cannot pass this check.
+
+### Build the decision screen first
+
+- Share one inset-aware Compose scaffold and theme across `MainActivity` and `LabActivity`. Replace the platform title bar with one blue 007droid bar and an original shield/key mark. Use a pale blue-gray background, white rounded cards, subtle dividers and dark-mode equivalents. Start with 16 dp gutters and padding, 12 dp gaps, a bold 28–32 sp title, 22–26 sp destination, 16 sp body and 18 sp action labels.
+- Lead **SSH sign-in** with a **Verified destination** card. Emphasize `user@host` when known, otherwise the account and pinned lab alias. Show the local key name, verified forwarding hop when present and clearly labeled host fingerprints. Wrap long values without truncation. Distinguish the workstation carrying the tunnel from a verified hop.
+- Keep **Reported by … · Unverified** in a separate neutral card. Application and repository are hints only. Use labeled debug fixtures for the mock examples. Omit absent context in live G4; never derive identity or rights from hints.
+- Move tunnel and demo controls off the pending screen. Keep lab/demo provenance visible. Place “Only approve if you started this sign-in” above stacked full-width **Approve once** (filled) and **Deny** (outlined), at least 52 dp high. Omit the biometric symbol until biometrics exist. Fit the short mock example without scrolling on the primary phone. Reflow rows and scroll content for shorter screens or large text; keep both actions reachable and content clear of the footer.
+- Preserve request-ID keyed controls, deadlines and one-use decisions. Reset focus and scroll for a new request. Back must never approve. Remove controls immediately on completion and distinguish approval, denial, cancellation and expiry. Approval alone cannot establish successful login.
+
+### Home and return flow
+
+Use grouped **SSH keys**, **Workstations** and **Recent activity** cards with colored key icons, bold names, muted destinations and textual connection state. Move manual connection here. Show actual ephemeral lab data and session-only decisions, including empty and disconnected states. Use synthetic data for the three-key example only in debug. Pending requests take precedence; return home with the outcome. Put management actions on Home in G4B; no separate preferences screen.
+
+### Pass criteria
+
+1. Inspect both default profiles beside the mocks and baseline: home, synthetic approval with context, real direct and forwarded approvals, and a terminal outcome. Check long identities, missing hints, dark mode and both large-text scales. Keep images local and ignored. No clipping, misleading icons, obscured decisions, horizontal scrolling or secrets.
+2. Verify ≥48 dp touch targets, ≥4.5:1 normal text contrast, ≥3:1 large text and meaningful controls, screen-reader order and explicit trust labels. Retain the compact and rotation tests.
+3. Observe an uncoached reviewer identify account, destination, reported hints and forwarding hop, approve an expected request and deny an unexpected one. Record hesitation, mis-taps and deadline issues. Accidental approval or confusion about verified information blocks passage.
+4. Update Compose tests and `scripts/lab-waydroid-test.sh` for new semantics, preserving fingerprint checks. Verify home → prompt → result, stale actions, double taps, replacement, Back, disconnect, expiry and rotation. Rerun G4 stock SSH positive and negative cases, normal build isolation and teardown. Record commands, revision, timings, screenshot metadata, walkthrough and independent reviews in `DEVELOPMENT.md`. Pause for MVP review before G4B.
+
+## G4B. Enroll real SSH keys and workstations from Home
+
+### Main-screen interactions
+
+- **SSH keys + (Add SSH key):** open a short form for the key name, destination host, and SSH username. Ask for the destination’s SSH host public key from a trusted source; show its fingerprint for confirmation. Generate a new signing key, then show its OpenSSH public key and where to install it. Show **Setup required** until the user completes server-side setup; approval alone does not establish that the server accepted the login.
+- **Key row:** tap to see its allowed destination and copy the public key. Long-press opens actions, including **Delete key**. Offer the same actions through a visible, labeled row menu for discoverability and accessibility. Confirm deletion by key name. Explain that this removes the local key, that administrators must remove its public key from servers separately, and that open SSH sessions are unaffected.
+- **Workstations + (Add remote connection):** open a form for label, SSH host, port, account, and the private remote agent-socket path. Show the separate transport public key and instructions for installing it on the workstation. Confirm the workstation’s host key against a trusted value before sending credentials or forwarding a socket. Let the user select which enrolled signing keys the workstation can use. Show connect, disconnect and remove actions on the row, with clear setup, connecting, connected and blocked states. Removing a connection also closes its tunnel and cancels pending requests.
+
+### Trust, storage and rollout
+
+- Use the existing direct SSH design and maintained libraries. Keep the workstation transport credential distinct from signing keys. Bind each signing key to its enrolled destination host key and username, and bind each workstation to an explicit key allowlist. Start with direct, host-bound requests. G4 forwarding remains an isolated lab regression; extending enrollment to additional forwarding hops requires explicit policies. Keep every signing decision tied to its live request.
+- Use Android Keystore for the default new private keys and persist public metadata, pins, aliases and allowlists in app-private storage. Verify Keystore support and signing interoperability on Waydroid early. Report each key’s protection accurately; this gate does not require StrongBox. An explicitly opted-in software-key profile is a separate type, encrypted at rest by an Android Keystore wrapping key. A remotely `ssh-add`-loaded key requires on-phone confirmation, destination binding, and must not enter any workstation allowlist automatically. If the required storage or signing support is unavailable, stop and agree on a supported test route before proceeding.
+- Keep one opt-in live debug APK for enrollment and disposable lab regression; the old `enableSshLab` property is an alias, not a second APK. Keep the ordinary debug/release demo offline. Versioned JSON configuration import/export carries public metadata and pins by default; exportable software private keys may be included only in an explicitly password-protected bundle. Import must verify each fingerprint, generate fresh Keystore keys locally, and never serialize Keystore private keys or aliases.
+- Host-key changes block connection or approval until explicitly re-enrolled against a trusted value. Use only a user-provisioned private socket directory; do not overwrite or unlink an unrelated socket. Removing a key first makes it unavailable to every connection and cancels its pending approvals. Remove references and delete the Keystore alias; if cleanup fails, keep the key disabled and make cleanup retryable.
+- Test first in a separate enrollment build against authorized, disposable SSH endpoints. Keep synthetic and lab fixtures out of that build, and keep the regular demo offline. No real workstation pairing until separately authorized. Manual connection only; background reconnect, shim, push and physical-device hardware signing stay in their existing gates.
+
+**Pass** when a user can add a Keystore or explicitly opted-in software key, copy and install its public key, add and connect a workstation, and approve a stock SSH login from the main app. Verify connection removal, key deletion with a live pending request, restart persistence, and rejection of mismatched workstation pin, destination pin, username, or unselected key. Verify Keystore private keys are never exported, software keys export only in password-protected bundles, deletion removes local authorization, and caller context grants no new privileges. Inspect phone-size screenshots and test labeled add/delete/connect controls with enlarged text and TalkBack. Record commands, teardown, results and independent reviews before starting G5.
+
+Android Keystore-generated P-256 keys remain non-exportable. Locally generated and remotely `ssh-add`-loaded P-256 software keys are distinct by storage/provenance labels, require explicit consent for remote upload, and are encrypted at rest. Exporting software private material requires a password-protected config; the metadata-only export remains available. Each accepted remote key starts with no workstation allowlist.
 
 ## G5. Add the optional Linux shim
 

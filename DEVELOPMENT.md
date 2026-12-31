@@ -2,7 +2,7 @@
 
 ## Restart handoff
 
-The current product is **an Android SSH agent with per-request approval**. The regular debug APK has a synthetic approval screen with no Internet permission. The opt-in HotSwan APK is for UI iteration. The phone-side SSH agent, helper, push, and hardware signer are not implemented.
+The current product is **an Android SSH agent with per-request approval**. The regular debug APK has a synthetic approval screen with no Internet permission. The opt-in HotSwan APK is for UI iteration. One opt-in enrollment APK handles real enrollment and the legacy disposable-lab regression activity. The helper, push and hardware signer remain future work.
 
 Development is **Waydroid first**: finish the shell and HotSwan loop, then exercise the product and recovery in Waydroid before touching a physical device at G8. The future SSH lab uses disposable unprivileged processes on Linux, not a container engine. Podman, KVM, and an AVD are not acceptance requirements.
 
@@ -15,12 +15,42 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 | G2 | **PASS.** JVM transition tests and the synthetic approval UI passed on Waydroid, including a real activity rotation. | None. |
 | G3 | **PASS.** Pinned OpenSSH served both fixtures unprivileged; direct and forwarded logins, destination rejection, and teardown passed twice. | None. |
 | G4 | **PASS.** Final-code direct and forwarded approval, denial, cancellation, timeout, isolation, process key rotation, normal-build isolation, teardown, screenshot review, and independent code reviews completed. | Pause for MVP review before G5. |
+| G4A | **PENDING.** G4 establishes the lab flow. | Phone-scale baseline, redesigned approval and home, usability walkthrough and regression checks. |
+| G4B | **PENDING.** User selected real enrollment rather than demo management controls. | Home flows, Keystore compatibility, verified workstation setup and deletion against disposable endpoints. |
 | G5–G9 | None. | Pending. |
 
 ### Resume here
 
-1. **Pause for MVP review after G4.** All G4 evidence and independent reviews are complete. Do not start G5 or later work until the user completes MVP review.
-2. After MVP review, resume at G5 only if approved. Keep Waydroid as the test target through G7; G8 introduces a physical device with the software signer first.
+1. **MVP review: G4A usability.** Follow [the phone capture and usability criteria](PLAN.md#g4a-make-ssh-approval-and-home-usable-on-a-phone). Review the native captures and run the observed walkthrough.
+2. Pause for MVP review after G4A. Then follow [G4B real enrollment](PLAN.md#g4b-enroll-real-ssh-keys-and-workstations-from-home) before G5. Keep Waydroid through G7; G8 introduces a physical device.
+
+## 2026-12-30 · G4A · viewport finding
+
+**PASS — phone rendering and SSH regression** on `06374a8` plus the G4A UI work. With permission, captured the initial HotSwan redesign in the normal debug APK before the icon pass (`screenshots/g4a-before-*`), then the revised sample home, approval and denial (`screenshots/g4a-phone-*`). `waydroid-shot` produced native 1080 × 2400 at 440 dpi (`w393dp`) and 1080 × 2100 at 480 dpi (`w360dp`), 1× text. Short-profile 1.5× and 2× captures include scrolled details. The baseline uses the older long fixture and system dark theme; the new light-theme sample matches the mock identity. At 2×, details require scrolling. Both decisions remain visible. Original 1080 × 1888, 180 dpi and unset font scale restored. Android initially rewrote the unset value as 1.0 after enlarged text; cleared it and verified cleanup with the wrapper.
+
+`devenv --no-tui shell -- ./gradlew -q :app:assembleDebug :app:assembleRelease` and the G4 lab build passed. `devenv --no-tui --profile waydroid --profile lab shell -- bash scripts/waydroid-phone.sh short bash scripts/lab-waydroid-test.sh` passed direct and forwarded approval, exact host fingerprints, rejection, denial, cancellation, timeout, concurrent isolation, key rotation and lab cleanup (`screenshots/lab-direct-ojTfXG.png`, `screenshots/lab-forwarded-FquMUE.png`). Primary-profile SSH checks also reached cleanup before a temporary capture script error; the short-profile run completed cleanly.
+
+**PASS — UI checks** through `ce52329` with display helper `89dac5b`. `devenv --no-tui shell -- ./gradlew :app:connectedDebugAndroidTest :app:testDebugUnitTest` passed (8 instrumentation and 7 JVM tests, including key selection, Back denial and a short landscape window with 2× text). The lab build and short-profile stock SSH command above passed again (`screenshots/lab-direct-BNc7xW.png`, `screenshots/lab-forwarded-YS3cAe.png`); display restoration verified. Palette spot checks: white on approval blue 6.11:1, blue outline on light canvas 5.55:1, muted text on light canvas 5.87:1 and muted text on dark card 8.65:1.
+
+**PASS — review follow-up tests** at `229a1cf`: 9 instrumentation tests and 7 standard JVM tests passed, including a semantics test for the persistent live region on request arrival and replacement. Normal release and lab debug APKs built. The stock SSH run at 360 dp passed again (`screenshots/lab-direct-oBlBm3.png`, `screenshots/lab-forwarded-yFVPOC.png`); the script now looks up the required decision immediately before tapping and detects a pending heading with actions off-screen. This verifies semantics, with spoken TalkBack behavior still to be checked.
+
+**PASS — fixed header marker** at `77ff02d`: the lab reads a fresh hierarchy before each decision tap and checks a pending marker outside the scrolling content. All 9 Compose tests, normal and lab JVM checks and the 360 dp SSH regression passed (`screenshots/lab-direct-HTy7RL.png`, `screenshots/lab-forwarded-GNm3rg.png`). Lab teardown and original guest display settings were verified. Independent review found no actionable issues.
+
+**PENDING — G4A**: observed walkthrough, accessibility and remaining capture metadata (including app density, font scale and insets), final evidence and review. Timings were not collected. The activity card shows only the latest outcome in memory. G5 remains paused.
+
+Original finding at `06374a8`: `screenshots/lab-direct-FoCiuQ.png` was 1080 × 1888 px. Waydroid reported 180 dpi and `am get-config` confirmed `w960dp`. The historical effective font scale is unknown.
+
+## 2026-12-31 · G4B · enrollment and fixture configuration
+
+**PENDING — G4B.** The positive end-to-end use case is verified, but a full rejection and accessibility matrix remains before marking the gate PASS.
+
+- Added Home enrollment forms and a single opt-in live debug APK (`dev.droid007.enrollment`). The old `-PenableSshLab=true` switch aliases the same APK/output; the regular debug APK remains offline. The hidden legacy `LabActivity` is shell-only via `android.permission.DUMP`, so existing G3 regressions no longer require a second live APK.
+- Added versioned config JSON import/export. Plain JSON contains public profile metadata only; optional PBKDF2-HMAC-SHA256/AES-256-GCM protects metadata. Import validates format and allowlists, displays every host fingerprint for explicit confirmation, creates new local Keystore keypairs, and remaps key references. Keystore private keys and aliases are never included; an explicit option may include software private keys only in the password-protected bundle.
+- Manual disposable fixture run: imported A/B public host pins and profile metadata through the enrollment app’s Android document picker, compared both displayed SHA-256 fingerprints, pulled only the generated public keys for fixture authorization, connected the phone to A, and ran stock `ssh` from A through the configured remote socket. Approved on the phone and received `G3_TARGET_OK` from B. The remote socket was mode `0600`; private keys were not copied from Android.
+- `devenv --no-tui --profile waydroid --profile lab shell -- bash scripts/lab-waydroid-test.sh` passed mismatched workstation pin rejection before mounting, direct and forwarded approval, unbound/wrong-host rejection, denial, disconnect cancellation, timeout, concurrent request rejection, and process-key rotation; cleanup removed the fixture and reverse mapping.
+- `devenv --no-tui --profile waydroid shell -- ./gradlew -PenableEnrollment=true :app:connectedDebugAndroidTest :app:testDebugUnitTest` passed 6 instrumentation tests and 17 JVM tests. Coverage includes config plain/encrypted round trips, wrong-password and invalid allowlist rejection, fresh Keystore persistence, alias deletion and allowlist revocation, and enrollment form presentation. `devenv --no-tui shell -- ./gradlew :app:connectedDebugAndroidTest :app:testDebugUnitTest :app:assembleRelease` passed 10 normal instrumentation tests, 7 JVM tests, and release lint/build.
+- At this checkpoint, `git diff --check` passed and no commit had been made. Still pending: end-to-end changed workstation/destination pin rejection and username mismatch through the enrollment Home flow, deleting a key while its real request is pending, TalkBack/enlarged-text inspection, and independent diff review.
+- **Implementation update:** Home now supports opt-in software P-256 keys and version-1 password-protected bundle export/import for those keys; Keystore-only keys remain non-exportable. The mounted agent parses P-256 `ssh-add` identity uploads, validates the public/private pair, and asks for explicit phone consent showing the workstation, key fingerprint, and configured destination. Accepted keys are encrypted at rest with an Android Keystore AES-GCM wrapping key and are not allowlisted automatically. If saved key material cannot be opened after restart, its workstation allowlist references are cleared and Home reports the issue. The new implementation has not yet passed the full regression and real-socket checks; G4B remains **PENDING**.
 
 ## 2026-12-30 · G0 · JVM smoke test
 
