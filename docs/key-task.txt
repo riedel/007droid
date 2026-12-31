@@ -1,33 +1,52 @@
-1798700982.418 [enrollment]
+1798702764.138 [enrollment]
   SSH keys
   007droid
-1798700991.653 [listen]
+Participant: I hear the SSH keys screen for 007droid and want to find A11yDisposable.
+1798702775.237 [listen]
   (no fresh speech captured)
-Participant: I hear SSH keys. I’ll look for A11yDisposable.
-1798701006.032 [tab]
-  Global menu. ⋮. Button
+Participant: No new speech yet, so I will move to the first control.
+1798702779.155 [tab]
+  Global menu. Button
   Double-tap to activate
-Participant: I’ll move past the global menu to find the key list.
-1798701013.473 [tab]
+Participant: The first stop is the Global menu button; I will keep moving through the screen.
+1798702784.542 [tab]
   + Add key. Button
   Double-tap to activate
-Participant: I’m looking for an existing key.
-1798701021.022 [tab]
-  A11yDisposable. tester@localhost. Keystore · non-exportable. Install this public key on the destination server:. Add it to the destination account’s ~/.ssh/authorized_keys (restrict is recommended).. ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBNBpSYE7AOzrOzRfIr91CUPojgC+XU+bzTiN/jBBPSDCRdkXc0LuQyd9tiIpDcPmlv2DEId7Ism01jVhM5G6pMk=
-Participant: I found A11yDisposable. The long public key made the installation instructions hard to follow.
-1798701027.705 [tab]
-  Actions for A11yDisposable. ⋮. Button
-Participant: I expect this menu to list options for A11yDisposable.
+Participant: Add key is focused; the list of keys has not been spoken yet.
+1798702789.891 [tab]
+  Actions collapsed. A11yDisposable. tester@localhost. Keystore · non-exportable. Button
+Participant: I found A11yDisposable in non-exportable keystore; I will open its actions.
+1798702793.790 [enter]
+  (no fresh speech captured)
+Participant: The Enter press produced no new speech, so I will listen before moving on.
+[additional speech since previous observation]
+  Actions expanded
+  Double-tap to Show actions for A11yDisposable. Double-tap and hold to Show actions for A11yDisposable
+1798702797.968 [listen]
+  (no fresh speech captured)
+Participant: The actions are expanded now, so I will move to the next control.
+1798702801.748 [tab]
+  Copy public key for A11yDisposable. Button
+Participant: Copy public key is first; I will skip it and look for the removal action.
+1798702805.553 [tab]
+  Double-tap to activate
+  Delete key A11yDisposable. Button
+Participant: I found Delete key; I will open it only to read the confirmation.
 [additional speech since previous observation]
   Double-tap to activate
-1798701033.825 [withheld enter: review new speech first]
-Participant: I heard the activation hint for the actions menu.
-1798701036.723 [enter]
-  Pop-Up Window
-  Copy public key
-  Double-tap to activate
-Participant: I’ll skip Copy public key and hear the next option.
-1798701045.421 [tab]
+1798702810.062 [withheld enter: review new speech first]
+Participant: The only new speech was the Delete key activation hint, so I will open its confirmation now.
+1798702811.817 [enter]
+  Dialog
+  Delete A11yDisposable?
+Participant: A confirmation dialog is open; I will listen for its full warning.
+1798702816.128 [listen]
   (no fresh speech captured)
-Participant: I stopped without changing anything. After Copy public key, Tab went silent and I lost my place before hearing what removal means.
-1798701051.684 [stop]
+Participant: I only heard the dialog title, so I will move to its next element.
+1798702820.727 [tab]
+  This removes the key from this device and cancels its pending approvals. Remove its public key from destination accounts separately. Existing SSH sessions are unaffected.
+Participant: The warning answers what removal means; I will close the dialog without confirming.
+1798702825.315 [back]
+  007droid
+Participant: I dismissed the confirmation without deleting; the key remains and no sessions or credentials were changed.
+1798702829.335 [stop]

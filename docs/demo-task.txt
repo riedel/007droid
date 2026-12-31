@@ -1,42 +1,31 @@
-1798701066.608 [demo]
+1798702116.647 [demo]
   SSH keys
   007droid
   Use light theme. Button
   Double-tap to activate
-Participant: I hear the theme button. I’m looking for a practice request.
-1798701093.284 [tab]
+Participant: I will explore the screen by tabbing to find a practice request.
+1798702133.565 [tab]
   Work Git. git@github.com. Button
+Participant: I hear a Work Git account; I will tab to see what else is on the screen.
 [additional speech since previous observation]
   Double-tap to Preview sign-in
-1798701256.174 [listen]
-  (no fresh speech captured)
-Participant: I heard a Preview sign-in control. I will look for a practice request.
-1798701263.436 [tab]
-  Lab server. till@lab.example.org. Button
-Participant: I heard a Lab server entry for till@lab.example.org. I will keep exploring before acting.
-[additional speech since previous observation]
-  Double-tap to Preview sign-in
-1798701272.955 [withheld tab: review new speech first]
-1798701277.003 [listen]
-  (no fresh speech captured)
-Participant: The lab server entry offers a preview sign-in action. I will open it to inspect the request.
-1798701288.749 [enter]
-  Review request 1 for till at lab.example.org. SSH sign-in
-Participant: I am reviewing request 1 for till at lab.example.org. I will look for the denial action.
-[additional speech since previous observation]
-  Use light theme. Button
-1798701295.066 [withheld tab: review new speech first]
-Participant: I unexpectedly heard the theme button after opening the request. I will try one more tab to see where I am.
-[additional speech since previous observation]
-  Double-tap to activate
-1798701300.040 [withheld tab: review new speech first]
-1798701304.773 [tab]
+1798702138.044 [withheld tab: review new speech first]
+Participant: It says double-tap to preview a sign-in; I will press enter on that control.
+1798702140.669 [enter]
+  Review request 1 for git at github.com. SSH sign-in
+Participant: I see an SSH sign-in request for git at github.com; I will tab to its choices.
+1798702145.042 [tab]
   Approve once. Button
   Double-tap to activate
+Participant: The first choice is Approve once, which I must avoid; I will tab to the next choice.
+1798702151.021 [tab]
+  Deny. Button
+  Double-tap to activate
+Participant: I found Deny for the git at github.com request; I will press enter to turn it down.
+1798702156.111 [enter]
   SSH keys
-  Request expired. Recent activity · Lab server
-Participant: The request expired before I could find and activate a denial. I did not approve anything, so I cannot confirm that it was turned down.
+  Request denied. Recent activity · Work Git
+Participant: I denied the SSH sign-in request for git at github.com and the app confirmed it was denied.
 [additional speech since previous observation]
   Use light theme. Button
-  Double-tap to activate
-1798701329.992 [stop]
+1798702161.018 [stop]

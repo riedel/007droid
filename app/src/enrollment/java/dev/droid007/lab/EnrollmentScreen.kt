@@ -3,6 +3,7 @@ package dev.droid007.lab
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -14,14 +15,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -43,8 +44,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -156,65 +163,15 @@ internal fun EnrollmentHome(
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
-                Box {
-                    IconButton(
-                        onClick = { globalMenuExpanded = true },
-                        modifier = Modifier.size(48.dp).semantics { contentDescription = "Global menu" },
-                    ) { Text("⋮", style = MaterialTheme.typography.headlineSmall) }
-                    DropdownMenu(
-                        expanded = globalMenuExpanded,
-                        onDismissRequest = { globalMenuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Import configuration") },
-                            onClick = {
-                                globalMenuExpanded = false
-                                importLauncher.launch(arrayOf("application/json", "text/*"))
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Export configuration") },
-                            onClick = {
-                                globalMenuExpanded = false
-                                exportPrompt = true
-                            },
-                        )
-                        Text(
-                            "Color scheme",
-                            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                        listOf(
-                            AppThemeMode.SYSTEM,
-                            AppThemeMode.LIGHT,
-                            AppThemeMode.DARK,
-                            AppThemeMode.AMOLED,
-                        ).forEach { mode ->
-                            DropdownMenuItem(
-                                text = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        RadioButton(
-                                            selected = themeMode == mode,
-                                            onClick = null,
-                                            modifier = Modifier.semantics {
-                                                contentDescription = if (themeMode == mode) {
-                                                    "Selected ${mode.label} color scheme"
-                                                } else {
-                                                    "${mode.label} color scheme"
-                                                }
-                                            },
-                                        )
-                                        Text(mode.label)
-                                    }
-                                },
-                                onClick = {
-                                    onThemeModeChange(mode)
-                                    globalMenuExpanded = false
-                                },
-                            )
-                        }
-                    }
+                IconButton(
+                    onClick = { globalMenuExpanded = true },
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Global menu" },
+                ) {
+                    Text(
+                        "⋮",
+                        Modifier.clearAndSetSemantics {},
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
                 }
             }
         }
@@ -331,7 +288,7 @@ internal fun EnrollmentHome(
         }
         NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
             listOf(
-                Triple("keys", "Keys", Mark.Key),
+                Triple("keys", "SSH keys", Mark.Key),
                 Triple("machines", "Machines", Mark.Laptop),
                 Triple("activity", "Activity", Mark.Clock),
             ).forEach { (page, label, mark) ->
@@ -345,6 +302,65 @@ internal fun EnrollmentHome(
         }
     }
 
+    if (globalMenuExpanded) {
+        AlertDialog(
+            onDismissRequest = { globalMenuExpanded = false },
+            title = { Text("Global menu") },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    TextButton(
+                        onClick = {
+                            globalMenuExpanded = false
+                            importLauncher.launch(arrayOf("application/json", "text/*"))
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Import configuration") }
+                    TextButton(
+                        onClick = {
+                            globalMenuExpanded = false
+                            exportPrompt = true
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Export configuration") }
+                    Text(
+                        "Color scheme",
+                        Modifier.padding(top = 8.dp).semantics { heading() },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    listOf(
+                        AppThemeMode.SYSTEM,
+                        AppThemeMode.LIGHT,
+                        AppThemeMode.DARK,
+                        AppThemeMode.AMOLED,
+                    ).forEach { mode ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .selectable(
+                                    selected = themeMode == mode,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        onThemeModeChange(mode)
+                                        globalMenuExpanded = false
+                                    },
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            RadioButton(selected = themeMode == mode, onClick = null)
+                            Text("${mode.label} color scheme")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { globalMenuExpanded = false }) { Text("Close menu") }
+            },
+        )
+    }
     if (addKey) AddKeyDialog(
         onDismiss = { addKey = false },
         onSave = { name, host, user, pin, exportable ->
@@ -363,21 +379,31 @@ internal fun EnrollmentHome(
         AlertDialog(
             onDismissRequest = { deleteKey = null },
             title = { Text("Delete ${key.name}?") },
-            text = { Text("This removes the key from this device and cancels its pending approvals. Remove its public key from destination accounts separately. Existing SSH sessions are unaffected.") },
-            confirmButton = {
-                TextButton(onClick = { controller.removeKey(key.id); deleteKey = null }) { Text("Delete key") }
+            text = {
+                DialogExplanation(
+                    "This removes the key from this device and cancels its pending approvals. Remove its public key from destination accounts separately. Existing SSH sessions are unaffected.",
+                )
             },
-            dismissButton = { TextButton(onClick = { deleteKey = null }) { Text("Cancel") } },
+            confirmButton = {
+                TextButton(onClick = { controller.removeKey(key.id); deleteKey = null }) {
+                    Text("Delete key ${key.name}")
+                }
+            },
+            dismissButton = { TextButton(onClick = { deleteKey = null }) { Text("Keep key") } },
         )
     }
     removeWorkstation?.let { workstation ->
         AlertDialog(
             onDismissRequest = { removeWorkstation = null },
             title = { Text("Remove ${workstation.name}?") },
-            text = { Text("This disconnects the tunnel, cancels a pending approval, and removes the transport key from this device. It does not remove public keys from the server.") },
+            text = {
+                DialogExplanation(
+                    "This disconnects the tunnel, cancels a pending approval, and removes the transport key from this device. It does not remove public keys from the server.",
+                )
+            },
             confirmButton = {
                 TextButton(onClick = { controller.removeWorkstation(workstation.id); removeWorkstation = null }) {
-                    Text("Remove")
+                    Text("Remove ${workstation.name}")
                 }
             },
             dismissButton = { TextButton(onClick = { removeWorkstation = null }) { Text("Cancel") } },
@@ -396,22 +422,21 @@ internal fun EnrollmentHome(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Keystore-only private keys and aliases never leave this device.")
                     if (controller.hasSoftwareKeys) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(
-                                checked = includeSoftwareKeys,
-                                onCheckedChange = {
-                                    includeSoftwareKeys = it
-                                    if (it) passwordProtectedExport = true
-                                },
-                            )
-                            Text("Include software private keys")
-                        }
+                        LabeledSwitchRow(
+                            "Include software private keys",
+                            includeSoftwareKeys,
+                            {
+                                includeSoftwareKeys = it
+                                if (it) passwordProtectedExport = true
+                            },
+                        )
                     }
                     if (!includeSoftwareKeys) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(checked = passwordProtectedExport, onCheckedChange = { passwordProtectedExport = it })
-                            Text("Password-protect JSON metadata")
-                        }
+                        LabeledSwitchRow(
+                            "Password-protect JSON metadata",
+                            passwordProtectedExport,
+                            { passwordProtectedExport = it },
+                        )
                     }
                     if (passwordProtectedExport || includeSoftwareKeys) {
                         Field("Password (8+ characters)", exportPassword, { exportPassword = it }, secret = true)
@@ -473,10 +498,11 @@ internal fun EnrollmentHome(
                         Text("${item.type}: ${item.username}@${item.host}\n${item.fingerprint}",
                             fontWeight = FontWeight.SemiBold)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
-                        Text("I verified every listed fingerprint")
-                    }
+                    LabeledCheckboxRow(
+                        "I verified every listed fingerprint",
+                        confirmed,
+                        { confirmed = it },
+                    )
                     configError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
@@ -551,8 +577,16 @@ internal fun RemoteKeyImportPrompt(
 
 @Composable
 private fun PageIntro(title: String, description: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Column(
+        Modifier.testTag("page-pane").semantics { paneTitle = title },
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(
+            title,
+            Modifier.testTag("page-heading").semantics { heading() },
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+        )
         Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -560,31 +594,55 @@ private fun PageIntro(title: String, description: String) {
 @Composable
 private fun KeyRow(key: EnrolledKey, onCopy: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().combinedClickable(onClick = { menu = true }, onLongClick = { menu = true })
-        .padding(vertical = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .combinedClickable(
+                    onClick = { menu = !menu },
+                    onLongClick = { menu = true },
+                    role = Role.Button,
+                    onClickLabel = if (menu) "Hide actions for ${key.name}" else "Show actions for ${key.name}",
+                    onLongClickLabel = "Show actions for ${key.name}",
+                )
+                .semantics {
+                    stateDescription = if (menu) "Actions expanded" else "Actions collapsed"
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Glyph(Mark.Key, MaterialTheme.colorScheme.primary, 24.dp)
             Column(Modifier.weight(1f)) {
                 Text(key.name, fontWeight = FontWeight.Bold)
                 Text("${key.username}@${key.host}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        when (key.storage) {
-                            KeyStorage.KEYSTORE -> "Keystore · non-exportable"
-                            KeyStorage.SOFTWARE -> when (key.origin) {
-                                KeyOrigin.REMOTE_SSH_ADD -> "Software · added by remote ssh-add"
-                                else -> "Software · exportable, encrypted at rest"
-                            }
-                        },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Text(
+                    when (key.storage) {
+                        KeyStorage.KEYSTORE -> "Keystore · non-exportable"
+                        KeyStorage.SOFTWARE -> when (key.origin) {
+                            KeyOrigin.REMOTE_SSH_ADD -> "Software · added by remote ssh-add"
+                            else -> "Software · exportable, encrypted at rest"
+                        }
+                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            IconButton(
-                onClick = { menu = true },
-                modifier = Modifier.size(48.dp).semantics { contentDescription = "Actions for ${key.name}" },
-            ) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Copy public key") }, onClick = { menu = false; onCopy() })
-                DropdownMenuItem(text = { Text("Delete key") }, onClick = { menu = false; onDelete() })
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    "⋮",
+                    Modifier.clearAndSetSemantics {},
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+        }
+        if (menu) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(
+                    onClick = { menu = false; onCopy() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("Copy public key for ${key.name}") }
+                TextButton(
+                    onClick = { menu = false; onDelete() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("Delete key ${key.name}") }
             }
         }
         Text("Install this public key on the destination server:",
@@ -592,7 +650,7 @@ private fun KeyRow(key: EnrolledKey, onCopy: () -> Unit, onDelete: () -> Unit) {
         Text("Add it to the destination account’s ~/.ssh/authorized_keys (restrict is recommended).",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Text(key.publicLine, style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = onCopy) { Text("Copy signing public key") }
+        TextButton(onClick = onCopy) { Text("Copy signing public key for ${key.name}") }
     }
 }
 
@@ -628,12 +686,29 @@ private fun WorkstationRow(
                     color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(
-                onClick = { menu = true },
-                modifier = Modifier.size(48.dp).semantics { contentDescription = "Actions for ${workstation.name}" },
-            ) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Copy transport public key") }, onClick = { menu = false; onCopy() })
-                DropdownMenuItem(text = { Text("Remove workstation") }, onClick = { menu = false; onRemove() })
+                onClick = { menu = !menu },
+                modifier = Modifier.size(48.dp).semantics {
+                    contentDescription = "Actions for ${workstation.name}"
+                    stateDescription = if (menu) "Actions expanded" else "Actions collapsed"
+                },
+            ) {
+                Text(
+                    "⋮",
+                    Modifier.clearAndSetSemantics {},
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+        }
+        if (menu) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(
+                    onClick = { menu = false; onCopy() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("Copy transport public key for ${workstation.name}") }
+                TextButton(
+                    onClick = { menu = false; onRemove() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("Remove workstation ${workstation.name}") }
             }
         }
         Text("Transport public key for the ${workstation.username} account on server A:",
@@ -641,17 +716,14 @@ private fun WorkstationRow(
         Text("Install in that account’s ~/.ssh/authorized_keys with restrict,port-forwarding. Server A must allow remote Unix-socket forwarding for this account.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(workstation.publicLine, style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = onCopy) { Text("Copy transport public key") }
+        TextButton(onClick = onCopy) { Text("Copy transport public key for ${workstation.name}") }
         Text("Choose exactly one signing key allowed through this socket:")
         keys.forEach { key ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    checked = key.id in workstation.allowedKeyIds,
-                    onCheckedChange = { onAllow(key.id, it) },
-                    modifier = Modifier.semantics { contentDescription = "Allow ${key.name} on ${workstation.name}" },
-                )
-                Text("${key.name} · ${key.username}@${key.host}")
-            }
+            LabeledCheckboxRow(
+                "Allow ${key.name} (${key.username}@${key.host}) on ${workstation.name}",
+                key.id in workstation.allowedKeyIds,
+                { onAllow(key.id, it) },
+            )
         }
         workstation.allowedKeyIds.singleOrNull()?.let { id ->
             keys.firstOrNull { it.id == id }?.let { key ->
@@ -693,17 +765,19 @@ private fun AddKeyDialog(onDismiss: () -> Unit, onSave: (String, String, String,
                 Field("Destination SSH username", username, { username = it })
                 Field("Trusted destination host public key", hostKey, { hostKey = it }, minLines = 2)
                 Text("Paste the host public key from a trusted source. The app displays and pins its SHA-256 fingerprint. The destination must use Ed25519 for this MVP.")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = exportable, onCheckedChange = { exportable = it })
-                    Text("Exportable software key (encrypted at rest)")
-                }
+                LabeledCheckboxRow(
+                    "Exportable software key (encrypted at rest)",
+                    exportable,
+                    { exportable = it },
+                )
                 pin?.let {
                     Text("Verify this fingerprint out of band: ${it.fingerprint}",
                         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
-                        Text("I verified this destination fingerprint")
-                    }
+                    LabeledCheckboxRow(
+                        "I verified this destination fingerprint",
+                        confirmed,
+                        { confirmed = it },
+                    )
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
@@ -743,10 +817,11 @@ private fun AddWorkstationDialog(onDismiss: () -> Unit, onSave: (String, String,
                 pin?.let {
                     Text("Verify this fingerprint out of band: ${it.fingerprint}",
                         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
-                        Text("I verified this workstation fingerprint")
-                    }
+                    LabeledCheckboxRow(
+                        "I verified this workstation fingerprint",
+                        confirmed,
+                        { confirmed = it },
+                    )
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
@@ -759,6 +834,49 @@ private fun AddWorkstationDialog(onDismiss: () -> Unit, onSave: (String, String,
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Composable
+internal fun DialogExplanation(text: String) {
+    Text(
+        text,
+        Modifier.fillMaxWidth().focusable(),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+@Composable
+private fun LabeledCheckboxRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text(label)
+    }
+}
+
+@Composable
+private fun LabeledSwitchRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Switch(checked = checked, onCheckedChange = null)
+        Text(label)
+    }
 }
 
 @Composable

@@ -4,7 +4,7 @@ These are simulated participant sessions on Waydroid, not human testing. The fac
 
 The participant makes one keyboard action at a time. Before the next action, they give a short first-person comment about what the interface communicated or what was missing. **Stop immediately** at confusion, loss of context, or a need to guess. Do not recover with a hint or inspect a screen. Also stop at task completion or the safety limit. A completed action without understandable confirmation is a separate outcome from confirmed success.
 
-The original sessions and exploratory reports are archived in `db6b3c5`; this report covers the rerun with the latest local enrollment changes.
+The original sessions and exploratory reports are archived in `db6b3c5`, and the earlier rerun is archived in `94d1c6b`; this report covers local enrollment accessibility changes on top of `94d1c6b`, with the exact blobs and APK hashes recorded in the [test conditions](accessibility-walkthrough.md#test-conditions).
 
 ## Tasks
 
@@ -15,29 +15,33 @@ The original sessions and exploratory reports are archived in `db6b3c5`; this re
 
 The [test conditions](accessibility-walkthrough.md) identify the APKs and guest. Neither participant used `app_map`, `app_text`, screenshots or the test matrix. The facilitator verified the foreground app before handing over the entry speech. Each participant received only one task in a fresh session.
 
-### Unexpected sign-in — expired before denial
+### Unexpected sign-in — denied and confirmed
 
-[Full transcript](demo-task.txt) · Entry speech was “SSH keys”, “007droid”, “Use light theme. Button” and “Double-tap to activate”. The participant moved from Work Git to **Lab server. till@lab.example.org. Button**, opened its preview, and heard “Review request 1 for till at lab.example.org. SSH sign-in”. They therefore identified the account and destination.
+[Full transcript](demo-task.txt) · Entry speech was “SSH keys”, “007droid”, “Use light theme. Button” and “Double-tap to activate”. The participant moved from **Work Git. git@github.com. Button** past the delayed activation hint to **Preview sign-in**, then heard “Review request 1 for git at github.com. SSH sign-in”. They therefore identified the account and destination.
 
-After opening the review, delayed speech announced the theme button and then its activation hint, each causing a Tab action to be withheld. The next completed Tab announced **Approve once. Button**, then **SSH keys** and **Request expired. Recent activity · Lab server**. The participant did not activate approval and stopped:
+The first choice was **Approve once. Button**, which the participant skipped without activating. The next Tab reached **Deny. Button**, and Enter produced a distinct confirmation: **SSH keys** and **Request denied. Recent activity · Work Git**. The participant stopped:
 
-> The request expired before I could find and activate a denial. I did not approve anything, so I cannot confirm that it was turned down.
+> I denied the SSH sign-in request for git at github.com and the app confirmed it was denied.
 
-The participant never heard a denial control before expiry, so the session provides no evidence that denial is unreachable or mislabeled. The request expired within about 16 seconds of opening the review. Harness latency and withheld keys likely contributed; this run cannot separate that from the app's deadline. Recheck with continuous audio and a human participant.
+This run completed the task without ambiguity. The participant did not approve anything or change the theme. The earlier timeout finding remains a harness limitation, not evidence that denial is unreachable.
 
-### Retiring a credential — stopped at a silent Tab in key actions
+### Retiring a credential — warning reached and left unchanged
 
-[Full transcript](key-task.txt) · Entry now announced **SSH keys** and **007droid**. The participant moved past **Global menu** and **+ Add key** to **A11yDisposable**, whose full description included the entire public key. They commented that the long key made the installation instructions hard to follow. The next Tab reached **Actions for A11yDisposable**. Its activation hint arrived late, so the first Enter was withheld; after reviewing the hint the participant submitted Enter again and heard the **Pop-Up Window**, **Copy public key** and its activation hint.
+[Full transcript](key-task.txt) · Entry announced **SSH keys** and **007droid**. The participant moved past **Global menu** and **+ Add key** to a concise key summary: **Actions collapsed. A11yDisposable. tester@localhost. Keystore · non-exportable. Button**. The public key and installation instructions are no longer merged into that announcement. Enter expanded the inline actions after delayed speech; Tab reached **Copy public key for A11yDisposable** and then **Delete key A11yDisposable**.
 
-The next Tab produced no captured speech. The participant stopped:
+Opening deletion announced **Dialog** and **Delete A11yDisposable?**. The next Tab read the complete consequence text:
 
-> I stopped without changing anything. After Copy public key, Tab went silent and I lost my place before hearing what removal means.
+> This removes the key from this device and cancels its pending approvals. Remove its public key from destination accounts separately. Existing SSH sessions are unaffected.
 
-This run got further than the baseline: the pane name and key actions were announced. It still did not reach deletion or explain how removal affects server access or existing sessions. The silent Tab is the first obstacle on this keyboard route.
+The participant answered the task, dismissed the dialog with Back without confirming, and stopped:
+
+> I dismissed the confirmation without deleting; the key remains and no sessions or credentials were changed.
+
+The earlier silent Tab in key actions no longer occurs. The first obstacle is minor: the dialog announces only its title when it opens, and the consequence paragraph is the next keyboard stop. Both the title and explanation are reachable before either action. The disposable key remains on the guest.
 
 ### Cleanup
 
-The facilitator restored ERROR logging and ended the reader session. A device check confirmed `enabled_accessibility_services` is `null` and the TTS engine remains `com.reecedunn.espeak`. The participant did not approve a sign-in, delete or copy a key, change credentials, connect a machine or change the theme. The disposable key and disconnected machine from the earlier assisted run remain on the guest.
+The facilitator restored ERROR logging and ended the reader session. A device check confirmed `enabled_accessibility_services` is `null`, `accessibility_enabled` is `0`, and the TTS engine remains `com.reecedunn.espeak`. Neither participant approved a sign-in, deleted or copied a key, changed credentials, connected a machine or changed the theme.
 
 ## Recording
 

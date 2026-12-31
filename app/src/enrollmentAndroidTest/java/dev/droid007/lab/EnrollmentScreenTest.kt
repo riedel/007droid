@@ -1,10 +1,17 @@
 package dev.droid007.lab
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -24,16 +31,16 @@ class EnrollmentScreenTest {
     }
 
     @Test
-    fun globalOverflowMenuContainsConfigActions() {
+    fun globalMenuContainsConfigActionsAndSelectedScheme() {
         compose.onNodeWithContentDescription("Global menu").performClick()
         compose.onNodeWithText("Import configuration").assertIsDisplayed()
         compose.onNodeWithText("Export configuration").assertIsDisplayed()
-        compose.onNodeWithText("System").assertIsDisplayed()
-        compose.onNodeWithText("Dark").assertIsDisplayed()
-        compose.onNodeWithText("AMOLED").assertIsDisplayed()
-        compose.onNodeWithText("Light").performClick()
+        compose.onNodeWithText("System color scheme").assertIsDisplayed()
+        compose.onNodeWithText("Dark color scheme").assertIsDisplayed()
+        compose.onNodeWithText("AMOLED color scheme").assertIsDisplayed()
+        compose.onNodeWithText("Light color scheme").performClick()
         compose.onNodeWithContentDescription("Global menu").performClick()
-        compose.onNodeWithContentDescription("Selected Light color scheme").assertIsDisplayed()
+        compose.onNodeWithText("Light color scheme").assertIsSelected()
     }
 
     @Test
@@ -43,10 +50,36 @@ class EnrollmentScreenTest {
     }
 
     @Test
+    fun selectedPageExposesItsTitleAsPaneAndHeading() {
+        compose.onNodeWithTag("page-pane")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "SSH keys"))
+        compose.onNodeWithTag("page-heading")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        compose.onNodeWithText("Your signing identities and the destinations they are pinned to.")
+            .assertIsDisplayed()
+
+        compose.onNodeWithText("Machines").performClick()
+        compose.onNodeWithTag("page-pane")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Machines"))
+        compose.onNodeWithTag("page-heading")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    }
+
+    @Test
     fun keyFormExplainsDestinationPinAndPublicKeySetup() {
         compose.onNodeWithText("+ Add key").performClick()
         compose.onNodeWithText("Destination hostname").assertIsDisplayed()
         compose.onNodeWithText("Trusted destination host public key").assertIsDisplayed()
         compose.onNodeWithText("Generate key").assertIsDisplayed()
+    }
+
+    @Test
+    fun keyProtectionChoiceIsOneLabeledToggle() {
+        compose.onNodeWithText("+ Add key").performClick()
+        compose.onNodeWithText("Exportable software key (encrypted at rest)")
+            .assertIsDisplayed()
+            .assertIsOff()
+            .performClick()
+            .assertIsOn()
     }
 }

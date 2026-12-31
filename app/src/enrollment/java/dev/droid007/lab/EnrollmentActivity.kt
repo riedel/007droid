@@ -76,9 +76,11 @@ class EnrollmentActivity : ComponentActivity() {
                         androidx.compose.material3.AlertDialog(
                             onDismissRequest = { deleting = null },
                             title = { androidx.compose.material3.Text("Delete ${key.name} and deny this request?") },
-                            text = { androidx.compose.material3.Text(
-                                "The request will be denied, the key will be disabled and removed from this device, and the workstation tunnel will disconnect. Remove the public key from destination accounts separately.",
-                            ) },
+                            text = {
+                                DialogExplanation(
+                                    "The request will be denied, the key will be disabled and removed from this device, and the workstation tunnel will disconnect. Remove the public key from destination accounts separately.",
+                                )
+                            },
                             confirmButton = {
                                 androidx.compose.material3.TextButton(onClick = {
                                     enrollment.removeKey(key.id)

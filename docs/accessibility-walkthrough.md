@@ -4,12 +4,12 @@ Use the [task sessions and full transcripts](usability-sessions.md) for the stop
 
 ## Test conditions
 
-On 2026-12-31, `devenv --no-tui --profile waydroid shell -- waydroid-check` verified Android 13 at `192.168.240.112:5555`. The rerun used `db6b3c5` with local `EnrollmentScreen.kt` blob `51af686fc6c89c8af42b0c438dbf33972b58fedb` and recorder changes now recorded in `8660d3b` and `6d09192`. SHA-256 of each installed `base.apk` matched the local debug artifact:
+On 2026-12-31, `devenv --no-tui --profile waydroid shell -- waydroid-check` verified Android 13 at `192.168.240.112:5555`, with official Google TalkBack `17.2.0.1032531236`. The latest run used `94d1c6b` with local `EnrollmentScreen.kt` blob `ce991262669ac7400cd0229f8125e081034db047`, `EnrollmentActivity.kt` blob `70cf6ddd6f79c4768a600afed5e08fd069f0bf24`, and `EnrollmentScreenTest.kt` blob `bbc367d2990b04fe42eda55be5ee66c7971b1d80`; the enrollment build was reinstalled with `install -r` before the final session. The guest was rebooted during preflight after a SurfaceFlinger crash in a discarded attempt; the final clean session ran after TalkBack was re-enabled.
 
 | Launcher | Artifact | SHA-256 |
 |---|---|---|
 | `dev.droid007` | `app/build/outputs/apk/debug/app-debug.apk` | `75ae264fcb5834d9d10e66af80c75c4cad2b5fde185282a9d5438e5b3a314e4f` |
-| `dev.droid007.enrollment` | `app/build-enrollment/outputs/apk/debug/app-debug.apk` | `06bc2f2d17c667ef3ad1726dd24e01197b67e5f4fa2c25b51618695a7e54b967` |
+| `dev.droid007.enrollment` | `app/build-enrollment/outputs/apk/debug/app-debug.apk` | `55e93a58c9997a50fb2f3262f55dbe8b450def5922139a5ce06063939321eabf` |
 
 1. Follow [Mobium setup](../README.md#waydroid-keyboard-and-speech). Restrict verbose speech logs to disposable data. Keep display settings unchanged. Start each app at its launcher. Record any system prompt separately.
 2. The facilitator runs `SESSION=trial1 bash scripts/speech-only.sh SERIAL demo` or `enrollment` with a fresh session name, verifies the foreground package with `app_current` and hands over only the launch speech and task goals. Start each test **after** the correct app is open. Withhold this matrix, past results, source, UI trees, screenshots and expected labels. The tester runs `SESSION=trial1 COMMENT='Participant feedback' bash scripts/speech-only.sh SERIAL tab` with one action per call: `tab`, `reverse`, `up`, `down`, `left`, `right`, `enter`, `space`, `back`, `listen` or `stop`. A withheld key did not run. Review the additional speech before acting.
