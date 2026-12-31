@@ -108,13 +108,12 @@ jobs:
             release/007droid-${{ github.ref_name }}.apk
             release/007droid-${{ github.ref_name }}.apk.sha256
 
-  screenshot-pr:
-    name: Propose README screenshot update
+  screenshots:
+    name: Update README screenshots
     needs: build
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-      pull-requests: write
     steps:
       - name: Check out the default branch
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -130,15 +129,18 @@ jobs:
       - name: Update screenshot files
         run: cp release-output/readme-*.png docs/screenshots/
 
-      - name: Open screenshot update pull request
-        uses: peter-evans/create-pull-request@271a8d0340265f705b14b6d32b9829c1cb33d45e # v7.0.8
-        with:
-          branch: automation/readme-screenshots
-          delete-branch: true
-          add-paths: docs/screenshots/readme-*.png
-          commit-message: 'docs: refresh README screenshots for ${{ github.ref_name }}'
-          title: 'docs: refresh README screenshots for ${{ github.ref_name }}'
-          body: |
-            Refresh the README screenshots captured by the `${{ github.ref_name }}` alpha workflow.
-
-            The workflow uses a clean Android 15 emulator at 1080 × 2400, 440 dpi, and selects the Light theme.
+      - name: Commit and push screenshot updates
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- docs/screenshots/readme-*.png
+          if git diff --cached --quiet; then
+            echo "README screenshots are already current."
+            exit 0
+          fi
+          git commit -m "docs: refresh README screenshots for ${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_EVENT_REPOSITORY_DEFAULT_BRANCH}"
+        env:
+          GITHUB_EVENT_REPOSITORY_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
