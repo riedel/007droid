@@ -1,11 +1,17 @@
 diff --git a/internal/agent/speech.go b/internal/agent/speech.go
-index 992c673..619938f 100644
+index 992c673..f444fb0 100644
 --- a/internal/agent/speech.go
 +++ b/internal/agent/speech.go
-@@ -450 +450 @@ func (h *Handlers) talkBackSpeech(ctx context.Context, s *session, target string
+@@ -80,0 +81 @@ type SpeechView struct {
++	Traversal    string `json:"traversal,omitempty"`
+@@ -127,0 +129,3 @@ func (v *SpeechView) text() string {
++	if v.Traversal != "" {
++		fmt.Fprintln(&b, v.Traversal)
++	}
+@@ -450 +454 @@ func (h *Handlers) talkBackSpeech(ctx context.Context, s *session, target string
 -	kb, err := adb.OpenKeyboard(ctx)
 +	brand, err := adb.Shell(ctx, "getprop", "ro.product.brand")
-@@ -454,2 +454,14 @@ func (h *Handlers) talkBackSpeech(ctx context.Context, s *session, target string
+@@ -454,2 +458,14 @@ func (h *Handlers) talkBackSpeech(ctx context.Context, s *session, target string
 -	defer kb.Close()
 -	view.Answered = h.answerKeymapNotice(ctx, s)
 +	waydroid := strings.TrimSpace(string(brand)) == "waydroid"
@@ -13,7 +19,7 @@ index 992c673..619938f 100644
 +	if waydroid {
 +		// Headless Waydroid cannot see the USB keyboard created by hid.
 +		// TalkBack follows input focus, which skips non-tabbable content.
-+		view.ScreenReader = "TalkBack (Waydroid Tab order; keyboard-focusable controls only)"
++		view.Traversal = "Waydroid Tab order; keyboard-focusable controls only."
 +	} else {
 +		kb, err = adb.OpenKeyboard(ctx)
 +		if err != nil {
@@ -22,28 +28,10 @@ index 992c673..619938f 100644
 +		defer kb.Close()
 +		view.Answered = h.answerKeymapNotice(ctx, s)
 +	}
-@@ -459 +471,5 @@ func (h *Handlers) talkBackSpeech(ctx context.Context, s *session, target string
+@@ -459 +475,5 @@ func (h *Handlers) talkBackSpeech(ctx context.Context, s *session, target string
 -		if err := kb.Press(device.ModAlt, device.KeyRight); err != nil {
 +		if waydroid {
 +			if _, err := adb.Shell(ctx, "input", "keyevent", "KEYCODE_TAB"); err != nil {
 +				return "", nil, err
 +			}
 +		} else if err := kb.Press(device.ModAlt, device.KeyRight); err != nil {
-@@ -509,0 +526,11 @@ func (h *Handlers) talkBackSpeech(ctx context.Context, s *session, target string
-+	// The first Tab may put keyboard focus on the already-spoken item.
-+	next := func() (string, *uitree.Node, error) {
-+		said, at, err := move()
-+		if waydroid && err == nil && said == "" {
-+			said, at, err = move()
-+			if err == nil && said == "" {
-+				err = mobiumerr.New(mobiumerr.DeviceNotReady, "TalkBack reported no new focus after two Tabs; check VERBOSE logging and keyboard focus")
-+			}
-+		}
-+		return said, at, err
-+	}
-@@ -540 +567 @@ func (h *Handlers) talkBackSpeech(ctx context.Context, s *session, target string
--			if said, at, err = move(); err != nil {
-+			if said, at, err = next(); err != nil {
-@@ -555 +582 @@ func (h *Handlers) talkBackSpeech(ctx context.Context, s *session, target string
--		said, at, err := move()
-+		said, at, err := next()
