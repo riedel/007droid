@@ -164,8 +164,11 @@ class ApprovalScreenTest {
         compose.waitUntil(7_000) {
             compose.activity.resources.configuration.orientation == target
         }
+        compose.onNodeWithText("git@github.com").assertIsDisplayed()
+        approve().assertIsDisplayed()
         approve().performClick()
-        compose.onNodeWithText("Approved once").assertIsDisplayed()
+        compose.onNodeWithText("SSH keys").assertIsDisplayed()
+        approve().assertDoesNotExist()
     }
 
     @Test
