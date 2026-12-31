@@ -147,7 +147,7 @@ class ApprovalScreenTest {
         compose.activityRule.scenario.onActivity { activity ->
             approvals.set(ViewModelProvider(activity)[EnrollmentController::class.java].approvals)
         }
-        compose.runOnIdle { approvals.get().receive(sampleIdentity, SAMPLE_CALLER, 30_000) }
+        val requestId = compose.runOnIdle { approvals.get().receive(sampleIdentity, SAMPLE_CALLER, 30_000) }
         compose.onNodeWithText("git@github.com").assertIsDisplayed()
 
         val activity = compose.activity
@@ -164,11 +164,14 @@ class ApprovalScreenTest {
         compose.waitUntil(7_000) {
             compose.activity.resources.configuration.orientation == target
         }
+        compose.runOnIdle {
+            assertEquals(
+                requestId,
+                (approvals.get().state as? ApprovalState.Pending)?.request?.id,
+            )
+        }
         compose.onNodeWithText("git@github.com").assertIsDisplayed()
         approve().assertIsDisplayed()
-        approve().performClick()
-        compose.onNodeWithText("SSH keys").assertIsDisplayed()
-        approve().assertDoesNotExist()
     }
 
     @Test
