@@ -6,6 +6,16 @@
         "type": "local",
         "command": ["devenv", "mcp"],
         "protocol": "legacy"
+      },
+      "mobium": {
+        "type": "local",
+        "command": ["build/mobium", "mcp", "--device", "192.168.240.112:5555"],
+        "protocol": "legacy",
+        "codemode": false,
+        "timeout": {
+          "startup": 60000,
+          "execution": 600000
+        }
       }
     }
   }
