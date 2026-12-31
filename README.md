@@ -141,6 +141,29 @@ hotswan-waydroid watch
 
 `launch` builds and installs `dev.droid007.hotswan`, then checks readiness. The wrapper keeps HotSwan's artifacts and Gradle task history separate from the normal build. All commands resolve the local Waydroid serial again; `watch` keeps the serial verified at startup. Keep state outside the composable being edited so a structural reload can replace the screen without resetting it. Use `launch` again for changes that need a reinstall, such as a new resource or manifest change. Normal `build-debug` and `waydroid-deploy` still use `dev.droid007` without HotSwan.
 
+### Waydroid keyboard and speech
+
+For the optional Mobium MCP server, build the patched v0.2.0 binary from the repository root with Go 1.25+ and Git:
+
+```sh
+nix develop 'https://nixomatic.com/?p=go,git' --accept-flake-config --command bash scripts/build-mobium-waydroid.sh
+```
+
+Or build with Docker:
+
+```sh
+docker run --rm -v nix-store:/nix -v "$PWD:/workspace" -w /workspace nixos/nix nix \
+  --extra-experimental-features 'nix-command flakes' develop 'https://nixomatic.com/?p=go,git' \
+  --accept-flake-config --command bash scripts/build-mobium-waydroid.sh
+```
+
+Use `./build/mobium mcp --device SERIAL` with the serial from `waydroid-check`. Focus an editable field before `app_keyboard`. For `app_speech`:
+
+1. Open eSpeak once to initialize the voices. Select eSpeak as Android's speech engine. Use TalkBack with package `com.google.android.marvin.talkback`.
+2. On a disposable test screen, set TalkBack → Advanced settings → Developer settings → Log output level to **VERBOSE**. Android logs spoken text. Keep secrets off screen and restore **ERROR** immediately after testing.
+3. Use `app_accessibility` with `screen_reader` set to `on`. Finish the tutorial and dismiss any permission prompt before opening the test app. Use `app_speech` to read focus, or `listen: "start"` and `listen: "stop"` around an action.
+4. On Waydroid, `walk: true` and `target` use Tab because the headless guest cannot see Mobium's USB keyboard. Use a fresh `app_map` reference such as `{"target":"@e5"}` for a Compose button whose text is on a child. Tab covers keyboard-focusable controls and can skip headings and static text. Check swipe order and audible output separately. End the Mobium session to restore the initial screen reader state.
+
 ### Disposable SSH lab
 
 ```sh

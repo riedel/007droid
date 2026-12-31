@@ -151,6 +151,12 @@ These are component-level results from the earlier development session, not pass
 - **PASS** for the probe: every reload changed pixels and kept `Count: 1`, the same process, and the same APK update timestamp. CLI wall times: 5.71 s, 5.29 s, 5.44 s (median 5.44 s, slowest 5.71 s); build/install/launch baseline for the probe was 8.85 s. Inspected `screenshots/hotswan-waydroid-compare.png` and `screenshots/hotswan-waydroid-zoom.png`. Removed the probe APK and verified the normal APK still showed the counter.
 - The temporary probe was superseded by the project workflow verified at G1 above.
 
+### Mobium on headless Waydroid · 2026-12-31
+
+- **PASS — keyboard and speech API smoke test** at `286df82` with the local Mobium v0.2.0 patch. `devenv --no-tui --profile waydroid shell -- waydroid-check` verified `192.168.240.112:5555`. Opened eSpeak to initialize missing voice resources and set Android `tts_default_synth` to `com.reecedunn.espeak`. `app_keyboard` entered and read back “Hello Waydroid”. TalkBack 17.2 with VERBOSE logging reported “Use light theme. Button” via `app_speech` listen. Restored ERROR logging and turned the reader off after testing.
+- **PASS — Tab traversal**: stock `hid` failed to register in `dumpsys input`. Built with `nix develop 'https://nixomatic.com/?p=go,git' --accept-flake-config --command bash scripts/build-mobium-waydroid.sh`. `CGO_ENABLED=0 go test ./internal/agent ./internal/device -run 'Speech|TalkBack' -count=1` passed in the patched source. `app_speech` with `walk:true,limit:8` wrapped after all five `dev.droid007` buttons. `target:"@e5"` reached New sample request; `text=New sample request` missed the focused parent.
+- **PENDING — G4 accessibility**: keyboard order on the synthetic demo leaves swipe order, human audible review and enrollment screens unverified.
+
 ### G1 · Repeatable Waydroid debug loop
 
 - Tested workflow committed as `0ca1d4f`. `build-debug` uses the normal pinned toolchain. The `waydroid` profile verifies the live local guest before using its ADB serial. The OpenCode skills linked from `AGENTS.md` cover the build, target setup, and visual review.
