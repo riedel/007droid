@@ -37,6 +37,14 @@ internal data class EnrolledKey(
     val origin: KeyOrigin = KeyOrigin.LOCAL,
     val wrappedPrivateKey: String? = null,
     val wrapIv: String? = null,
+    val hostBindings: List<KeyDestinationBinding> = listOf(KeyDestinationBinding(host, username, hostKey)),
+)
+
+/** A user-configured destination label plus the pin and account verified during agent use. */
+internal data class KeyDestinationBinding(
+    val host: String,
+    val username: String,
+    val hostKey: String,
 )
 
 internal enum class KeyStorage { KEYSTORE, SOFTWARE }
@@ -55,6 +63,20 @@ internal data class EnrolledWorkstation(
     val publicLine: String,
     val allowedKeyIds: Set<String>,
 )
+
+internal fun EnrolledWorkstation.agentSocketPath(): String {
+    if (socket.isNotBlank()) return socket
+    val safeUser = defaultAgentHomeSegment(username)
+    return "/home/$safeUser/.ssh/agent/007droid-${id.take(12)}.sock"
+}
+
+private fun defaultAgentHomeSegment(username: String): String =
+    username
+        .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        .take(40)
+        .takeUnless { it == "." || it == ".." }
+        .orEmpty()
+        .ifBlank { "user" }
 
 internal data class ParsedHostKey(
     val blob: ByteArray,
@@ -118,18 +140,13 @@ internal class EnrollmentStore(
         host: String,
         username: String,
         pin: ParsedHostKey,
+    ): EnrolledKey = createKey(name, listOf(KeyDestinationBinding(host.trim(), username.trim(), encode(pin.blob))))
+
+    fun createKey(
+        name: String,
+        hostBindings: List<KeyDestinationBinding>,
     ): EnrolledKey {
-        require(name.isNotBlank() && host.isNotBlank() && username.isNotBlank())
-        require(
-            name.length <= 120 && host.length <= 253 && username.length <= 120 &&
-                !name.any(Char::isISOControl) && host.none { it.isWhitespace() || it.isISOControl() } &&
-                username.none { it.isWhitespace() || it.isISOControl() },
-        ) {
-            "Use a short key label, hostname, and SSH username without control characters or whitespace in the host/account."
-        }
-        require(KeyType.fromKey(Buffer.PlainBuffer(pin.blob).readPublicKey()) == KeyType.ED25519) {
-            "The destination must use an Ed25519 host key for this MVP."
-        }
+        validateKeyBindings(name, hostBindings)
         val id =
             java.util.UUID
                 .randomUUID()
@@ -140,11 +157,12 @@ internal class EnrollmentStore(
             EnrolledKey(
                 id,
                 name.trim(),
-                host.trim(),
-                username.trim(),
-                encode(pin.blob),
+                hostBindings.firstOrNull()?.host.orEmpty(),
+                hostBindings.firstOrNull()?.username.orEmpty(),
+                hostBindings.firstOrNull()?.hostKey.orEmpty(),
                 alias,
                 publicKeyLine(pair.public),
+                hostBindings = hostBindings,
             )
         keys = keys + created
         persist()
@@ -159,8 +177,21 @@ internal class EnrollmentStore(
         pin: ParsedHostKey,
         pair: KeyPair = generateSoftwareKey(),
         origin: KeyOrigin = KeyOrigin.LOCAL,
+    ): EnrolledKey =
+        createExportableKey(
+            name,
+            listOf(KeyDestinationBinding(host.trim(), username.trim(), encode(pin.blob))),
+            pair,
+            origin,
+        )
+
+    fun createExportableKey(
+        name: String,
+        hostBindings: List<KeyDestinationBinding>,
+        pair: KeyPair = generateSoftwareKey(),
+        origin: KeyOrigin = KeyOrigin.LOCAL,
     ): EnrolledKey {
-        validateKeyProfile(name, host, username, pin)
+        validateKeyBindings(name, hostBindings)
         require(KeyType.fromKey(pair.public) == KeyType.ECDSA256) {
             "Exportable software keys currently support ECDSA P-256 only."
         }
@@ -173,15 +204,16 @@ internal class EnrollmentStore(
             EnrolledKey(
                 id,
                 name.trim(),
-                host.trim(),
-                username.trim(),
-                encode(pin.blob),
+                hostBindings.firstOrNull()?.host.orEmpty(),
+                hostBindings.firstOrNull()?.username.orEmpty(),
+                hostBindings.firstOrNull()?.hostKey.orEmpty(),
                 null,
                 publicKeyLine(pair.public),
                 KeyStorage.SOFTWARE,
                 origin,
                 encode(wrapped),
                 encode(iv),
+                hostBindings,
             )
         keys = keys + created
         persist()
@@ -282,6 +314,11 @@ internal class EnrollmentStore(
             fields += key.origin.name
             fields += key.wrappedPrivateKey
             fields += key.wrapIv
+            key.hostBindings.forEach { binding ->
+                fields += binding.host
+                fields += binding.username
+                fields += binding.hostKey
+            }
         }
         workstations.sortedBy { it.id }.forEach { workstation ->
             fields += "workstation"
@@ -321,6 +358,12 @@ internal class EnrollmentStore(
             KeyOrigin.REMOTE_SSH_ADD,
         )
 
+    fun createRemoteAddedKey(
+        name: String,
+        hostBindings: List<KeyDestinationBinding>,
+        pair: KeyPair,
+    ): EnrolledKey = createExportableKey(name, hostBindings, pair, KeyOrigin.REMOTE_SSH_ADD)
+
     fun createWorkstation(
         name: String,
         host: String,
@@ -338,8 +381,12 @@ internal class EnrollmentStore(
             "Use a short workstation label, hostname, and SSH username without control characters or whitespace in the host/account."
         }
         require(port in 1..65535)
-        require(socket.startsWith("/") && !socket.contains('\n') && socket.toByteArray().size <= 100) {
-            "Use an absolute remote Unix socket path of at most 100 bytes."
+        require(socket.isBlank() || (socket.startsWith("/") && !socket.any(Char::isISOControl) && socket.toByteArray().size <= 100)) {
+            "Use an absolute remote Unix socket path of at most 100 bytes, or leave it blank for the OpenSSH 10.1+ agent directory."
+        }
+        val safeUser = defaultAgentHomeSegment(username)
+        require("/home/$safeUser/.ssh/agent/007droid-0123456789ab.sock".toByteArray().size <= 100) {
+            "The default OpenSSH 10.1+ socket path is too long; enter a shorter custom path."
         }
         val id =
             java.util.UUID
@@ -395,6 +442,7 @@ internal class EnrollmentStore(
                                     )
                                 },
                         origin = it.origin.name,
+                        hostBindings = it.hostBindings,
                     )
                 },
                 workstations.map {
@@ -409,10 +457,13 @@ internal class EnrollmentStore(
         passphrase: CharArray? = null,
     ) {
         val config = EnrollmentConfigCodec.decode(bytes, passphrase)
-        config.keys.forEach {
-            val parsed = parsedStoredHostKey(it.hostKey)
-            require(KeyType.fromKey(Buffer.PlainBuffer(parsed.blob).readPublicKey()) == KeyType.ED25519) {
-                "The destination must use an Ed25519 host key for this MVP."
+        config.keys.forEach { item ->
+            val bindings = item.hostBindings ?: listOf(KeyDestinationBinding(item.host, item.username, item.hostKey))
+            bindings.forEach { binding ->
+                val parsed = parsedStoredHostKey(binding.hostKey)
+                require(KeyType.fromKey(Buffer.PlainBuffer(parsed.blob).readPublicKey()) == KeyType.ED25519) {
+                    "The destination must use an Ed25519 host key for this MVP."
+                }
             }
         }
         config.workstations.forEach { parsedStoredHostKey(it.hostKey) }
@@ -444,13 +495,26 @@ internal class EnrollmentStore(
                         val pair = generateKeystoreKey(alias)
                         generatedAliases += alias
                         EnrolledKey(
-                            id,
-                            item.name.trim(),
-                            item.host.trim(),
-                            item.username.trim(),
-                            item.hostKey,
-                            alias,
-                            publicKeyLine(pair.public),
+                            id = id,
+                            name = item.name.trim(),
+                            host =
+                                (item.hostBindings ?: listOf(KeyDestinationBinding(item.host, item.username, item.hostKey)))
+                                    .firstOrNull()
+                                    ?.host
+                                    .orEmpty(),
+                            username =
+                                (item.hostBindings ?: listOf(KeyDestinationBinding(item.host, item.username, item.hostKey)))
+                                    .firstOrNull()
+                                    ?.username
+                                    .orEmpty(),
+                            hostKey =
+                                (item.hostBindings ?: listOf(KeyDestinationBinding(item.host, item.username, item.hostKey)))
+                                    .firstOrNull()
+                                    ?.hostKey
+                                    .orEmpty(),
+                            alias = alias,
+                            publicLine = publicKeyLine(pair.public),
+                            hostBindings = item.hostBindings ?: listOf(KeyDestinationBinding(item.host, item.username, item.hostKey)),
                         )
                     } else {
                         require(publicKeyLine(imported.public) == item.publicKey) { "Software key does not match its public key." }
@@ -462,17 +526,30 @@ internal class EnrollmentStore(
                                     ?: error("Imported private key has no encoding."),
                             )
                         EnrolledKey(
-                            id,
-                            item.name.trim(),
-                            item.host.trim(),
-                            item.username.trim(),
-                            item.hostKey,
-                            null,
-                            item.publicKey,
-                            KeyStorage.SOFTWARE,
-                            KeyOrigin.CONFIG_IMPORT,
-                            encode(wrapped),
-                            encode(iv),
+                            id = id,
+                            name = item.name.trim(),
+                            host =
+                                (item.hostBindings ?: listOf(KeyDestinationBinding(item.host, item.username, item.hostKey)))
+                                    .firstOrNull()
+                                    ?.host
+                                    .orEmpty(),
+                            username =
+                                (item.hostBindings ?: listOf(KeyDestinationBinding(item.host, item.username, item.hostKey)))
+                                    .firstOrNull()
+                                    ?.username
+                                    .orEmpty(),
+                            hostKey =
+                                (item.hostBindings ?: listOf(KeyDestinationBinding(item.host, item.username, item.hostKey)))
+                                    .firstOrNull()
+                                    ?.hostKey
+                                    .orEmpty(),
+                            alias = null,
+                            publicLine = item.publicKey,
+                            storage = KeyStorage.SOFTWARE,
+                            origin = KeyOrigin.CONFIG_IMPORT,
+                            wrappedPrivateKey = encode(wrapped),
+                            wrapIv = encode(iv),
+                            hostBindings = item.hostBindings ?: listOf(KeyDestinationBinding(item.host, item.username, item.hostKey)),
                         )
                     }
                 }
@@ -516,6 +593,29 @@ internal class EnrollmentStore(
         workstations =
             workstations.map {
                 if (it.id == workstationId) it.copy(allowedKeyIds = ids) else it
+            }
+        persist()
+    }
+
+    fun setKeyBindings(
+        keyId: String,
+        bindings: List<KeyDestinationBinding>,
+    ) {
+        val current = keys.firstOrNull { it.id == keyId } ?: return
+        validateKeyBindings(current.name, bindings)
+        val first = bindings.firstOrNull()
+        keys =
+            keys.map {
+                if (it.id == keyId) {
+                    it.copy(
+                        host = first?.host.orEmpty(),
+                        username = first?.username.orEmpty(),
+                        hostKey = first?.hostKey.orEmpty(),
+                        hostBindings = bindings,
+                    )
+                } else {
+                    it
+                }
             }
         persist()
     }
@@ -598,22 +698,28 @@ internal class EnrollmentStore(
     private fun generateSoftwareKey(): KeyPair =
         KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
 
-    private fun validateKeyProfile(
+    private fun validateKeyBindings(
         name: String,
-        host: String,
-        username: String,
-        pin: ParsedHostKey,
+        bindings: List<KeyDestinationBinding>,
     ) {
-        require(name.isNotBlank() && host.isNotBlank() && username.isNotBlank())
-        require(
-            name.length <= 120 && host.length <= 253 && username.length <= 120 &&
-                !name.any(Char::isISOControl) && host.none { it.isWhitespace() || it.isISOControl() } &&
-                username.none { it.isWhitespace() || it.isISOControl() },
-        ) {
-            "Use a short key label, hostname, and SSH username without control characters or whitespace in the host/account."
+        require(name.isNotBlank() && name.length <= 120 && !name.any(Char::isISOControl)) {
+            "Use a short key label without control characters."
         }
-        require(KeyType.fromKey(Buffer.PlainBuffer(pin.blob).readPublicKey()) == KeyType.ED25519) {
-            "The destination must use an Ed25519 host key for this MVP."
+        require(bindings.size <= 100) { "A key can have at most 100 host bindings." }
+        require(bindings.distinct().size == bindings.size) { "A host binding is listed more than once." }
+        bindings.forEach { binding ->
+            require(
+                binding.host.length <= 253 && binding.username.length <= 120 &&
+                    binding.host.none { it.isWhitespace() || it.isISOControl() } &&
+                    binding.username.none { it.isWhitespace() || it.isISOControl() } &&
+                    binding.hostKey.isNotBlank() && binding.hostKey.length <= 4096,
+            ) {
+                "Use a valid optional hostname and SSH username, and provide a destination host-key pin."
+            }
+            val parsed = parsedStoredHostKey(binding.hostKey)
+            require(KeyType.fromKey(Buffer.PlainBuffer(parsed.blob).readPublicKey()) == KeyType.ED25519) {
+                "The destination must use an Ed25519 host key for this MVP."
+            }
         }
     }
 
@@ -720,7 +826,20 @@ internal class EnrollmentStore(
                                     .put("storage", key.storage.name)
                                     .put("origin", key.origin.name)
                                     .put("wrappedPrivateKey", key.wrappedPrivateKey)
-                                    .put("wrapIv", key.wrapIv),
+                                    .put("wrapIv", key.wrapIv)
+                                    .put(
+                                        "hostBindings",
+                                        JSONArray().apply {
+                                            key.hostBindings.forEach { binding ->
+                                                put(
+                                                    JSONObject()
+                                                        .put("host", binding.host)
+                                                        .put("username", binding.username)
+                                                        .put("hostKey", binding.hostKey),
+                                                )
+                                            }
+                                        },
+                                    ),
                             )
                         }
                     }.toString(),
@@ -759,18 +878,34 @@ internal class EnrollmentStore(
                     val origin =
                         runCatching { KeyOrigin.valueOf(item.optString("origin", KeyOrigin.LOCAL.name)) }
                             .getOrDefault(KeyOrigin.LOCAL)
+                    val hostBindings =
+                        if (item.has("hostBindings")) {
+                            val bindings = item.getJSONArray("hostBindings")
+                            (0 until bindings.length()).map { index ->
+                                bindings.getJSONObject(index).let { binding ->
+                                    KeyDestinationBinding(
+                                        binding.getString("host"),
+                                        binding.getString("username"),
+                                        binding.getString("hostKey"),
+                                    )
+                                }
+                            }
+                        } else {
+                            listOf(KeyDestinationBinding(item.getString("host"), item.getString("username"), item.getString("hostKey")))
+                        }
                     EnrolledKey(
-                        item.getString("id"),
-                        item.getString("name"),
-                        item.getString("host"),
-                        item.getString("username"),
-                        item.getString("hostKey"),
-                        item.optString("alias").takeIf(String::isNotBlank),
-                        item.optString("publicLine"),
-                        storage,
-                        origin,
-                        item.optString("wrappedPrivateKey").takeIf(String::isNotBlank),
-                        item.optString("wrapIv").takeIf(String::isNotBlank),
+                        id = item.getString("id"),
+                        name = item.getString("name"),
+                        host = hostBindings.firstOrNull()?.host.orEmpty(),
+                        username = hostBindings.firstOrNull()?.username.orEmpty(),
+                        hostKey = hostBindings.firstOrNull()?.hostKey.orEmpty(),
+                        alias = item.optString("alias").takeIf(String::isNotBlank),
+                        publicLine = item.optString("publicLine"),
+                        storage = storage,
+                        origin = origin,
+                        wrappedPrivateKey = item.optString("wrappedPrivateKey").takeIf(String::isNotBlank),
+                        wrapIv = item.optString("wrapIv").takeIf(String::isNotBlank),
+                        hostBindings = hostBindings,
                     )
                 }.map { key ->
                     if (key.storage == KeyStorage.KEYSTORE) {

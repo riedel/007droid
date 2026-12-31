@@ -97,16 +97,55 @@ internal class EnrollmentController(
         username: String,
         hostKey: String,
         exportable: Boolean = false,
-    ) {
+    ): EnrolledKey {
         val pin = EnrollmentStore.parseHostKey(hostKey)
-        if (exportable) {
-            store.createExportableKey(name, host, username, pin)
-        } else {
-            store.createKey(name, host, username, pin)
-        }
+        val created =
+            if (exportable) {
+                store.createExportableKey(name, host, username, pin)
+            } else {
+                store.createKey(name, host, username, pin)
+            }
         keys = store.keys
         workstations = store.workstations
         updateStatus("Key added. Install its public key on ${host.trim()} as ${username.trim()}.")
+        return created
+    }
+
+    fun addUnboundKey(
+        name: String,
+        exportable: Boolean = false,
+    ): EnrolledKey {
+        val key =
+            if (exportable) {
+                store.createExportableKey(name, emptyList())
+            } else {
+                store.createKey(name, emptyList())
+            }
+        keys = store.keys
+        workstations = store.workstations
+        updateStatus("Unbound key added. It can sign for any verified destination.")
+        return key
+    }
+
+    fun updateKeyBindings(
+        keyId: String,
+        bindings: List<KeyDestinationBinding>,
+    ) {
+        val active =
+            workstations.firstOrNull {
+                (it.id == connectedWorkstationId || it.id == connectingWorkstationId) && keyId in it.allowedKeyIds
+            }
+        if (active != null) disconnect()
+        store.setKeyBindings(keyId, bindings)
+        keys = store.keys
+        workstations = store.workstations
+        updateStatus(
+            if (bindings.isEmpty()) {
+                "Destination restrictions cleared. This key is unrestricted."
+            } else {
+                "Destination bindings updated for ${keys.firstOrNull { it.id == keyId }?.name ?: "key"}."
+            },
+        )
     }
 
     fun addWorkstation(
@@ -261,24 +300,23 @@ internal class EnrollmentController(
                 workstation.port,
                 workstation.username,
                 fingerprint(EnrollmentStore.decodeHostKey(workstation.hostKey)),
-                workstation.socket,
+                workstation.agentSocketPath(),
             )
         val target =
             LabTarget(
-                VerifiedIdentity(
-                    host = key.host,
-                    username = key.username,
-                    fingerprint = fingerprint(EnrollmentStore.decodeHostKey(key.hostKey)),
-                    keyName = key.name,
-                ),
-                EnrollmentStore.decodeHostKey(key.hostKey),
-                null,
-                null,
+                keyName = key.name,
+                hostBindings = key.hostBindings,
+                destinations =
+                    key.hostBindings.map { binding ->
+                        LabDestination(binding.host, binding.username, EnrollmentStore.decodeHostKey(binding.hostKey))
+                    },
+                hopKey = null,
+                hopFingerprint = null,
             )
         val tunnel = LabTransport()
         transport = tunnel
         connectingWorkstationId = id
-        updateStatus("Verifying ${workstation.host}:${workstation.port} and mounting ${workstation.socket}…")
+        updateStatus("Verifying ${workstation.host}:${workstation.port} and mounting ${workstation.agentSocketPath()}…")
         val signer = store.keyPair(key)
         val keystoreBacked = key.storage == KeyStorage.KEYSTORE
         connectionJob =
@@ -297,7 +335,7 @@ internal class EnrollmentController(
                     }
                     connectingWorkstationId = null
                     connectedWorkstationId = id
-                    updateStatus("Connected. Remote socket mounted at ${workstation.socket}.")
+                    updateStatus("Connected. Remote socket mounted at ${workstation.agentSocketPath()}.")
                 } catch (failure: Exception) {
                     withContext(NonCancellable + Dispatchers.IO) { runCatching { tunnel.close() } }
                     if (failure is CancellationException) throw failure
@@ -455,7 +493,7 @@ internal class EnrollmentController(
 
                         is AgentAction.Confirm -> {
                             runCatching {
-                                if (confirm(target.identity, frames) && !disconnected.get()) agent.sign(action) else agentFailure
+                                if (confirm(action.identity, frames) && !disconnected.get()) agent.sign(action) else agentFailure
                             }.getOrElse { failure ->
                                 Log.e("007droidEnrollment", "Keystore signing failed closed", failure)
                                 agentFailure
@@ -549,7 +587,7 @@ internal class EnrollmentController(
                         .trim()
                         .take(120)
                         .ifBlank { "Remote key ${fingerprint.takeLast(8)}" }
-                store.createRemoteAddedKey(cleanName, target.identity, target.hostKey, action.pair)
+                store.createRemoteAddedKey(cleanName, target.hostBindings, action.pair)
                 withContext(Dispatchers.Main.immediate) {
                     keys = store.keys
                     updateStatus(

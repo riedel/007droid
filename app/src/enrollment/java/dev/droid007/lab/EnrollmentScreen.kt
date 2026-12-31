@@ -70,6 +70,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Base64
 
 @Composable
 internal fun EnrollmentHome(
@@ -80,6 +81,8 @@ internal fun EnrollmentHome(
     val keys = controller.keys
     val workstations = controller.workstations
     var addKey by rememberSaveable { mutableStateOf(false) }
+    var addKeyForWorkstationId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingKeyBindings by remember { mutableStateOf<EnrolledKey?>(null) }
     var addWorkstation by rememberSaveable { mutableStateOf(false) }
     var deleteKey by remember { mutableStateOf<EnrolledKey?>(null) }
     var removeWorkstation by remember { mutableStateOf<EnrolledWorkstation?>(null) }
@@ -221,6 +224,14 @@ internal fun EnrollmentHome(
                                     onConnect = { controller.connect(workstation.id) },
                                     onDisconnect = controller::disconnect,
                                     onCopy = { clipboard.setText(AnnotatedString(workstation.publicLine)) },
+                                    onCopyAgentVariable = {
+                                        clipboard.setText(AnnotatedString("export SSH_AUTH_SOCK=${workstation.agentSocketPath().shellQuote()}"))
+                                    },
+                                    onManageKeyBindings = { editingKeyBindings = it },
+                                    onAddKey = {
+                                        addKeyForWorkstationId = workstation.id
+                                        addKey = true
+                                    },
                                     onRemove = { removeWorkstation = workstation },
                                 )
                             }
@@ -273,6 +284,7 @@ internal fun EnrollmentHome(
                                 KeyRow(
                                     key,
                                     onCopy = { clipboard.setText(AnnotatedString(key.publicLine)) },
+                                    onManageBindings = { editingKeyBindings = key },
                                     onDelete = { deleteKey = key },
                                 )
                             }
@@ -379,11 +391,30 @@ internal fun EnrollmentHome(
     }
     if (addKey) AddKeyDialog(
         onDismiss = { addKey = false },
-        onSave = { name, host, user, pin, exportable ->
-            controller.addKey(name, host, user, pin, exportable)
+        onSave = { name, host, user, pin, exportable, unbound ->
+            val created =
+                if (unbound) {
+                    controller.addUnboundKey(name, exportable)
+                } else {
+                    controller.addKey(name, host, user, pin, exportable)
+                }
+            addKeyForWorkstationId?.let { workstationId ->
+                val workstation = workstations.firstOrNull { it.id == workstationId }
+                if (workstation?.allowedKeyIds.isNullOrEmpty()) {
+                    controller.updateAllowed(workstationId, created.id, true)
+                }
+            }
             addKey = false
+            addKeyForWorkstationId = null
         },
     )
+    editingKeyBindings?.let { key ->
+        KeyBindingsDialog(
+            key = keys.firstOrNull { it.id == key.id } ?: key,
+            onDismiss = { editingKeyBindings = null },
+            onUpdate = { bindings -> controller.updateKeyBindings(key.id, bindings) },
+        )
+    }
     if (addWorkstation) AddWorkstationDialog(
         onDismiss = { addWorkstation = false },
         onSave = { name, endpoint, user, socket, pin ->
@@ -571,8 +602,12 @@ internal fun RemoteKeyImportPrompt(
             Text("Key comment: ${request.comment}", fontWeight = FontWeight.SemiBold)
             Text("Public-key fingerprint: ${request.fingerprint}")
             Text("Requested through workstation: ${request.workstationName}")
-            Text("Bound destination: ${request.destination.username}@${request.destination.host}")
-            Text("Destination host-key fingerprint: ${request.destination.fingerprint}")
+            Text("Selected key profile destination policy: ${request.destination.username.ifBlank { "Any username" }} @ ${request.destination.host}")
+            if (request.destination.fingerprint.isNotBlank()) {
+                Text("Configured destination host-key fingerprint: ${request.destination.fingerprint}")
+            } else {
+                Text("The SSH-add request does not identify a specific destination pin; the new key will inherit the selected profile’s bindings.")
+            }
         }
         Panel {
             Text(
@@ -608,17 +643,22 @@ private fun PageIntro(title: String, description: String) {
 }
 
 @Composable
-private fun KeyRow(key: EnrolledKey, onCopy: () -> Unit, onDelete: () -> Unit) {
+private fun KeyRow(
+    key: EnrolledKey,
+    onCopy: () -> Unit,
+    onManageBindings: () -> Unit,
+    onDelete: () -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .combinedClickable(
                     onClick = { menu = !menu },
-                    onLongClick = { menu = true },
+                    onLongClick = onCopy,
                     role = Role.Button,
                     onClickLabel = if (menu) "Hide actions for ${key.name}" else "Show actions for ${key.name}",
-                    onLongClickLabel = "Show actions for ${key.name}",
+                    onLongClickLabel = "Copy public key for ${key.name}",
                 )
                 .semantics {
                     stateDescription = if (menu) "Actions expanded" else "Actions collapsed"
@@ -629,7 +669,7 @@ private fun KeyRow(key: EnrolledKey, onCopy: () -> Unit, onDelete: () -> Unit) {
             Glyph(Mark.Key, MaterialTheme.colorScheme.primary, 24.dp)
             Column(Modifier.weight(1f)) {
                 Text(key.name, fontWeight = FontWeight.Bold)
-                Text("${key.username}@${key.host}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(key.destinationSummary(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     when (key.storage) {
                         KeyStorage.KEYSTORE -> "Keystore · non-exportable"
@@ -656,6 +696,10 @@ private fun KeyRow(key: EnrolledKey, onCopy: () -> Unit, onDelete: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) { Text("Copy public key for ${key.name}") }
                 TextButton(
+                    onClick = { menu = false; onManageBindings() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("Manage destination bindings for ${key.name}") }
+                TextButton(
                     onClick = { menu = false; onDelete() },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) { Text("Delete key ${key.name}") }
@@ -665,6 +709,7 @@ private fun KeyRow(key: EnrolledKey, onCopy: () -> Unit, onDelete: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Text("Add it to the destination account’s ~/.ssh/authorized_keys (restrict is recommended).",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text(key.bindingSummary(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Text(key.publicLine, style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = onCopy) { Text("Copy signing public key for ${key.name}") }
     }
@@ -681,17 +726,30 @@ private fun WorkstationRow(
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
     onCopy: () -> Unit,
+    onCopyAgentVariable: () -> Unit,
+    onManageKeyBindings: (EnrolledKey) -> Unit,
+    onAddKey: () -> Unit,
     onRemove: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().combinedClickable(
+                onClick = { menu = !menu },
+                onLongClick = { menu = true },
+                role = Role.Button,
+                onClickLabel = if (menu) "Hide actions for ${workstation.name}" else "Show actions for ${workstation.name}",
+                onLongClickLabel = "Show actions for ${workstation.name}",
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Glyph(Mark.Laptop, MaterialTheme.colorScheme.primary, 24.dp)
             Column(Modifier.weight(1f)) {
                 Text(workstation.name, fontWeight = FontWeight.Bold)
                 Text("${workstation.username}@${workstation.host}:${workstation.port}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Remote agent socket: ${workstation.socket}",
+                Text("Remote agent socket: ${workstation.agentSocketPath()}${if (workstation.socket.isBlank()) " (OpenSSH 10.1+ agent directory)" else ""}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Text(
                     when {
@@ -718,6 +776,15 @@ private fun WorkstationRow(
         if (menu) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(
+                    enabled = !isConnecting,
+                    onClick = { menu = false; if (isConnected) onDisconnect() else onConnect() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(if (isConnected) "Disconnect ${workstation.name}" else "Connect ${workstation.name}") }
+                TextButton(
+                    onClick = { menu = false; onCopyAgentVariable() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("Copy SSH_AUTH_SOCK assignment") }
+                TextButton(
                     onClick = { menu = false; onCopy() },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) { Text("Copy transport public key for ${workstation.name}") }
@@ -733,17 +800,24 @@ private fun WorkstationRow(
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(workstation.publicLine, style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = onCopy) { Text("Copy transport public key for ${workstation.name}") }
-        Text("Choose exactly one signing key allowed through this socket:")
+        Text("Choose one signing key profile allowed through this socket:")
         keys.forEach { key ->
             LabeledCheckboxRow(
-                "Allow ${key.name} (${key.username}@${key.host}) on ${workstation.name}",
+                "Allow ${key.name} (${key.destinationSummary()}) on ${workstation.name}",
                 key.id in workstation.allowedKeyIds,
                 { onAllow(key.id, it) },
             )
+            TextButton(
+                onClick = { onManageKeyBindings(key) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text("Manage destinations for ${key.name}") }
+        }
+        TextButton(onClick = onAddKey, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("Create key for ${workstation.name}")
         }
         workstation.allowedKeyIds.singleOrNull()?.let { id ->
             keys.firstOrNull { it.id == id }?.let { key ->
-        Text("Keep 007droid running. On server A: SSH_AUTH_SOCK='${workstation.socket}' ssh ${key.username}@${key.host}",
+                Text("Keep 007droid running. Use the SSH_AUTH_SOCK assignment from this machine’s action menu with a destination listed for ${key.name}.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -764,7 +838,7 @@ private fun WorkstationRow(
 @Composable
 private fun AddKeyDialog(
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String, Boolean) -> Unit,
+    onSave: (String, String, String, String, Boolean, Boolean) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var host by rememberSaveable { mutableStateOf("") }
@@ -772,6 +846,7 @@ private fun AddKeyDialog(
     var username by rememberSaveable { mutableStateOf("") }
     var hostKey by rememberSaveable { mutableStateOf("") }
     var exportable by rememberSaveable { mutableStateOf(false) }
+    var unbound by rememberSaveable { mutableStateOf(false) }
     val pin = remember(hostKey) { runCatching { EnrollmentStore.parseHostKey(hostKey) }.getOrNull() }
     var confirmed by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
@@ -786,59 +861,67 @@ private fun AddKeyDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Key name", name, { name = it })
-                Field("Destination hostname", host, {
-                    if (it != host) confirmed = false
-                    host = it
-                    error = null
-                }, enabled = !discovering)
-                Field("SSH port", port, {
-                    val updated = it.filter(Char::isDigit)
-                    if (updated != port) confirmed = false
-                    port = updated
-                    error = null
-                }, enabled = !discovering)
-                Text("This port is used only to discover the host key; the saved key profile records the hostname, username, and pinned host key.")
-                Field("Destination SSH username", username, { username = it })
-                Field("Trusted destination host public key", hostKey, {
-                    hostKey = it
-                    confirmed = false
-                }, minLines = 2)
-                Text("Paste a host key from a trusted source, or manually discover the key presented by the destination. Discovery does not authenticate the server; verify the fingerprint independently before trusting it.")
-                OutlinedButton(
-                    enabled = !discovering && host.isNotBlank(),
-                    onClick = {
-                        val sshPort = port.toIntOrNull()
-                        if (sshPort == null || sshPort !in 1..65535) {
-                            error = "SSH port must be between 1 and 65535."
-                        } else {
-                            discovering = true
-                            error = null
-                            scope.launch {
-                                val probedHost = host.trim()
-                                try {
-                                    candidateKey = withContext(Dispatchers.IO) {
-                                        HostKeyDiscovery.discover(probedHost, sshPort)
+                LabeledCheckboxRow(
+                    "No destination bindings (unrestricted)",
+                    unbound,
+                    { unbound = it },
+                )
+                if (!unbound) {
+                    Field("Destination host label (optional)", host, {
+                        if (it != host) confirmed = false
+                        host = it
+                        error = null
+                    }, enabled = !discovering)
+                    Field("SSH port for host-key discovery", port, {
+                        val updated = it.filter(Char::isDigit)
+                        if (updated != port) confirmed = false
+                        port = updated
+                        error = null
+                    }, enabled = !discovering)
+                    Field("Destination SSH username (optional)", username, { username = it })
+                    Field("Trusted destination host public key pin", hostKey, {
+                        hostKey = it
+                        confirmed = false
+                    }, minLines = 2)
+                    Text("Blank host or username means wildcard. Host text is a label; the app enforces the pin and any specified username. Paste a trusted host key or discover it below. Discovery does not authenticate the server; verify its fingerprint independently.")
+                    OutlinedButton(
+                        enabled = !discovering && host.isNotBlank(),
+                        onClick = {
+                            val sshPort = port.toIntOrNull()
+                            if (sshPort == null || sshPort !in 1..65535) {
+                                error = "SSH port must be between 1 and 65535."
+                            } else {
+                                discovering = true
+                                error = null
+                                scope.launch {
+                                    val probedHost = host.trim()
+                                    try {
+                                        candidateKey = withContext(Dispatchers.IO) {
+                                            HostKeyDiscovery.discover(probedHost, sshPort)
+                                        }
+                                        candidateEndpoint = probedHost to sshPort
+                                        candidateConfirmed = false
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        error = failure.message ?: "Could not discover the SSH host key."
+                                    } finally {
+                                        discovering = false
                                     }
-                                    candidateEndpoint = probedHost to sshPort
-                                    candidateConfirmed = false
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (failure: Exception) {
-                                    error = failure.message ?: "Could not discover the SSH host key."
-                                } finally {
-                                    discovering = false
                                 }
                             }
-                        }
-                    },
-                ) { Text(if (discovering) "Discovering…" else "Discover host key") }
-                Text("The destination must use Ed25519 for this MVP.")
+                        },
+                    ) { Text(if (discovering) "Discovering…" else "Discover host key") }
+                    Text("The destination must use Ed25519.")
+                } else {
+                    Text("No destination pin or name restriction will be stored. Approval will show the actual host-key fingerprint and SSH username received from the SSH session, without claiming a hostname.")
+                }
                 LabeledCheckboxRow(
                     "Exportable software key (encrypted at rest)",
                     exportable,
                     { exportable = it },
                 )
-                pin?.let {
+                if (!unbound) pin?.let {
                     Text("Verify this fingerprint out of band: ${it.fingerprint}",
                         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     LabeledCheckboxRow(
@@ -851,8 +934,8 @@ private fun AddKeyDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = pin != null && confirmed, onClick = {
-                runCatching { onSave(name, host, username, hostKey, exportable) }
+            TextButton(enabled = unbound || (pin != null && confirmed), onClick = {
+                runCatching { onSave(name, host, username, hostKey, exportable, unbound) }
                     .onFailure { error = it.message ?: "Invalid key details." }
             }) { Text("Generate key") }
         },
@@ -896,6 +979,100 @@ private fun AddKeyDialog(
 }
 
 @Composable
+private fun KeyBindingsDialog(
+    key: EnrolledKey,
+    onDismiss: () -> Unit,
+    onUpdate: (List<KeyDestinationBinding>) -> Unit,
+) {
+    var adding by rememberSaveable(key.id) { mutableStateOf(false) }
+    var host by rememberSaveable(key.id) { mutableStateOf("") }
+    var username by rememberSaveable(key.id) { mutableStateOf("") }
+    var hostKey by rememberSaveable(key.id) { mutableStateOf("") }
+    var confirmed by rememberSaveable(key.id, hostKey) { mutableStateOf(false) }
+    var error by rememberSaveable(key.id) { mutableStateOf<String?>(null) }
+    val pin = remember(hostKey) { runCatching { EnrollmentStore.parseHostKey(hostKey) }.getOrNull() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Destinations for ${key.name}") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Each row pins a server host key. Blank host or username means wildcard. Host text is a display label: SSH agent host-bound authentication proves the key and username, not the DNS hostname.")
+                if (key.hostBindings.isEmpty()) {
+                    Text("No bindings: any destination key and username are allowed. Approval still shows the live host-key fingerprint.")
+                }
+                key.hostBindings.forEach { binding ->
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            "${binding.username.ifBlank { "Any username" }} @ ${binding.host.ifBlank { "Any host" }}",
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            runCatching { EnrollmentStore.parseHostKey("ssh-ed25519 ${binding.hostKey}").fingerprint }
+                                .getOrDefault("Invalid pin"),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        TextButton(
+                            onClick = { onUpdate(key.hostBindings - binding) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                if (key.hostBindings.size == 1) {
+                                    "Remove final binding and make key unrestricted"
+                                } else {
+                                    "Remove ${binding.host.ifBlank { "wildcard host" }} binding"
+                                },
+                            )
+                        }
+                    }
+                }
+                if (adding) {
+                    Field("Host label (optional; blank = any host)", host, { host = it })
+                    Field("SSH username (optional; blank = any username)", username, { username = it })
+                    Field("Trusted Ed25519 host public key pin", hostKey, {
+                        hostKey = it
+                        confirmed = false
+                    }, minLines = 2)
+                    pin?.let {
+                        Text("Verify this fingerprint out of band: ${it.fingerprint}", fontWeight = FontWeight.Bold)
+                        LabeledCheckboxRow(
+                            "I verified this destination fingerprint",
+                            confirmed,
+                            { confirmed = it },
+                        )
+                    }
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                TextButton(
+                    onClick = {
+                        adding = true
+                        error = null
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("Add pinned destination") }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = adding && pin != null && confirmed,
+                onClick = {
+                    val binding = KeyDestinationBinding(host.trim(), username.trim(), Base64.getEncoder().encodeToString(pin!!.blob))
+                    runCatching { onUpdate(key.hostBindings + binding) }
+                        .onSuccess { onDismiss() }
+                        .onFailure { error = it.message ?: "Invalid destination binding." }
+                },
+            ) { Text("Save binding") }
+        },
+        dismissButton = {
+            TextButton(onClick = if (adding) {
+                { adding = false; host = ""; username = ""; hostKey = ""; confirmed = false; error = null }
+            } else {
+                onDismiss
+            }) { Text(if (adding) "Back" else "Done") }
+        },
+    )
+}
+
+@Composable
 private fun AddWorkstationDialog(onDismiss: () -> Unit, onSave: (String, String, String, String, String) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var endpoint by rememberSaveable { mutableStateOf("") }
@@ -913,7 +1090,8 @@ private fun AddWorkstationDialog(onDismiss: () -> Unit, onSave: (String, String,
                 Field("Workstation name", name, { name = it })
                 Field("Hostname or IP:port", endpoint, { endpoint = it })
                 Field("Workstation SSH username", username, { username = it })
-                Field("Remote agent socket path on workstation A", socket, { socket = it })
+                Field("Remote agent socket path on workstation A (optional)", socket, { socket = it })
+                Text("Leave blank to use a unique socket under /home/<username>/.ssh/agent, following OpenSSH 10.1+’s default agent directory. Adjust it for nonstandard home directories. The parent directory must be private.")
                 Field("Trusted workstation host public key", hostKey, { hostKey = it }, minLines = 2)
                 Text("The remote socket path must be absolute and available to the account that runs ssh from server A. Verify the SHA-256 host fingerprint out of band before connecting.")
                 Text("On A, create a private parent directory (mode 0700), authorize the transport key with restrict,port-forwarding, and enable AllowStreamLocalForwarding remote. Keep 007droid running while the socket is in use; there is no background tunnel service yet. A stale socket is never removed by the app; clear only this profile’s socket after confirming no tunnel owns it. StreamLocalBindUnlink yes is an optional server policy for reconnecting at the reserved path.")
@@ -947,6 +1125,22 @@ internal fun DialogExplanation(text: String) {
         style = MaterialTheme.typography.bodyMedium,
     )
 }
+
+private fun EnrolledKey.destinationSummary(): String =
+    hostBindings.takeIf { it.isNotEmpty() }?.joinToString(", ") { binding ->
+        "${binding.username.ifBlank { "*" }}@${binding.host.ifBlank { "*" }}"
+    } ?: "Any destination (unrestricted)"
+
+private fun EnrolledKey.bindingSummary(): String =
+    if (hostBindings.isEmpty()) {
+        "No destination bindings: unrestricted; each approval shows the live host-key fingerprint."
+    } else {
+        hostBindings.joinToString("; ") { binding ->
+            "${binding.username.ifBlank { "any user" }} @ ${binding.host.ifBlank { "any host" }}"
+        }
+    }
+
+private fun String.shellQuote(): String = "'${replace("'", "'\"'\"'")}'"
 
 @Composable
 private fun LabeledCheckboxRow(

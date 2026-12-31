@@ -1,5 +1,6 @@
 package dev.droid007.lab
 
+import org.json.JSONObject
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -32,6 +33,61 @@ class EnrollmentConfigTest {
         assertFalse(text.contains("privateKey"))
         val decoded = EnrollmentConfigCodec.decode(encoded)
         assertEqualsConfig(config, decoded)
+    }
+
+    @Test
+    fun destinationBindingsRoundTripIncludingWildcardAndUnrestrictedProfiles() {
+        val bound =
+            config.copy(
+                keys =
+                    listOf(
+                        config.keys.single().copy(
+                            hostBindings =
+                                listOf(
+                                    KeyDestinationBinding("git.example", "git", "Z2l0LXBpbg=="),
+                                    KeyDestinationBinding("", "", "d2lsZGNhcmQtcGlu"),
+                                ),
+                        ),
+                        ConfigKey(
+                            id = "unbound-key",
+                            name = "Unrestricted",
+                            host = "",
+                            username = "",
+                            hostKey = "",
+                            hostBindings = emptyList(),
+                        ),
+                    ),
+                workstations = listOf(config.workstations.single().copy(socket = "")),
+            )
+        val decoded = EnrollmentConfigCodec.decode(EnrollmentConfigCodec.encode(bound))
+
+        assertEqualsConfig(bound, decoded)
+        assertTrue(
+            decoded.keys
+                .last()
+                .hostBindings!!
+                .isEmpty(),
+        )
+        assertTrue(
+            decoded.workstations
+                .single()
+                .socket
+                .isEmpty(),
+        )
+    }
+
+    @Test
+    fun malformedDestinationBindingsAreRejectedRatherThanTreatedAsUnrestricted() {
+        val envelope = JSONObject(EnrollmentConfigCodec.encode(config).toString(Charsets.UTF_8))
+        envelope
+            .getJSONObject("payload")
+            .getJSONArray("keys")
+            .getJSONObject(0)
+            .put("hostBindings", JSONObject())
+
+        assertThrows(IllegalStateException::class.java) {
+            EnrollmentConfigCodec.decode(envelope.toString().toByteArray(Charsets.UTF_8))
+        }
     }
 
     @Test
