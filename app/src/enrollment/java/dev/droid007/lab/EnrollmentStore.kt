@@ -244,7 +244,15 @@ internal class EnrollmentStore(
         val bytes = EnrollmentConfigCodec.encode(EnrollmentConfig(keys, listOf(workstation)), password)
         try {
             importConfig(bytes, password)
-            preferences.edit().putBoolean("debugScreenshotFixture", true).commit()
+            check(
+                preferences
+                    .edit()
+                    .putString("debugScreenshotFixtureFingerprint", debugScreenshotProfileFingerprint())
+                    .putBoolean("debugScreenshotFixture", true)
+                    .commit(),
+            ) {
+                "Could not persist screenshot fixture state."
+            }
         } finally {
             password.fill('\u0000')
             bytes.fill(0)
@@ -252,32 +260,50 @@ internal class EnrollmentStore(
     }
 
     private fun hasOnlyDebugScreenshotProfiles(): Boolean {
-        val expectedKeys =
-            listOf(
-                Triple("Work Git", "github.com", "git"),
-                Triple("Home NAS", "nas.home", "till"),
-                Triple("Lab server", "lab.example.org", "till"),
-            )
-        if (keys.size != expectedKeys.size) return false
-        val keysByName = keys.associateBy { it.name }
-        if (keysByName.size != expectedKeys.size) return false
-        for ((name, host, username) in expectedKeys) {
-            val key = keysByName[name] ?: return false
-            if (key.host != host || key.username != username ||
-                key.origin != KeyOrigin.CONFIG_IMPORT || key.storage != KeyStorage.SOFTWARE
-            ) {
-                return false
-            }
+        val savedFingerprint = preferences.getString("debugScreenshotFixtureFingerprint", null) ?: return false
+        return keys.size == 3 &&
+            workstations.size == 1 &&
+            savedFingerprint == debugScreenshotProfileFingerprint() &&
+            activityLog.all { it.timestampMillis > 0 && it.message == DEBUG_SCREENSHOT_STATUS }
+    }
+
+    private fun debugScreenshotProfileFingerprint(): String {
+        val fields = mutableListOf<String?>()
+        keys.sortedBy { it.id }.forEach { key ->
+            fields += "key"
+            fields += key.id
+            fields += key.name
+            fields += key.host
+            fields += key.username
+            fields += key.hostKey
+            fields += key.alias
+            fields += key.publicLine
+            fields += key.storage.name
+            fields += key.origin.name
+            fields += key.wrappedPrivateKey
+            fields += key.wrapIv
         }
-        val workstation = workstations.singleOrNull() ?: return false
-        val workKey = keysByName["Work Git"] ?: return false
-        return workstation.name == "ThinkPad" &&
-            workstation.host == "workstation.example" &&
-            workstation.port == 22 &&
-            workstation.username == "till" &&
-            workstation.socket == "/home/till/.007droid/agent.sock" &&
-            workstation.allowedKeyIds == setOf(workKey.id) &&
-            activityLog.all { it.message == DEBUG_SCREENSHOT_STATUS }
+        workstations.sortedBy { it.id }.forEach { workstation ->
+            fields += "workstation"
+            fields += workstation.id
+            fields += workstation.name
+            fields += workstation.host
+            fields += workstation.port.toString()
+            fields += workstation.username
+            fields += workstation.socket
+            fields += workstation.hostKey
+            fields += workstation.alias
+            fields += workstation.publicLine
+            workstation.allowedKeyIds.sorted().forEach { fields += it }
+        }
+        val canonical =
+            fields.joinToString(separator = "") { field ->
+                if (field == null) "-1:" else "${field.length}:$field"
+            }
+        return Base64.encodeToString(
+            MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8)),
+            Base64.NO_WRAP,
+        )
     }
 
     fun createRemoteAddedKey(

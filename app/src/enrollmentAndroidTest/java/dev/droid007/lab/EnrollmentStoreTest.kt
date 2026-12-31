@@ -1,6 +1,7 @@
 package dev.droid007.lab
 
 import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -20,6 +21,7 @@ class EnrollmentStoreTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefsName = "screenshot-provider-test-${UUID.randomUUID()}"
         val store = EnrollmentStore(context, prefsName)
+        val previousBcProvider = Security.getProvider("BC")
         try {
             Security.removeProvider("BC")
 
@@ -31,6 +33,68 @@ class EnrollmentStoreTest {
             store.initializeDebugScreenshotProfiles()
             assertEquals(3, store.keys.size)
             assertEquals(1, store.workstations.size)
+        } finally {
+            store.keys.toList().forEach { store.removeKey(it.id) }
+            store.workstations.toList().forEach { store.removeWorkstation(it.id) }
+            context
+                .getSharedPreferences(prefsName, 0)
+                .edit()
+                .clear()
+                .commit()
+            Security.removeProvider("BC")
+            previousBcProvider?.let { Security.addProvider(it) }
+        }
+    }
+
+    @Test
+    fun screenshotFixtureRefusesReuseWhenFixtureKeyMaterialChanges() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "screenshot-key-tamper-test-${UUID.randomUUID()}"
+        val store = EnrollmentStore(context, prefsName)
+        try {
+            store.initializeDebugScreenshotProfiles()
+            val preferences = context.getSharedPreferences(prefsName, 0)
+            val keys = JSONArray(preferences.getString("keys", "[]"))
+            keys.getJSONObject(0).put("hostKey", "changed-host-key-pin")
+            preferences.edit().putString("keys", keys.toString()).commit()
+            val changedStore = EnrollmentStore(context, prefsName)
+
+            try {
+                changedStore.initializeDebugScreenshotProfiles()
+                fail("Expected modified fixture key material to be rejected.")
+            } catch (_: IllegalArgumentException) {
+                assertEquals(3, changedStore.keys.size)
+            }
+        } finally {
+            store.keys.toList().forEach { store.removeKey(it.id) }
+            store.workstations.toList().forEach { store.removeWorkstation(it.id) }
+            context
+                .getSharedPreferences(prefsName, 0)
+                .edit()
+                .clear()
+                .commit()
+        }
+    }
+
+    @Test
+    fun screenshotFixtureRefusesReuseWhenFixtureWorkstationChanges() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "screenshot-workstation-tamper-test-${UUID.randomUUID()}"
+        val store = EnrollmentStore(context, prefsName)
+        try {
+            store.initializeDebugScreenshotProfiles()
+            val preferences = context.getSharedPreferences(prefsName, 0)
+            val workstations = JSONArray(preferences.getString("workstations", "[]"))
+            workstations.getJSONObject(0).put("host", "customer.example")
+            preferences.edit().putString("workstations", workstations.toString()).commit()
+            val changedStore = EnrollmentStore(context, prefsName)
+
+            try {
+                changedStore.initializeDebugScreenshotProfiles()
+                fail("Expected modified fixture workstation data to be rejected.")
+            } catch (_: IllegalArgumentException) {
+                assertEquals("customer.example", changedStore.workstations.single().host)
+            }
         } finally {
             store.keys.toList().forEach { store.removeKey(it.id) }
             store.workstations.toList().forEach { store.removeWorkstation(it.id) }
