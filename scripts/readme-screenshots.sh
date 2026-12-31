@@ -98,7 +98,7 @@ capture_page() {
 
 tap_node content-desc "Global menu"
 tap_node text "Light color scheme"
-tap_node text "Keys"
+tap_node text "SSH keys"
 capture_page keys
 tap_node text "Machines"
 capture_page machines
