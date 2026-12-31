@@ -186,3 +186,12 @@ nix --extra-experimental-features 'nix-command flakes' \
   develop 'https://nixomatic.com/?p=devenv' --accept-flake-config \
   --command -- devenv shell
 ```
+
+Without a host Nix install, run the same shell in Docker:
+
+```sh
+docker run -v nix-store:/nix -v "$PWD:/workspace" -w /workspace --rm -it nixos/nix nix \
+  --extra-experimental-features 'nix-command flakes' \
+  develop 'https://nixomatic.com/?p=devenv' --accept-flake-config \
+  --command -- devenv shell
+```
