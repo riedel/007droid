@@ -57,6 +57,7 @@ class LabActivity : ComponentActivity() {
         actionBar?.hide()
         enableEdgeToEdge()
         val endpoint = LabEndpoint(
+            intent.getStringExtra("host") ?: "127.0.0.1",
             intent.getIntExtra("port", 0),
             intent.getStringExtra("username").orEmpty(),
             intent.getStringExtra("fingerprint").orEmpty(),
@@ -272,6 +273,7 @@ internal class LabConnection : ViewModel() {
                             agentFailure
                         }
                     }
+                    is AgentAction.AddIdentity -> agentFailure
                 }
                 if (disconnected.get()) break
                 output.writeInt(response.size)

@@ -14,7 +14,13 @@ import net.schmizz.sshj.connection.channel.forwarded.AbstractForwardedChannel
 import net.schmizz.sshj.connection.channel.forwarded.ForwardedChannelOpener
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 
-internal data class LabEndpoint(val port: Int, val username: String, val fingerprint: String, val socket: String)
+internal data class LabEndpoint(
+    val host: String,
+    val port: Int,
+    val username: String,
+    val fingerprint: String,
+    val socket: String,
+)
 
 /** SSHJ handles transport, authentication and channel flow control; only the OpenSSH socket extension is added here. */
 internal class LabTransport : Closeable {
@@ -24,12 +30,25 @@ internal class LabTransport : Closeable {
     }
     private val client by ssh
 
-    fun connect(endpoint: LabEndpoint, credential: KeyPair, accept: (AbstractForwardedChannel) -> Unit) {
+    fun connect(
+        endpoint: LabEndpoint,
+        credential: KeyPair,
+        keystoreBackedCredential: Boolean = false,
+        accept: (AbstractForwardedChannel) -> Unit,
+    ) {
         client.connectTimeout = 5_000
         client.timeout = 5_000
         client.addHostKeyVerifier(endpoint.fingerprint)
-        client.connect("127.0.0.1", endpoint.port)
-        client.authPublickey(endpoint.username, client.loadKeys(credential))
+        client.connect(endpoint.host, endpoint.port)
+        val provider = SecurityUtils.getSecurityProvider()
+        try {
+            if (keystoreBackedCredential) {
+                SecurityUtils.setSecurityProvider("AndroidKeyStoreBCWorkaround")
+            }
+            client.authPublickey(endpoint.username, client.loadKeys(credential))
+        } finally {
+            if (keystoreBackedCredential) SecurityUtils.setSecurityProvider(provider)
+        }
         val connection = client.connection
         connection.attach(SocketChannels(connection, endpoint.socket, accept))
         connection.sendGlobalRequest(
@@ -45,7 +64,7 @@ internal class LabTransport : Closeable {
     }
 }
 
-// API 33's platform provider named BC does not supply X25519. This runs only in the separate lab APK.
+// API 33's platform provider named BC does not supply X25519. This runs only in the opt-in live debug APK.
 private val labProvider = lazy {
     val provider = BouncyCastleProvider()
     Security.removeProvider(provider.name)

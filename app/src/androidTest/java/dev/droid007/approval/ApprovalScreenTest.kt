@@ -62,6 +62,22 @@ class ApprovalScreenTest {
     }
 
     @Test
+    fun enrollmentCanDeleteTheKeyFromItsPendingRequest() {
+        val model = ApprovalModel { 0L }
+        model.receive(sampleIdentity, null, 5_000)
+        var deleted = false
+        compose.activityRule.scenario.onActivity {
+            it.setContent {
+                ApprovalTheme {
+                    ApprovalScreen(model.state, model::decide, pendingKeyAction = { deleted = true })
+                }
+            }
+        }
+        compose.onNodeWithText("Delete Work Git and deny this request").assertIsDisplayed().performClick()
+        compose.runOnIdle { assert(deleted) }
+    }
+
+    @Test
     fun previewSelectedKeyAndDenyWithBack() {
         compose.onNodeWithText("Lab server").performScrollTo().performClick()
         compose.onNodeWithText("till@lab.example.org").assertIsDisplayed()

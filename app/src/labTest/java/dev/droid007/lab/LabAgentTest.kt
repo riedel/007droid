@@ -5,6 +5,8 @@ import dev.droid007.approval.VerifiedIdentity
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec
+import java.security.interfaces.ECPrivateKey
+import java.security.interfaces.ECPublicKey
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.SecurityUtils
 import net.schmizz.sshj.signature.SignatureECDSA
@@ -22,7 +24,7 @@ class LabAgentTest {
     private val session = ByteArray(32) { 1 }
     private val forwardingSession = ByteArray(32) { 2 }
     private val target = LabTarget(VerifiedIdentity("target", "qa", "fixture"), blob(host), blob(hop), "hop-fixture")
-    private val agent = LabAgent(signer, target) { true }
+    private val agent = LabAgent(signer, target, reserveSession = { true })
 
     @Test
     fun signsTheExactHostBoundPayloadOnlyOnce() {
@@ -48,6 +50,34 @@ class LabAgentTest {
         assertReply(5, agent.accept(signRequest(hostBlob = blob(hop))))
         assertReply(5, agent.accept(signRequest(method = "publickey")))
         assertTrue(agent.accept(signRequest()) is AgentAction.Confirm)
+    }
+
+    @Test
+    fun refusesAKeyThatIsNotTheEnrolledSigner() {
+        assertReply(6, agent.accept(bind(host, session)))
+        val unselectedSigner = KeyPairGenerator.getInstance("EC").apply {
+            initialize(ECGenParameterSpec("secp256r1"))
+        }.generateKeyPair()
+        assertReply(5, agent.accept(signRequest(signerBlob = blob(unselectedSigner))))
+    }
+
+    @Test
+    fun acceptsOnlyValidUnconstrainedP256RemoteSshAddRequests() {
+        val public = signer.public as ECPublicKey
+        val private = signer.private as ECPrivateKey
+        val point = byteArrayOf(4) + fixed(public.w.affineX) + fixed(public.w.affineY)
+        val request = Buffer.PlainBuffer()
+            .putByte(17)
+            .putString("ecdsa-sha2-nistp256")
+            .putString("nistp256")
+            .putString(point)
+            .putMPInt(private.s)
+            .putString("fixture remote key")
+            .compactData
+        val added = agent.accept(request) as AgentAction.AddIdentity
+        assertArrayEquals(blob(signer), blob(added.pair))
+        assertEquals("fixture remote key", added.comment)
+        assertReply(5, agent.accept(byteArrayOf(25)))
     }
 
     @Test
@@ -122,11 +152,12 @@ class LabAgentTest {
         sessionId: ByteArray = session,
         hostBlob: ByteArray = target.hostKey,
         method: String = "publickey-hostbound-v00@openssh.com",
+        signerBlob: ByteArray = blob(signer),
     ): ByteArray {
         val payload = Buffer.PlainBuffer().putString(sessionId).putByte(50)
             .putString(username).putString("ssh-connection").putString(method).putBoolean(true)
-            .putString("ecdsa-sha2-nistp256").putString(blob(signer)).putString(hostBlob)
-        return Buffer.PlainBuffer().putByte(13).putString(blob(signer)).putString(payload.compactData)
+            .putString("ecdsa-sha2-nistp256").putString(signerBlob).putString(hostBlob)
+        return Buffer.PlainBuffer().putByte(13).putString(signerBlob).putString(payload.compactData)
             .putUInt32(0).compactData
     }
 
@@ -149,6 +180,11 @@ class LabAgentTest {
     }
 
     private fun blob(key: KeyPair): ByteArray = Buffer.PlainBuffer().putPublicKey(key.public).compactData
+
+    private fun fixed(value: java.math.BigInteger): ByteArray {
+        val raw = value.toByteArray().let { if (it.size > 32) it.copyOfRange(it.size - 32, it.size) else it }
+        return ByteArray(32 - raw.size) + raw
+    }
 
     private fun hostKey(): KeyPair {
         check(SecurityUtils.isBouncyCastleRegistered())

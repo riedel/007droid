@@ -27,26 +27,56 @@ private val blue = Color(0xFF0061BC)
 private val toggleTheme = staticCompositionLocalOf<(() -> Unit)?> { null }
 private val darkMode @Composable get() = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
+internal enum class AppThemeMode(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark"),
+    AMOLED("AMOLED"),
+}
+
 @Composable
-internal fun ApprovalTheme(content: @Composable () -> Unit) {
+internal fun ApprovalTheme(
+    themeMode: AppThemeMode? = null,
+    onThemeModeChange: ((AppThemeMode) -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     val system = isSystemInDarkTheme()
-    var dark by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    val colors = if (dark ?: system) {
-        darkColorScheme(
-            primary = Color(0xFF9DCBFF), onPrimary = Color(0xFF062C56),
-            background = Color(0xFF101923), onBackground = Color(0xFFF4F8FF),
-            surface = Color(0xFF202E3D), onSurface = Color(0xFFF4F8FF),
-            onSurfaceVariant = Color(0xFFC1CEDD), outlineVariant = Color(0xFF415062),
-        )
-    } else {
-        lightColorScheme(
+    var localThemeMode by rememberSaveable { mutableStateOf(AppThemeMode.SYSTEM) }
+    val selectedMode = themeMode ?: localThemeMode
+    val dark = when (selectedMode) {
+        AppThemeMode.SYSTEM -> system
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.DARK, AppThemeMode.AMOLED -> true
+    }
+    val colors = when (selectedMode) {
+        AppThemeMode.LIGHT -> lightColorScheme(
             primary = blue, onPrimary = Color.White,
             background = Color(0xFFEEF5FA), onBackground = Color(0xFF101820),
             surface = Color.White, onSurface = Color(0xFF101820),
             onSurfaceVariant = Color(0xFF506070), outlineVariant = Color(0xFFDCE3EB),
         )
+        AppThemeMode.AMOLED -> darkColorScheme(
+            primary = Color(0xFF9DCBFF), onPrimary = Color(0xFF062C56),
+            background = Color.Black, onBackground = Color(0xFFF4F8FF),
+            surface = Color.Black, onSurface = Color(0xFFF4F8FF),
+            onSurfaceVariant = Color(0xFFC1CEDD), outlineVariant = Color(0xFF415062),
+        )
+        AppThemeMode.DARK, AppThemeMode.SYSTEM -> if (dark) darkColorScheme(
+            primary = Color(0xFF9DCBFF), onPrimary = Color(0xFF062C56),
+            background = Color(0xFF101923), onBackground = Color(0xFFF4F8FF),
+            surface = Color(0xFF202E3D), onSurface = Color(0xFFF4F8FF),
+            onSurfaceVariant = Color(0xFFC1CEDD), outlineVariant = Color(0xFF415062),
+        ) else lightColorScheme(
+                primary = blue, onPrimary = Color.White,
+                background = Color(0xFFEEF5FA), onBackground = Color(0xFF101820),
+                surface = Color.White, onSurface = Color(0xFF101820),
+                onSurfaceVariant = Color(0xFF506070), outlineVariant = Color(0xFFDCE3EB),
+            )
     }
-    CompositionLocalProvider(toggleTheme provides { dark = !(dark ?: system) }) {
+    val setThemeMode: (AppThemeMode) -> Unit = onThemeModeChange ?: { localThemeMode = it }
+    CompositionLocalProvider(
+        toggleTheme provides { setThemeMode(if (dark) AppThemeMode.LIGHT else AppThemeMode.DARK) },
+    ) {
         MaterialTheme(colorScheme = colors, content = content)
     }
 }
@@ -57,12 +87,19 @@ internal fun ApprovalScreen(
     onDecision: (id: Long, approve: Boolean) -> Unit,
     notice: String? = null,
     lastKeyName: String? = null,
+    pendingKeyAction: (() -> Unit)? = null,
     demo: @Composable () -> Unit = {},
 ) {
     val request = (state as? ApprovalState.Pending)?.request
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(color = if (darkMode) Color(0xFF073F7D) else blue, contentColor = Color.White) {
+            Surface(
+                color = when (MaterialTheme.colorScheme.background) {
+                    Color.Black -> Color.Black
+                    else -> if (darkMode) Color(0xFF073F7D) else blue
+                },
+                contentColor = Color.White,
+            ) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(start = 16.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -105,6 +142,14 @@ internal fun ApprovalScreen(
                         )
                         if (request != null) {
                             VerifiedRequest(request.identity)
+                            if (pendingKeyAction != null && request.identity.keyName != null) {
+                                OutlinedButton(
+                                    onClick = pendingKeyAction,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                ) {
+                                    Text(stringResource(R.string.approval_delete_pending_key, request.identity.keyName))
+                                }
+                            }
                             request.reportedCaller?.let { caller ->
                                 Panel {
                                     CardTitle(Mark.Info, stringResource(R.string.approval_reported_caller),

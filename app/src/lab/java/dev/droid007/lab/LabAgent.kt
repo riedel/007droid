@@ -2,7 +2,16 @@ package dev.droid007.lab
 
 import com.hierynomus.sshj.signature.SignatureEdDSA
 import dev.droid007.approval.VerifiedIdentity
+import java.math.BigInteger
 import java.security.KeyPair
+import java.security.KeyFactory
+import java.security.AlgorithmParameters
+import java.security.Signature
+import java.security.spec.ECGenParameterSpec
+import java.security.spec.ECParameterSpec
+import java.security.spec.ECPrivateKeySpec
+import java.security.spec.ECPublicKeySpec
+import java.security.spec.ECPoint
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.KeyType
 import net.schmizz.sshj.signature.SignatureECDSA
@@ -28,13 +37,15 @@ internal val agentFailure = byteArrayOf(5)
 internal sealed interface AgentAction {
     data class Reply(val payload: ByteArray) : AgentAction
     data class Confirm(val payload: ByteArray, val forwarded: Boolean) : AgentAction
+    data class AddIdentity(val pair: KeyPair, val comment: String) : AgentAction
 }
 
-/** One connection to a pinned lab target, with at most one explicitly enrolled forwarding hop. */
+/** One connection to a pinned target, with at most one explicitly enrolled forwarding hop. */
 internal class LabAgent(
     private val signer: KeyPair,
     private val target: LabTarget,
     private val reserveSession: (ByteArray) -> Boolean,
+    private val keystoreBacked: Boolean = false,
 ) {
     private val signerBlob = Buffer.PlainBuffer().putPublicKey(signer.public).compactData
     private var boundSession: ByteArray? = null
@@ -48,6 +59,7 @@ internal class LabAgent(
                 11 -> AgentAction.Reply(identities(message))
                 13 -> signRequest(message)
                 27 -> AgentAction.Reply(bind(message))
+                17 -> addIdentity(message)
                 else -> AgentAction.Reply(agentFailure)
             }
         } catch (_: Buffer.BufferException) {
@@ -55,11 +67,60 @@ internal class LabAgent(
         }
     }
 
+    private fun addIdentity(message: Buffer.PlainBuffer): AgentAction = runCatching {
+        require(message.readString() == P256 && message.readString() == "nistp256") {
+            "Only ECDSA P-256 remote key additions are supported."
+        }
+        val point = message.readStringAsBytes()
+        val scalar = message.readMPInt()
+        val comment = message.readString()
+        require(message.available() == 0 && point.size == 65 && point[0] == 4.toByte() &&
+            scalar.signum() > 0 && comment.length <= 256) { "Invalid ssh-add identity." }
+        val parameters = AlgorithmParameters.getInstance("EC").apply {
+            init(ECGenParameterSpec("secp256r1"))
+        }.getParameterSpec(ECParameterSpec::class.java)
+        require(scalar < parameters.order) { "Invalid ECDSA private scalar." }
+        val public = KeyFactory.getInstance("EC").generatePublic(
+            ECPublicKeySpec(
+                ECPoint(
+                    BigInteger(1, point.copyOfRange(1, 33)),
+                    BigInteger(1, point.copyOfRange(33, 65)),
+                ),
+                parameters,
+            ),
+        )
+        val private = KeyFactory.getInstance("EC").generatePrivate(ECPrivateKeySpec(scalar, parameters))
+        check(KeyType.fromKey(public) == KeyType.ECDSA256 && matches(public, private))
+        AgentAction.AddIdentity(KeyPair(public, private), comment)
+    }.getOrElse { AgentAction.Reply(agentFailure) }
+
+    private fun matches(public: java.security.PublicKey, private: java.security.PrivateKey): Boolean = runCatching {
+        val challenge = "007droid remote ssh-add check".toByteArray(Charsets.UTF_8)
+        Signature.getInstance("SHA256withECDSA").run {
+            initSign(private)
+            update(challenge)
+            val proof = sign()
+            initVerify(public)
+            update(challenge)
+            verify(proof)
+        }
+    }.getOrDefault(false)
+
     fun sign(request: AgentAction.Confirm): ByteArray {
-        val signature = SignatureECDSA.Factory256().create()
-        signature.initSign(signer.private)
-        signature.update(request.payload)
-        return Buffer.PlainBuffer().putByte(14).putSignature(P256, signature.encode(signature.sign())).compactData
+        val encoded = if (keystoreBacked) {
+            Signature.getInstance("SHA256withECDSA", "AndroidKeyStoreBCWorkaround").run {
+                initSign(signer.private)
+                update(request.payload)
+                SignatureECDSA("SHA256withECDSA", P256).encode(sign())
+            }
+        } else {
+            SignatureECDSA.Factory256().create().run {
+                initSign(signer.private)
+                update(request.payload)
+                encode(sign())
+            }
+        }
+        return Buffer.PlainBuffer().putByte(14).putSignature(P256, encoded).compactData
     }
 
     private fun identities(message: Buffer.PlainBuffer): ByteArray {

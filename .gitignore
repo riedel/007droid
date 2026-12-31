@@ -10,4 +10,5 @@
 /screenshots/
 /app/build-hotswan/
 /app/build-ssh-lab/
+/app/build-enrollment/
 **/build/

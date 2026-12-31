@@ -16,13 +16,18 @@ plugins {
 
 val hotSwanEnabled = providers.gradleProperty("enableHotSwan").orNull == "true"
 val sshLabEnabled = providers.gradleProperty("enableSshLab").orNull == "true"
-require(!hotSwanEnabled || !sshLabEnabled) { "Build HotSwan and the SSH lab separately." }
+val enrollmentEnabled = providers.gradleProperty("enableEnrollment").orNull == "true"
+require(listOf(hotSwanEnabled, sshLabEnabled, enrollmentEnabled).count { it } <= 1) {
+    "Build HotSwan, enrollment/lab, and the normal app separately."
+}
+// The old SSH-lab switch remains as a compatibility alias. There is one live-capable debug APK.
+val enrollmentBuildEnabled = sshLabEnabled || enrollmentEnabled
 if (hotSwanEnabled) {
     layout.buildDirectory.set(layout.projectDirectory.dir("build-hotswan"))
     apply(plugin = "com.github.skydoves.compose.hotswan.compiler")
 }
-if (sshLabEnabled) {
-    layout.buildDirectory.set(layout.projectDirectory.dir("build-ssh-lab"))
+if (enrollmentBuildEnabled) {
+    layout.buildDirectory.set(layout.projectDirectory.dir("build-enrollment"))
 }
 
 android {
@@ -53,14 +58,19 @@ android {
             applicationIdSuffix = ".hotswan"
         }
     }
-    if (sshLabEnabled) {
-        buildTypes.named("debug") { applicationIdSuffix = ".lab" }
+    if (enrollmentBuildEnabled) {
+        buildTypes.named("debug") { applicationIdSuffix = ".enrollment" }
         sourceSets.named("debug") {
             kotlin.directories += "src/lab/java"
-            manifest.srcFile("src/lab/AndroidManifest.xml")
+            kotlin.directories += "src/enrollment/java"
+            manifest.srcFile("src/enrollment/AndroidManifest.xml")
         }
         sourceSets.named("testDebug") {
             kotlin.directories += "src/labTest/java"
+        }
+        sourceSets.named("androidTest") {
+            kotlin.directories.clear()
+            kotlin.directories += "src/enrollmentAndroidTest/java"
         }
     }
 }
@@ -75,7 +85,7 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.test.runner)
     androidTestImplementation(libs.test.ext.junit)
-    if (sshLabEnabled) {
+    if (enrollmentBuildEnabled) {
         debugImplementation(libs.sshj)
         debugImplementation(libs.bcprov)
     }

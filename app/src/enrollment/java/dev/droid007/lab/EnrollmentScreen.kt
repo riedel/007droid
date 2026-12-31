@@ -1,0 +1,781 @@
+package dev.droid007.lab
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import dev.droid007.approval.CardTitle
+import dev.droid007.approval.AppThemeMode
+import dev.droid007.approval.Glyph
+import dev.droid007.approval.Mark
+import dev.droid007.approval.Panel
+import java.io.ByteArrayOutputStream
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+internal fun EnrollmentHome(
+    controller: EnrollmentController,
+    themeMode: AppThemeMode,
+    onThemeModeChange: (AppThemeMode) -> Unit,
+) {
+    val keys = controller.keys
+    val workstations = controller.workstations
+    var addKey by rememberSaveable { mutableStateOf(false) }
+    var addWorkstation by rememberSaveable { mutableStateOf(false) }
+    var deleteKey by remember { mutableStateOf<EnrolledKey?>(null) }
+    var removeWorkstation by remember { mutableStateOf<EnrolledWorkstation?>(null) }
+    var pendingConfig by remember { mutableStateOf<ByteArray?>(null) }
+    var configPreviews by remember { mutableStateOf<List<ConfigProfilePreview>?>(null) }
+    var importPassword by remember { mutableStateOf("") }
+    var passwordPrompt by remember { mutableStateOf(false) }
+    var passwordProtectedExport by rememberSaveable { mutableStateOf(false) }
+    var includeSoftwareKeys by rememberSaveable { mutableStateOf(false) }
+    var exportPassword by remember { mutableStateOf("") }
+    var exportPrompt by remember { mutableStateOf(false) }
+    var configError by remember { mutableStateOf<String?>(null) }
+    var selectedPage by rememberSaveable { mutableStateOf("keys") }
+    var globalMenuExpanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            runCatching {
+                val requirePassword = passwordProtectedExport || includeSoftwareKeys
+                val password = if (requirePassword) exportPassword.toCharArray() else null
+                try {
+                    context.contentResolver.openOutputStream(uri)?.use {
+                        it.write(controller.exportConfig(password, includeSoftwareKeys))
+                    }
+                        ?: error("Could not write the configuration file.")
+                } finally {
+                    password?.fill('\u0000')
+                }
+            }.onSuccess {
+                controller.setNotice(
+                    if (includeSoftwareKeys) "Password-protected config exported with software keys."
+                    else "Configuration exported without private keys.",
+                )
+            }
+                .onFailure { configError = it.message ?: "Could not export configuration." }
+        }
+        exportPassword = ""
+        passwordProtectedExport = false
+        includeSoftwareKeys = false
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= 1_048_576) { "Configuration must be smaller than 1 MB." }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+                ?: error("Could not read the configuration file.")
+        }.onSuccess { bytes ->
+            runCatching {
+                pendingConfig = bytes
+                if (EnrollmentConfigCodec.requiresPassword(bytes)) passwordPrompt = true
+                else configPreviews = controller.previewConfig(bytes)
+            }.onFailure { configError = it.message ?: "Could not read configuration." }
+        }.onFailure { configError = it.message ?: "Could not read configuration." }
+    }
+    val clipboard = LocalClipboardManager.current
+
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Surface(
+            color = if (themeMode == AppThemeMode.AMOLED) Color.Black else Color(0xFF0061BC),
+            contentColor = Color.White,
+        ) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Glyph(Mark.Brand, size = 30.dp)
+                Column(Modifier.weight(1f)) {
+                    Text("007droid", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(
+                        when (selectedPage) {
+                            "machines" -> "Machines"
+                            "activity" -> "Activity"
+                            else -> "SSH keys"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+                Box {
+                    IconButton(
+                        onClick = { globalMenuExpanded = true },
+                        modifier = Modifier.size(48.dp).semantics { contentDescription = "Global menu" },
+                    ) { Text("⋮", style = MaterialTheme.typography.headlineSmall) }
+                    DropdownMenu(
+                        expanded = globalMenuExpanded,
+                        onDismissRequest = { globalMenuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Import configuration") },
+                            onClick = {
+                                globalMenuExpanded = false
+                                importLauncher.launch(arrayOf("application/json", "text/*"))
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Export configuration") },
+                            onClick = {
+                                globalMenuExpanded = false
+                                exportPrompt = true
+                            },
+                        )
+                        Text(
+                            "Color scheme",
+                            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        listOf(
+                            AppThemeMode.SYSTEM,
+                            AppThemeMode.LIGHT,
+                            AppThemeMode.DARK,
+                            AppThemeMode.AMOLED,
+                        ).forEach { mode ->
+                            DropdownMenuItem(
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        RadioButton(
+                                            selected = themeMode == mode,
+                                            onClick = null,
+                                            modifier = Modifier.semantics {
+                                                contentDescription = if (themeMode == mode) {
+                                                    "Selected ${mode.label} color scheme"
+                                                } else {
+                                                    "${mode.label} color scheme"
+                                                }
+                                            },
+                                        )
+                                        Text(mode.label)
+                                    }
+                                },
+                                onClick = {
+                                    onThemeModeChange(mode)
+                                    globalMenuExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (selectedPage) {
+                "machines" -> {
+                    PageIntro("Machines", "Manage trusted workstation tunnels and their allowed signing keys.")
+                    Panel {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            CardTitle(Mark.Laptop, "Workstations", MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.weight(1f))
+                            Button(
+                                onClick = { addWorkstation = true },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("+ Add machine") }
+                        }
+                        if (workstations.isEmpty()) {
+                            Text("Add server A and configure its remote agent socket path.")
+                        }
+                        workstations.forEach { workstation ->
+                            WorkstationRow(
+                                workstation,
+                                keys,
+                                isConnected = controller.connectedWorkstationId == workstation.id,
+                                isConnecting = controller.connectingWorkstationId == workstation.id,
+                                status = controller.status,
+                                onAllow = { keyId, allow ->
+                                    if (allow) {
+                                        workstation.allowedKeyIds.filter { it != keyId }
+                                            .forEach { controller.updateAllowed(workstation.id, it, false) }
+                                    }
+                                    controller.updateAllowed(workstation.id, keyId, allow)
+                                },
+                                onConnect = { controller.connect(workstation.id) },
+                                onDisconnect = controller::disconnect,
+                                onCopy = { clipboard.setText(AnnotatedString(workstation.publicLine)) },
+                                onRemove = { removeWorkstation = workstation },
+                            )
+                        }
+                    }
+                    Panel {
+                        Text(controller.status, style = MaterialTheme.typography.bodyMedium)
+                        if (controller.cleanupPending) {
+                            Button(
+                                onClick = controller::retryKeyCleanup,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("Retry Keystore cleanup") }
+                        }
+                    }
+                }
+                "activity" -> {
+                    PageIntro("Activity", "Recent enrollment, setup, and connection events.")
+                    Panel {
+                        CardTitle(Mark.Clock, "Recent activity", MaterialTheme.colorScheme.primary)
+                        if (controller.activityLog.isEmpty()) {
+                            Text("No activity yet. Key and machine changes will appear here.")
+                        } else {
+                            controller.activityLog.forEach { event ->
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Text(
+                                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                                            .format(Date(event.timestampMillis)),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(event.message, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    PageIntro("SSH keys", "Your signing identities and the destinations they are pinned to.")
+                    Panel {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            CardTitle(Mark.Key, "Signing keys", MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.weight(1f))
+                            Button(onClick = { addKey = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text("+ Add key")
+                            }
+                        }
+                        Text(
+                            "Keystore keys are non-exportable. Software keys are encrypted at rest; including them in a config requires a password.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        if (keys.isEmpty()) Text("No signing keys enrolled yet.")
+                        keys.forEach { key ->
+                            KeyRow(
+                                key,
+                                onCopy = { clipboard.setText(AnnotatedString(key.publicLine)) },
+                                onDelete = { deleteKey = key },
+                            )
+                        }
+                    }
+                    if (controller.cleanupPending) {
+                        Panel {
+                            Text("A deleted Keystore key still needs cleanup.")
+                            Button(
+                                onClick = controller::retryKeyCleanup,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("Retry Keystore cleanup") }
+                        }
+                    }
+                }
+            }
+        }
+        NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
+            listOf(
+                Triple("keys", "Keys", Mark.Key),
+                Triple("machines", "Machines", Mark.Laptop),
+                Triple("activity", "Activity", Mark.Clock),
+            ).forEach { (page, label, mark) ->
+                NavigationBarItem(
+                    selected = selectedPage == page,
+                    onClick = { selectedPage = page },
+                    icon = { Glyph(mark, size = 22.dp) },
+                    label = { Text(label) },
+                )
+            }
+        }
+    }
+
+    if (addKey) AddKeyDialog(
+        onDismiss = { addKey = false },
+        onSave = { name, host, user, pin, exportable ->
+            controller.addKey(name, host, user, pin, exportable)
+            addKey = false
+        },
+    )
+    if (addWorkstation) AddWorkstationDialog(
+        onDismiss = { addWorkstation = false },
+        onSave = { name, endpoint, user, socket, pin ->
+            controller.addWorkstation(name, endpoint, user, socket, pin)
+            addWorkstation = false
+        },
+    )
+    deleteKey?.let { key ->
+        AlertDialog(
+            onDismissRequest = { deleteKey = null },
+            title = { Text("Delete ${key.name}?") },
+            text = { Text("This removes the key from this device and cancels its pending approvals. Remove its public key from destination accounts separately. Existing SSH sessions are unaffected.") },
+            confirmButton = {
+                TextButton(onClick = { controller.removeKey(key.id); deleteKey = null }) { Text("Delete key") }
+            },
+            dismissButton = { TextButton(onClick = { deleteKey = null }) { Text("Cancel") } },
+        )
+    }
+    removeWorkstation?.let { workstation ->
+        AlertDialog(
+            onDismissRequest = { removeWorkstation = null },
+            title = { Text("Remove ${workstation.name}?") },
+            text = { Text("This disconnects the tunnel, cancels a pending approval, and removes the transport key from this device. It does not remove public keys from the server.") },
+            confirmButton = {
+                TextButton(onClick = { controller.removeWorkstation(workstation.id); removeWorkstation = null }) {
+                    Text("Remove")
+                }
+            },
+            dismissButton = { TextButton(onClick = { removeWorkstation = null }) { Text("Cancel") } },
+        )
+    }
+    if (exportPrompt) {
+        AlertDialog(
+            onDismissRequest = {
+                exportPrompt = false
+                exportPassword = ""
+                passwordProtectedExport = false
+                includeSoftwareKeys = false
+            },
+            title = { Text("Export configuration") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Keystore-only private keys and aliases never leave this device.")
+                    if (controller.hasSoftwareKeys) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(
+                                checked = includeSoftwareKeys,
+                                onCheckedChange = {
+                                    includeSoftwareKeys = it
+                                    if (it) passwordProtectedExport = true
+                                },
+                            )
+                            Text("Include software private keys")
+                        }
+                    }
+                    if (!includeSoftwareKeys) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = passwordProtectedExport, onCheckedChange = { passwordProtectedExport = it })
+                            Text("Password-protect JSON metadata")
+                        }
+                    }
+                    if (passwordProtectedExport || includeSoftwareKeys) {
+                        Field("Password (8+ characters)", exportPassword, { exportPassword = it }, secret = true)
+                    }
+                    configError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !(passwordProtectedExport || includeSoftwareKeys) || exportPassword.length >= 8,
+                    onClick = {
+                        exportPrompt = false
+                        exportLauncher.launch("007droid-enrollment.json")
+                    },
+                ) { Text("Save JSON") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    exportPrompt = false
+                    exportPassword = ""
+                    passwordProtectedExport = false
+                    includeSoftwareKeys = false
+                }) { Text("Cancel") }
+            },
+        )
+    }
+    if (passwordPrompt) {
+        AlertDialog(
+            onDismissRequest = { passwordPrompt = false; importPassword = ""; pendingConfig = null },
+            title = { Text("Unlock configuration") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("The password protects configuration metadata only, not private keys.")
+                    Field("Configuration password", importPassword, { importPassword = it }, secret = true)
+                    configError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        val bytes = checkNotNull(pendingConfig)
+                        configPreviews = controller.previewConfig(bytes, importPassword.toCharArray())
+                        passwordPrompt = false
+                    }.onFailure { configError = it.message ?: "Could not unlock configuration." }
+                }) { Text("Continue") }
+            },
+            dismissButton = { TextButton(onClick = { passwordPrompt = false; importPassword = ""; pendingConfig = null }) { Text("Cancel") } },
+        )
+    }
+    configPreviews?.let { previews ->
+        var confirmed by remember(previews) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { configPreviews = null; pendingConfig = null; importPassword = "" },
+            title = { Text("Review imported pins") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Import creates fresh Keystore keys and may restore encrypted software keys. Keystore aliases never transfer. Compare every fingerprint with a trusted source.")
+                    previews.forEach { item ->
+                        Text("${item.type}: ${item.username}@${item.host}\n${item.fingerprint}",
+                            fontWeight = FontWeight.SemiBold)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
+                        Text("I verified every listed fingerprint")
+                    }
+                    configError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = confirmed, onClick = {
+                    runCatching {
+                        controller.importConfig(
+                            checkNotNull(pendingConfig),
+                            importPassword.takeIf { it.isNotEmpty() }?.toCharArray(),
+                        )
+                        configPreviews = null
+                        pendingConfig = null
+                        importPassword = ""
+                        configError = null
+                    }.onFailure { configError = it.message ?: "Could not import configuration." }
+                }) { Text("Import and generate keys") }
+            },
+            dismissButton = {
+                TextButton(onClick = { configPreviews = null; pendingConfig = null; importPassword = "" }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+    configError?.let { error ->
+        if (!exportPrompt && !passwordPrompt && configPreviews == null) {
+            AlertDialog(
+                onDismissRequest = { configError = null },
+                title = { Text("Configuration error") },
+                text = { Text(error) },
+                confirmButton = { TextButton(onClick = { configError = null }) { Text("OK") } },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun RemoteKeyImportPrompt(
+    request: PendingRemoteKeyImport,
+    decide: (Long, Boolean) -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().safeDrawingPadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text("Add SSH key", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Panel {
+            CardTitle(Mark.Key, "Remote ssh-add request", MaterialTheme.colorScheme.primary)
+            Text("Key comment: ${request.comment}", fontWeight = FontWeight.SemiBold)
+            Text("Public-key fingerprint: ${request.fingerprint}")
+            Text("Requested through workstation: ${request.workstationName}")
+            Text("Bound destination: ${request.destination.username}@${request.destination.host}")
+            Text("Destination host-key fingerprint: ${request.destination.fingerprint}")
+        }
+        Panel {
+            Text(
+                "The private key was sent to this phone over the pinned SSH tunnel. If accepted, it will be stored as an exportable software key encrypted at rest with an Android Keystore wrapping key. It is not hardware-backed and will not be allowed on any workstation until you select it on Home.",
+            )
+        }
+        Text("Only accept a key upload you started from this workstation.")
+        Button(
+            onClick = { decide(request.id, true) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) { Text("Save software key") }
+        OutlinedButton(
+            onClick = { decide(request.id, false) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) { Text("Deny key upload") }
+    }
+}
+
+@Composable
+private fun PageIntro(title: String, description: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun KeyRow(key: EnrolledKey, onCopy: () -> Unit, onDelete: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().combinedClickable(onClick = { menu = true }, onLongClick = { menu = true })
+        .padding(vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Glyph(Mark.Key, MaterialTheme.colorScheme.primary, 24.dp)
+            Column(Modifier.weight(1f)) {
+                Text(key.name, fontWeight = FontWeight.Bold)
+                Text("${key.username}@${key.host}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        when (key.storage) {
+                            KeyStorage.KEYSTORE -> "Keystore · non-exportable"
+                            KeyStorage.SOFTWARE -> when (key.origin) {
+                                KeyOrigin.REMOTE_SSH_ADD -> "Software · added by remote ssh-add"
+                                else -> "Software · exportable, encrypted at rest"
+                            }
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+            }
+            IconButton(
+                onClick = { menu = true },
+                modifier = Modifier.size(48.dp).semantics { contentDescription = "Actions for ${key.name}" },
+            ) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Copy public key") }, onClick = { menu = false; onCopy() })
+                DropdownMenuItem(text = { Text("Delete key") }, onClick = { menu = false; onDelete() })
+            }
+        }
+        Text("Install this public key on the destination server:",
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text("Add it to the destination account’s ~/.ssh/authorized_keys (restrict is recommended).",
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text(key.publicLine, style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = onCopy) { Text("Copy signing public key") }
+    }
+}
+
+@Composable
+private fun WorkstationRow(
+    workstation: EnrolledWorkstation,
+    keys: List<EnrolledKey>,
+    isConnected: Boolean,
+    isConnecting: Boolean,
+    status: String,
+    onAllow: (String, Boolean) -> Unit,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
+    onCopy: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Glyph(Mark.Laptop, MaterialTheme.colorScheme.primary, 24.dp)
+            Column(Modifier.weight(1f)) {
+                Text(workstation.name, fontWeight = FontWeight.Bold)
+                Text("${workstation.username}@${workstation.host}:${workstation.port}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Remote agent socket: ${workstation.socket}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    when {
+                        isConnected -> "Connected · socket mount active"
+                        isConnecting -> "Connecting · verifying pin and mounting socket"
+                        else -> "Disconnected · host key pinned"
+                    },
+                    color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(
+                onClick = { menu = true },
+                modifier = Modifier.size(48.dp).semantics { contentDescription = "Actions for ${workstation.name}" },
+            ) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Copy transport public key") }, onClick = { menu = false; onCopy() })
+                DropdownMenuItem(text = { Text("Remove workstation") }, onClick = { menu = false; onRemove() })
+            }
+        }
+        Text("Transport public key for the ${workstation.username} account on server A:",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Install in that account’s ~/.ssh/authorized_keys with restrict,port-forwarding. Server A must allow remote Unix-socket forwarding for this account.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(workstation.publicLine, style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = onCopy) { Text("Copy transport public key") }
+        Text("Choose exactly one signing key allowed through this socket:")
+        keys.forEach { key ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = key.id in workstation.allowedKeyIds,
+                    onCheckedChange = { onAllow(key.id, it) },
+                    modifier = Modifier.semantics { contentDescription = "Allow ${key.name} on ${workstation.name}" },
+                )
+                Text("${key.name} · ${key.username}@${key.host}")
+            }
+        }
+        workstation.allowedKeyIds.singleOrNull()?.let { id ->
+            keys.firstOrNull { it.id == id }?.let { key ->
+        Text("Keep 007droid running. On server A: SSH_AUTH_SOCK='${workstation.socket}' ssh ${key.username}@${key.host}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onConnect, enabled = !isConnected && !isConnecting, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(if (isConnecting) "Connecting…" else if (isConnected) "Connected" else "Connect")
+            }
+            if (isConnected || isConnecting) {
+                OutlinedButton(onClick = onDisconnect, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(if (isConnecting) "Cancel" else "Disconnect")
+                }
+            }
+        }
+        Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun AddKeyDialog(onDismiss: () -> Unit, onSave: (String, String, String, String, Boolean) -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var host by rememberSaveable { mutableStateOf("") }
+    var username by rememberSaveable { mutableStateOf("") }
+    var hostKey by rememberSaveable { mutableStateOf("") }
+    var exportable by rememberSaveable { mutableStateOf(false) }
+    val pin = remember(hostKey) { runCatching { EnrollmentStore.parseHostKey(hostKey) }.getOrNull() }
+    var confirmed by rememberSaveable(hostKey) { mutableStateOf(false) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add SSH key") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field("Key name", name, { name = it })
+                Field("Destination hostname", host, { host = it })
+                Field("Destination SSH username", username, { username = it })
+                Field("Trusted destination host public key", hostKey, { hostKey = it }, minLines = 2)
+                Text("Paste the host public key from a trusted source. The app displays and pins its SHA-256 fingerprint. The destination must use Ed25519 for this MVP.")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = exportable, onCheckedChange = { exportable = it })
+                    Text("Exportable software key (encrypted at rest)")
+                }
+                pin?.let {
+                    Text("Verify this fingerprint out of band: ${it.fingerprint}",
+                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
+                        Text("I verified this destination fingerprint")
+                    }
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = pin != null && confirmed, onClick = {
+                runCatching { onSave(name, host, username, hostKey, exportable) }
+                    .onFailure { error = it.message ?: "Invalid key details." }
+            }) { Text("Generate key") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun AddWorkstationDialog(onDismiss: () -> Unit, onSave: (String, String, String, String, String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var endpoint by rememberSaveable { mutableStateOf("") }
+    var username by rememberSaveable { mutableStateOf("") }
+    var socket by rememberSaveable { mutableStateOf("") }
+    var hostKey by rememberSaveable { mutableStateOf("") }
+    val pin = remember(hostKey) { runCatching { EnrollmentStore.parseHostKey(hostKey) }.getOrNull() }
+    var confirmed by rememberSaveable(hostKey) { mutableStateOf(false) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add remote connection") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field("Workstation name", name, { name = it })
+                Field("Hostname or IP:port", endpoint, { endpoint = it })
+                Field("Workstation SSH username", username, { username = it })
+                Field("Remote agent socket path on workstation A", socket, { socket = it })
+                Field("Trusted workstation host public key", hostKey, { hostKey = it }, minLines = 2)
+                Text("The remote socket path must be absolute and available to the account that runs ssh from server A. Verify the SHA-256 host fingerprint out of band before connecting.")
+                Text("On A, create a private parent directory (mode 0700), authorize the transport key with restrict,port-forwarding, and enable AllowStreamLocalForwarding remote. Keep 007droid running while the socket is in use; there is no background tunnel service yet. A stale socket is never removed by the app; clear only this profile’s socket after confirming no tunnel owns it. StreamLocalBindUnlink yes is an optional server policy for reconnecting at the reserved path.")
+                pin?.let {
+                    Text("Verify this fingerprint out of band: ${it.fingerprint}",
+                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
+                        Text("I verified this workstation fingerprint")
+                    }
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = pin != null && confirmed, onClick = {
+                runCatching { onSave(name, endpoint, username, socket, hostKey) }
+                    .onFailure { error = it.message ?: "Invalid workstation details." }
+            }) { Text("Save workstation") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun Field(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    minLines: Int = 1,
+    secret: Boolean = false,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth(),
+        minLines = minLines,
+        singleLine = minLines == 1,
+        visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+    )
+}
