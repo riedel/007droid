@@ -16,7 +16,7 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 | G3 | **PASS.** Pinned OpenSSH served both fixtures unprivileged; direct and forwarded logins, destination rejection, and teardown passed twice. | None. |
 | G4 | **PASS.** Final-code direct and forwarded approval, denial, cancellation, timeout, isolation, process key rotation, normal-build isolation, teardown, screenshot review, and independent code reviews completed. | Pause for MVP review before G5. |
 | G4A | **PENDING.** Phone-scale captures and UI regression checks are complete. | Observed usability walkthrough, accessibility inspection, remaining capture metadata/timings, final evidence and review. |
-| G4B | **PENDING.** Keystore-backed enrollment and a positive stock SSH login were exercised at an earlier checkpoint. | Final-implementation real-socket regression, mismatched workstation/destination pins and username rejection, unselected-key rejection, deletion during a real pending request, TalkBack/enlarged-text inspection, and review. |
+| G4B | **PENDING.** Keystore-backed enrollment and a positive stock SSH login were exercised at an earlier checkpoint. Current enrollment Android/JVM regression suites pass. | Final-implementation real-socket Home-flow regression, mismatched workstation/destination pins and username rejection, unselected-key rejection, deletion during a real pending request, spoken TalkBack/enlarged-text inspection, G4A/MVP review, and independent review. |
 | G5–G9 | None. | Pending. |
 
 ### Resume here
@@ -58,6 +58,16 @@ Original finding at `06374a8`: `screenshots/lab-direct-FoCiuQ.png` was 1080 × 1
 - **PASS** normal variant: `devenv --no-tui shell -- ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest` completed. Unit-test tasks were **UP-TO-DATE**; Gradle did not report a fresh test count.
 - **PASS** enrollment variant: `devenv --no-tui shell -- ./gradlew -PenableEnrollment=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` completed. Unit-test tasks were **UP-TO-DATE**; Gradle did not report a fresh test count. An initial package attempt reported a missing `classes3.dex`; the full verification and a warm `:app:assembleDebug` retry passed without cleaning or source changes. The compiler reported a deprecation warning at `EnrollmentScreen.kt:135`.
 - No connected Android tests or live-lab script ran in this pass. The newer software-key, remote-`ssh-add`, and live-revocation changes still need real-socket verification; G4B remains **PENDING**.
+
+## 2026-12-31 · G4B · latest regression checkpoint
+
+**PENDING — G4B.** The current enrollment build's automated Android and JVM regression suites pass, but they do not establish the G4B real-socket/Home-flow acceptance matrix. G4A's observed usability and accessibility review is also still open, and G4B explicitly depends on the MVP review after G4A.
+
+- **PASS — enrollment Android tests** on the connected Waydroid 13 guest: `devenv --no-tui --profile waydroid shell -- ./gradlew -PenableEnrollment=true :app:connectedDebugAndroidTest :app:testDebugUnitTest` completed successfully. The recorded XML at `app/build-enrollment/outputs/androidTest-results/connected/debug/TEST-WayDroid x86_64 Device - 13-_app-.xml` reports 10 tests, zero failures, zero errors and zero skips. Tests include enrollment config and store behavior plus UI form and approval semantics; they are not a live Home-to-SSH scenario.
+- **PASS — forced JVM regression**: `devenv --no-tui shell -- ./gradlew -PenableEnrollment=true :app:testDebugUnitTest --rerun-tasks` completed with all 24 actionable tasks executed. XML reports 18 tests across approval model, Compose runtime, agent and transport suites, with zero failures or errors.
+- **NOT RUN — current Home real-socket matrix.** `scripts/lab-waydroid-test.sh` launches `dev.droid007.lab.LabActivity` (lines 5, 37), not `EnrollmentActivity`; its passing legacy-lab cases cannot substitute for Home-flow pin, username, allowlist, remote `ssh-add`, or live deletion checks. The delegated test run did not run this script because it starts/stops a lab and installs/launches the legacy app. The older manual Home enrollment/login evidence at lines 47–50 predates the later software-key, remote-`ssh-add`, and live-revocation changes.
+- **NOT VERIFIED — spoken accessibility.** The connected guest has no installed TalkBack package. Existing Compose semantics tests do not establish spoken TalkBack behavior. No guest settings or accessibility packages were changed.
+- **BLOCKING REVIEW — G4A/MVP.** G4A still requires an observed uncoached reviewer walkthrough and accessibility inspection before G4B's required MVP review. Do not mark G4B passed or proceed to G5 until these dependencies and remaining real-socket checks are closed.
 
 ## 2026-12-30 · G0 · JVM smoke test
 
