@@ -13,8 +13,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.doubleClick
@@ -26,13 +26,16 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.droid007.MainActivity
-import org.junit.Rule
+import dev.droid007.lab.EnrollmentController
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class ApprovalScreenTest {
@@ -50,15 +53,19 @@ class ApprovalScreenTest {
         compose.runOnIdle { model.receive(sampleIdentity, null, 5_000) }
         val pending = compose.onNodeWithText("SSH sign-in").fetchSemanticsNode()
         assertEquals(home.id, pending.id)
-        assertEquals("Review request 1 for git at github.com",
-            pending.config[SemanticsProperties.StateDescription])
+        assertEquals(
+            "Review request 1 for git at github.com",
+            pending.config[SemanticsProperties.StateDescription],
+        )
 
         compose.runOnIdle { model.receive(sampleIdentity, null, 5_000) }
         val replacement = compose.onNodeWithText("SSH sign-in").fetchSemanticsNode()
         assertEquals(home.id, replacement.id)
         assertEquals(LiveRegionMode.Polite, replacement.config[SemanticsProperties.LiveRegion])
-        assertEquals("Review request 2 for git at github.com",
-            replacement.config[SemanticsProperties.StateDescription])
+        assertEquals(
+            "Review request 2 for git at github.com",
+            replacement.config[SemanticsProperties.StateDescription],
+        )
     }
 
     @Test
@@ -79,6 +86,7 @@ class ApprovalScreenTest {
 
     @Test
     fun previewSelectedKeyAndDenyWithBack() {
+        showApprovalDemo(lastKeyName = "Lab server")
         compose.onNodeWithText("Lab server").performScrollTo().performClick()
         compose.onNodeWithText("till@lab.example.org").assertIsDisplayed()
         compose.onNodeWithText("Verified destination").assertIsDisplayed()
@@ -90,8 +98,8 @@ class ApprovalScreenTest {
 
     @Test
     fun doubleTapConsumesTheAction() {
-        openSample()
-        compose.onNodeWithText("New sample request").assertDoesNotExist()
+        showApprovalDemo()
+        compose.onNodeWithText("Work Git").performScrollTo().performClick()
         approve().performTouchInput { doubleClick() }
         compose.onNodeWithText("Approved once").assertIsDisplayed()
         approve().assertDoesNotExist()
@@ -135,29 +143,48 @@ class ApprovalScreenTest {
 
     @Test
     fun rotationRetainsThePendingRequest() {
-        openSample()
+        val approvals = AtomicReference<ApprovalModel>()
+        compose.activityRule.scenario.onActivity { activity ->
+            approvals.set(ViewModelProvider(activity)[EnrollmentController::class.java].approvals)
+        }
+        val requestId = compose.runOnIdle { approvals.get().receive(sampleIdentity, SAMPLE_CALLER, 30_000) }
+        compose.onNodeWithText("git@github.com").assertIsDisplayed()
+
         val activity = compose.activity
         val portrait = activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         val target = if (portrait) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
         compose.activityRule.scenario.onActivity {
-            it.requestedOrientation = if (portrait) {
-                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-            } else {
-                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            }
+            it.requestedOrientation =
+                if (portrait) {
+                    ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                } else {
+                    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                }
         }
         compose.waitUntil(7_000) {
             compose.activity.resources.configuration.orientation == target
         }
-        approve().performClick()
-        compose.onNodeWithText("Approved once").assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(
+                requestId,
+                (approvals.get().state as? ApprovalState.Pending)?.request?.id,
+            )
+        }
+        compose.onNodeWithText("git@github.com").assertIsDisplayed()
+        approve().assertIsDisplayed()
     }
 
     @Test
     fun compactDarkLayoutKeepsDecisionsReachableAtLargeFontSize() {
         val model = ApprovalModel { 0L }
-        model.receive(sampleIdentity.copy(username = "long-sample-deployment-user",
-            host = "team-build-primary-europe-west-preview.example.test"), SAMPLE_CALLER, 1_000)
+        model.receive(
+            sampleIdentity.copy(
+                username = "long-sample-deployment-user",
+                host = "team-build-primary-europe-west-preview.example.test",
+            ),
+            SAMPLE_CALLER,
+            1_000,
+        )
         compose.activityRule.scenario.onActivity {
             it.setContent {
                 val compactDensity = Density(LocalDensity.current.density, fontScale = 1.5f)
@@ -252,7 +279,21 @@ class ApprovalScreenTest {
         screenshot.recycle()
     }
 
-    private fun openSample() = compose.onNodeWithText("New sample request").performScrollTo().performClick()
+    private fun showApprovalDemo(lastKeyName: String? = null) {
+        val model = ApprovalModel { 0L }
+        compose.activityRule.scenario.onActivity {
+            it.setContent {
+                ApprovalTheme {
+                    ApprovalScreen(
+                        model.state,
+                        model::decide,
+                        lastKeyName = lastKeyName,
+                        demo = { ApprovalDemo(model) },
+                    )
+                }
+            }
+        }
+    }
 
     private fun approve() = compose.onNodeWithText("Approve once")
 }

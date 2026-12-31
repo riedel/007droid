@@ -2,11 +2,6 @@ package dev.droid007.lab
 
 import com.hierynomus.sshj.signature.SignatureEdDSA
 import dev.droid007.approval.VerifiedIdentity
-import java.security.KeyPair
-import java.security.KeyPairGenerator
-import java.security.spec.ECGenParameterSpec
-import java.security.interfaces.ECPrivateKey
-import java.security.interfaces.ECPublicKey
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.SecurityUtils
 import net.schmizz.sshj.signature.SignatureECDSA
@@ -14,13 +9,21 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.interfaces.ECPrivateKey
+import java.security.interfaces.ECPublicKey
+import java.security.spec.ECGenParameterSpec
 
 class LabAgentTest {
     private val host = hostKey()
     private val hop = hostKey()
-    private val signer = KeyPairGenerator.getInstance("EC").apply {
-        initialize(ECGenParameterSpec("secp256r1"))
-    }.generateKeyPair()
+    private val signer =
+        KeyPairGenerator
+            .getInstance("EC")
+            .apply {
+                initialize(ECGenParameterSpec("secp256r1"))
+            }.generateKeyPair()
     private val session = ByteArray(32) { 1 }
     private val forwardingSession = ByteArray(32) { 2 }
     private val target = LabTarget(VerifiedIdentity("target", "qa", "fixture"), blob(host), blob(hop), "hop-fixture")
@@ -55,9 +58,12 @@ class LabAgentTest {
     @Test
     fun refusesAKeyThatIsNotTheEnrolledSigner() {
         assertReply(6, agent.accept(bind(host, session)))
-        val unselectedSigner = KeyPairGenerator.getInstance("EC").apply {
-            initialize(ECGenParameterSpec("secp256r1"))
-        }.generateKeyPair()
+        val unselectedSigner =
+            KeyPairGenerator
+                .getInstance("EC")
+                .apply {
+                    initialize(ECGenParameterSpec("secp256r1"))
+                }.generateKeyPair()
         assertReply(5, agent.accept(signRequest(signerBlob = blob(unselectedSigner))))
     }
 
@@ -66,14 +72,16 @@ class LabAgentTest {
         val public = signer.public as ECPublicKey
         val private = signer.private as ECPrivateKey
         val point = byteArrayOf(4) + fixed(public.w.affineX) + fixed(public.w.affineY)
-        val request = Buffer.PlainBuffer()
-            .putByte(17)
-            .putString("ecdsa-sha2-nistp256")
-            .putString("nistp256")
-            .putString(point)
-            .putMPInt(private.s)
-            .putString("fixture remote key")
-            .compactData
+        val request =
+            Buffer
+                .PlainBuffer()
+                .putByte(17)
+                .putString("ecdsa-sha2-nistp256")
+                .putString("nistp256")
+                .putString(point)
+                .putMPInt(private.s)
+                .putString("fixture remote key")
+                .compactData
         val added = agent.accept(request) as AgentAction.AddIdentity
         assertArrayEquals(blob(signer), blob(added.pair))
         assertEquals("fixture remote key", added.comment)
@@ -110,12 +118,26 @@ class LabAgentTest {
 
     @Test
     fun approvalFingerprintUsesPinnedHostKey() {
-        val expectedHash = java.security.MessageDigest.getInstance("SHA-256").digest(target.hostKey)
-        val fingerprint = hostFingerprint(target.hostKey) {
-            assertArrayEquals(expectedHash, it)
-            java.util.Base64.getEncoder().withoutPadding().encodeToString(it)
-        }
-        assertEquals("SHA256:" + java.util.Base64.getEncoder().withoutPadding().encodeToString(expectedHash), fingerprint)
+        val expectedHash =
+            java.security.MessageDigest
+                .getInstance("SHA-256")
+                .digest(target.hostKey)
+        val fingerprint =
+            hostFingerprint(target.hostKey) {
+                assertArrayEquals(expectedHash, it)
+                java.util.Base64
+                    .getEncoder()
+                    .withoutPadding()
+                    .encodeToString(it)
+            }
+        assertEquals(
+            "SHA256:" +
+                java.util.Base64
+                    .getEncoder()
+                    .withoutPadding()
+                    .encodeToString(expectedHash),
+            fingerprint,
+        )
     }
 
     @Test
@@ -133,9 +155,26 @@ class LabAgentTest {
     fun targetAndHopKeysMustBeCanonicalOpenSshBlobs() {
         val nonCanonicalTarget = target.hostKey + byteArrayOf(0)
         val nonCanonicalHop = target.hopKey!! + byteArrayOf(0)
-        assertTrue(LabConnection().target("qa", java.util.Base64.getEncoder().encodeToString(nonCanonicalTarget), null) == null)
-        assertTrue(LabConnection().target("qa", java.util.Base64.getEncoder().encodeToString(target.hostKey),
-            java.util.Base64.getEncoder().encodeToString(nonCanonicalHop)) == null)
+        assertTrue(
+            LabConnection().target(
+                "qa",
+                java.util.Base64
+                    .getEncoder()
+                    .encodeToString(nonCanonicalTarget),
+                null,
+            ) == null,
+        )
+        assertTrue(
+            LabConnection().target(
+                "qa",
+                java.util.Base64
+                    .getEncoder()
+                    .encodeToString(target.hostKey),
+                java.util.Base64
+                    .getEncoder()
+                    .encodeToString(nonCanonicalHop),
+            ) == null,
+        )
     }
 
     @Test
@@ -154,11 +193,25 @@ class LabAgentTest {
         method: String = "publickey-hostbound-v00@openssh.com",
         signerBlob: ByteArray = blob(signer),
     ): ByteArray {
-        val payload = Buffer.PlainBuffer().putString(sessionId).putByte(50)
-            .putString(username).putString("ssh-connection").putString(method).putBoolean(true)
-            .putString("ecdsa-sha2-nistp256").putString(signerBlob).putString(hostBlob)
-        return Buffer.PlainBuffer().putByte(13).putString(signerBlob).putString(payload.compactData)
-            .putUInt32(0).compactData
+        val payload =
+            Buffer
+                .PlainBuffer()
+                .putString(sessionId)
+                .putByte(50)
+                .putString(username)
+                .putString("ssh-connection")
+                .putString(method)
+                .putBoolean(true)
+                .putString("ecdsa-sha2-nistp256")
+                .putString(signerBlob)
+                .putString(hostBlob)
+        return Buffer
+            .PlainBuffer()
+            .putByte(13)
+            .putString(signerBlob)
+            .putString(payload.compactData)
+            .putUInt32(0)
+            .compactData
     }
 
     private fun bind(
@@ -170,12 +223,21 @@ class LabAgentTest {
         val signature = SignatureEdDSA.Factory().create()
         signature.initSign(signedBy.private)
         signature.update(id)
-        return Buffer.PlainBuffer().putByte(27).putString("session-bind@openssh.com")
-            .putString(blob(key)).putString(id).putSignature("ssh-ed25519", signature.encode(signature.sign()))
-            .putBoolean(forwarding).compactData
+        return Buffer
+            .PlainBuffer()
+            .putByte(27)
+            .putString("session-bind@openssh.com")
+            .putString(blob(key))
+            .putString(id)
+            .putSignature("ssh-ed25519", signature.encode(signature.sign()))
+            .putBoolean(forwarding)
+            .compactData
     }
 
-    private fun assertReply(code: Byte, action: AgentAction) {
+    private fun assertReply(
+        code: Byte,
+        action: AgentAction,
+    ) {
         assertArrayEquals(byteArrayOf(code), (action as AgentAction.Reply).payload)
     }
 

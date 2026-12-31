@@ -1,17 +1,176 @@
 package dev.droid007.lab
 
 import androidx.test.platform.app.InstrumentationRegistry
-import java.security.KeyPairGenerator
-import java.security.Signature
-import java.security.KeyStore
-import java.util.UUID
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
+import java.security.KeyPairGenerator
+import java.security.KeyStore
+import java.security.Security
+import java.security.Signature
+import java.util.UUID
 
 class EnrollmentStoreTest {
+    @Test
+    fun screenshotFixtureInstallsBundledProviderAndCanBeReusedWhileUntouched() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "screenshot-provider-test-${UUID.randomUUID()}"
+        val store = EnrollmentStore(context, prefsName)
+        val previousProviders = Security.getProviders()
+        val previousBcProvider = previousProviders.firstOrNull { it.name == "BC" }
+        val previousBcPosition = previousProviders.indexOfFirst { it.name == "BC" } + 1
+        try {
+            Security.removeProvider("BC")
+
+            store.initializeDebugScreenshotProfiles()
+            assertNotNull(Security.getProvider("BC"))
+            assertEquals(3, store.keys.size)
+            assertEquals(1, store.workstations.size)
+
+            store.initializeDebugScreenshotProfiles()
+            assertEquals(3, store.keys.size)
+            assertEquals(1, store.workstations.size)
+        } finally {
+            try {
+                store.keys.toList().forEach { store.removeKey(it.id) }
+                store.workstations.toList().forEach { store.removeWorkstation(it.id) }
+                context
+                    .getSharedPreferences(prefsName, 0)
+                    .edit()
+                    .clear()
+                    .commit()
+            } finally {
+                Security.removeProvider("BC")
+                previousBcProvider?.let { Security.insertProviderAt(it, previousBcPosition) }
+                assertEquals(
+                    previousBcPosition,
+                    Security.getProviders().indexOfFirst { it.name == "BC" } + 1,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun screenshotFixtureRefusesReuseWhenFixtureKeyMaterialChanges() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "screenshot-key-tamper-test-${UUID.randomUUID()}"
+        val store = EnrollmentStore(context, prefsName)
+        try {
+            store.initializeDebugScreenshotProfiles()
+            val preferences = context.getSharedPreferences(prefsName, 0)
+            val keys = JSONArray(preferences.getString("keys", "[]"))
+            keys.getJSONObject(0).put("hostKey", "changed-host-key-pin")
+            preferences.edit().putString("keys", keys.toString()).commit()
+            val changedStore = EnrollmentStore(context, prefsName)
+
+            try {
+                changedStore.initializeDebugScreenshotProfiles()
+                fail("Expected modified fixture key material to be rejected.")
+            } catch (_: IllegalArgumentException) {
+                assertEquals(3, changedStore.keys.size)
+            }
+        } finally {
+            store.keys.toList().forEach { store.removeKey(it.id) }
+            store.workstations.toList().forEach { store.removeWorkstation(it.id) }
+            context
+                .getSharedPreferences(prefsName, 0)
+                .edit()
+                .clear()
+                .commit()
+        }
+    }
+
+    @Test
+    fun screenshotFixtureRefusesReuseWhenFixtureWorkstationChanges() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "screenshot-workstation-tamper-test-${UUID.randomUUID()}"
+        val store = EnrollmentStore(context, prefsName)
+        try {
+            store.initializeDebugScreenshotProfiles()
+            val preferences = context.getSharedPreferences(prefsName, 0)
+            val workstations = JSONArray(preferences.getString("workstations", "[]"))
+            workstations.getJSONObject(0).put("host", "customer.example")
+            preferences.edit().putString("workstations", workstations.toString()).commit()
+            val changedStore = EnrollmentStore(context, prefsName)
+
+            try {
+                changedStore.initializeDebugScreenshotProfiles()
+                fail("Expected modified fixture workstation data to be rejected.")
+            } catch (_: IllegalArgumentException) {
+                assertEquals("customer.example", changedStore.workstations.single().host)
+            }
+        } finally {
+            store.keys.toList().forEach { store.removeKey(it.id) }
+            store.workstations.toList().forEach { store.removeWorkstation(it.id) }
+            context
+                .getSharedPreferences(prefsName, 0)
+                .edit()
+                .clear()
+                .commit()
+        }
+    }
+
+    @Test
+    fun screenshotFixtureRefusesToReuseStoreAfterRealProfileIsAdded() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "screenshot-profile-mix-test-${UUID.randomUUID()}"
+        val store = EnrollmentStore(context, prefsName)
+        var softwareKey: EnrolledKey? = null
+        try {
+            store.initializeDebugScreenshotProfiles()
+            val hostPair = KeyPairGenerator.getInstance("Ed25519", "BC").generateKeyPair()
+            val pin = EnrollmentStore.parseHostKey(EnrollmentStore.publicKeyLine(hostPair.public))
+            val signingPair = KeyPairGenerator.getInstance("EC").generateKeyPair()
+            softwareKey = store.createExportableKey("Real account", "customer.example", "alice", pin, signingPair)
+
+            try {
+                store.initializeDebugScreenshotProfiles()
+                fail("Expected mixed fixture and real profile data to be rejected.")
+            } catch (_: IllegalArgumentException) {
+                assertEquals(4, store.keys.size)
+            }
+        } finally {
+            softwareKey?.let { store.removeKey(it.id) }
+            store.workstations.toList().forEach { store.removeWorkstation(it.id) }
+            context
+                .getSharedPreferences(prefsName, 0)
+                .edit()
+                .clear()
+                .commit()
+        }
+    }
+
+    @Test
+    fun screenshotFixtureRefusesToReuseStoreAfterRealActivityIsAdded() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "screenshot-activity-mix-test-${UUID.randomUUID()}"
+        val store = EnrollmentStore(context, prefsName)
+        try {
+            store.initializeDebugScreenshotProfiles()
+            store.recordActivity("Connected to customer.example as alice")
+
+            try {
+                store.initializeDebugScreenshotProfiles()
+                fail("Expected non-fixture activity history to be rejected.")
+            } catch (_: IllegalArgumentException) {
+                assertEquals("Connected to customer.example as alice", store.activityLog.first().message)
+            }
+        } finally {
+            store.keys.toList().forEach { store.removeKey(it.id) }
+            store.workstations.toList().forEach { store.removeWorkstation(it.id) }
+            context
+                .getSharedPreferences(prefsName, 0)
+                .edit()
+                .clear()
+                .commit()
+        }
+    }
+
     @Test
     fun keystoreProfilesPersistAndDeletionRevokesAndRemovesAliases() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -25,9 +184,15 @@ class EnrollmentStoreTest {
         try {
             val key = store.createKey("Test signing", "target.example", "alice", pin)
             keyAlias = key.alias
-            val workstation = store.createWorkstation(
-                "Test workstation", "workstation.example", 22, "alice", "/home/alice/.agent.sock", pin,
-            )
+            val workstation =
+                store.createWorkstation(
+                    "Test workstation",
+                    "workstation.example",
+                    22,
+                    "alice",
+                    "/home/alice/.agent.sock",
+                    pin,
+                )
             transportAlias = workstation.alias
             store.setAllowedKeys(workstation.id, setOf(key.id))
             store.recordActivity("Fixture activity event")
@@ -39,7 +204,12 @@ class EnrollmentStoreTest {
             assertNull(persisted.keyPair(checkNotNull(key.alias)).private.encoded)
 
             assertTrue(persisted.removeKey(key.id))
-            assertTrue(persisted.workstations.single().allowedKeyIds.isEmpty())
+            assertTrue(
+                persisted.workstations
+                    .single()
+                    .allowedKeyIds
+                    .isEmpty(),
+            )
             val androidKeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
             assertFalse(androidKeyStore.containsAlias(key.alias))
             assertTrue(persisted.removeWorkstation(workstation.id))
@@ -47,12 +217,26 @@ class EnrollmentStoreTest {
             assertTrue(EnrollmentStore(context, prefsName).keys.isEmpty())
         } finally {
             keyAlias?.let { alias ->
-                runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) } }
+                runCatching {
+                    KeyStore.getInstance("AndroidKeyStore").apply {
+                        load(null)
+                        deleteEntry(alias)
+                    }
+                }
             }
             transportAlias?.let { alias ->
-                runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) } }
+                runCatching {
+                    KeyStore.getInstance("AndroidKeyStore").apply {
+                        load(null)
+                        deleteEntry(alias)
+                    }
+                }
             }
-            context.getSharedPreferences(prefsName, 0).edit().clear().commit()
+            context
+                .getSharedPreferences(prefsName, 0)
+                .edit()
+                .clear()
+                .commit()
         }
     }
 
@@ -79,21 +263,32 @@ class EnrollmentStoreTest {
             assertEquals(key.publicLine, restored.publicLine)
             assertEquals(KeyStorage.SOFTWARE, restored.storage)
             val challenge = "software signing works".toByteArray()
-            val signature = Signature.getInstance("SHA256withECDSA", "BC").run {
-                initSign(destination.keyPair(restored).private)
-                update(challenge)
-                sign()
-            }
-            assertTrue(Signature.getInstance("SHA256withECDSA", "BC").run {
-                initVerify(destination.keyPair(restored).public)
-                update(challenge)
-                verify(signature)
-            })
+            val signature =
+                Signature.getInstance("SHA256withECDSA", "BC").run {
+                    initSign(destination.keyPair(restored).private)
+                    update(challenge)
+                    sign()
+                }
+            assertTrue(
+                Signature.getInstance("SHA256withECDSA", "BC").run {
+                    initVerify(destination.keyPair(restored).public)
+                    update(challenge)
+                    verify(signature)
+                },
+            )
         } finally {
             source.keys.toList().forEach { source.removeKey(it.id) }
             destination.keys.toList().forEach { destination.removeKey(it.id) }
-            context.getSharedPreferences(sourcePrefs, 0).edit().clear().commit()
-            context.getSharedPreferences(destinationPrefs, 0).edit().clear().commit()
+            context
+                .getSharedPreferences(sourcePrefs, 0)
+                .edit()
+                .clear()
+                .commit()
+            context
+                .getSharedPreferences(destinationPrefs, 0)
+                .edit()
+                .clear()
+                .commit()
         }
     }
 }

@@ -15,21 +15,10 @@ plugins {
 }
 
 val hotSwanEnabled = providers.gradleProperty("enableHotSwan").orNull == "true"
-val sshLabEnabled = providers.gradleProperty("enableSshLab").orNull == "true"
-val enrollmentEnabled = providers.gradleProperty("enableEnrollment").orNull == "true"
-require(listOf(hotSwanEnabled, sshLabEnabled, enrollmentEnabled).count { it } <= 1) {
-    "Build HotSwan, enrollment/lab, and the normal app separately."
-}
-// The old SSH-lab switch remains as a compatibility alias. There is one live-capable debug APK.
-val enrollmentBuildEnabled = sshLabEnabled || enrollmentEnabled
 if (hotSwanEnabled) {
     layout.buildDirectory.set(layout.projectDirectory.dir("build-hotswan"))
     apply(plugin = "com.github.skydoves.compose.hotswan.compiler")
 }
-if (enrollmentBuildEnabled) {
-    layout.buildDirectory.set(layout.projectDirectory.dir("build-enrollment"))
-}
-
 android {
     namespace = "dev.droid007"
     compileSdk = 36
@@ -51,6 +40,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     if (hotSwanEnabled) {
@@ -58,20 +48,21 @@ android {
             applicationIdSuffix = ".hotswan"
         }
     }
-    if (enrollmentBuildEnabled) {
-        buildTypes.named("debug") { applicationIdSuffix = ".enrollment" }
-        sourceSets.named("debug") {
-            kotlin.directories += "src/lab/java"
-            kotlin.directories += "src/enrollment/java"
-            manifest.srcFile("src/enrollment/AndroidManifest.xml")
-        }
-        sourceSets.named("testDebug") {
-            kotlin.directories += "src/labTest/java"
-        }
-        sourceSets.named("androidTest") {
-            kotlin.directories.clear()
-            kotlin.directories += "src/enrollmentAndroidTest/java"
-        }
+    sourceSets.named("main") {
+        kotlin.directories += "src/enrollment/java"
+        kotlin.directories += "src/lab/java"
+        manifest.srcFile("src/enrollment/AndroidManifest.xml")
+    }
+    sourceSets.named("debug") {
+        kotlin.directories += "src/debug/java"
+        kotlin.directories += "src/labDebug/java"
+        manifest.srcFile("src/labDebug/AndroidManifest.xml")
+    }
+    sourceSets.named("testDebug") {
+        kotlin.directories += "src/labTest/java"
+    }
+    sourceSets.named("androidTest") {
+        kotlin.directories += "src/enrollmentAndroidTest/java"
     }
 }
 
@@ -85,8 +76,6 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.test.runner)
     androidTestImplementation(libs.test.ext.junit)
-    if (enrollmentBuildEnabled) {
-        debugImplementation(libs.sshj)
-        debugImplementation(libs.bcprov)
-    }
+    implementation(libs.sshj)
+    implementation(libs.bcprov)
 }

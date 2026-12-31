@@ -5,10 +5,11 @@ import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import androidx.activity.ComponentActivity
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -19,21 +20,12 @@ import androidx.lifecycle.viewModelScope
 import dev.droid007.approval.ApprovalModel
 import dev.droid007.approval.ApprovalResult
 import dev.droid007.approval.ApprovalScreen
+import dev.droid007.approval.ApprovalState
 import dev.droid007.approval.ApprovalTheme
 import dev.droid007.approval.CardTitle
 import dev.droid007.approval.Mark
 import dev.droid007.approval.Panel
-import androidx.compose.material3.MaterialTheme
-import dev.droid007.approval.ApprovalState
 import dev.droid007.approval.VerifiedIdentity
-import java.io.DataInputStream
-import java.io.DataOutputStream
-import java.io.IOException
-import java.security.KeyPairGenerator
-import java.security.MessageDigest
-import java.security.PublicKey
-import java.security.spec.ECGenParameterSpec
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +40,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.KeyType
 import net.schmizz.sshj.connection.channel.forwarded.AbstractForwardedChannel
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+import java.security.KeyPairGenerator
+import java.security.MessageDigest
+import java.security.PublicKey
+import java.security.spec.ECGenParameterSpec
+import java.util.concurrent.atomic.AtomicBoolean
 
 class LabActivity : ComponentActivity() {
     private val lab by viewModels<LabConnection>()
@@ -56,18 +56,20 @@ class LabActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         actionBar?.hide()
         enableEdgeToEdge()
-        val endpoint = LabEndpoint(
-            intent.getStringExtra("host") ?: "127.0.0.1",
-            intent.getIntExtra("port", 0),
-            intent.getStringExtra("username").orEmpty(),
-            intent.getStringExtra("fingerprint").orEmpty(),
-            intent.getStringExtra("socket").orEmpty(),
-        )
-        val target = lab.target(
-            endpoint.username,
-            intent.getStringExtra("targetHostKey"),
-            intent.getStringExtra("hopHostKey"),
-        )
+        val endpoint =
+            LabEndpoint(
+                intent.getStringExtra("host") ?: "127.0.0.1",
+                intent.getIntExtra("port", 0),
+                intent.getStringExtra("username").orEmpty(),
+                intent.getStringExtra("fingerprint").orEmpty(),
+                intent.getStringExtra("socket").orEmpty(),
+            )
+        val target =
+            lab.target(
+                endpoint.username,
+                intent.getStringExtra("targetHostKey"),
+                intent.getStringExtra("hopHostKey"),
+            )
         val output = checkNotNull(getExternalFilesDir(null))
         output.resolve("transport.pub").writeText(publicKeyLine(LabKeys.credential.public) + "\n")
         output.resolve("signing.pub").writeText(publicKeyLine(LabKeys.signer.public) + "\n")
@@ -84,9 +86,10 @@ class LabActivity : ComponentActivity() {
                             Text(lab.status)
                             Button(
                                 onClick = { if (target != null) lab.connect(endpoint, target) },
-                                enabled = target != null && endpoint.port in 1024..65535 &&
-                                    endpoint.username.isNotEmpty() && endpoint.fingerprint.startsWith("SHA256:") &&
-                                    endpoint.socket.endsWith("/android.sock") && !lab.started,
+                                enabled =
+                                    target != null && endpoint.port in 1024..65535 &&
+                                        endpoint.username.isNotEmpty() && endpoint.fingerprint.startsWith("SHA256:") &&
+                                        endpoint.socket.endsWith("/android.sock") && !lab.started,
                             ) {
                                 Text("Connect lab tunnel")
                             }
@@ -106,13 +109,15 @@ private object LabKeys {
     @Synchronized
     fun reserveSession(session: ByteArray): Boolean = replayCache.reserve(session)
 
-    private fun newKey() = KeyPairGenerator.getInstance("EC").apply {
-        initialize(ECGenParameterSpec("secp256r1"))
-    }.generateKeyPair()
+    private fun newKey() =
+        KeyPairGenerator
+            .getInstance("EC")
+            .apply {
+                initialize(ECGenParameterSpec("secp256r1"))
+            }.generateKeyPair()
 }
 
-private fun publicKeyLine(key: PublicKey): String =
-    "${KeyType.fromKey(key)} ${Base64.encodeToString(publicKeyBlob(key), Base64.NO_WRAP)}"
+private fun publicKeyLine(key: PublicKey): String = "${KeyType.fromKey(key)} ${Base64.encodeToString(publicKeyBlob(key), Base64.NO_WRAP)}"
 
 private fun publicKeyBlob(key: PublicKey): ByteArray = Buffer.PlainBuffer().putPublicKey(key).compactData
 
@@ -121,7 +126,12 @@ private const val APPROVAL_MILLIS = 20_000L
 internal class LabConnection : ViewModel() {
     val approvals = ApprovalModel(SystemClock::elapsedRealtime)
     private val channels = Semaphore(8)
-    private data class Decision(val requestId: Long, val answer: CompletableDeferred<Boolean>)
+
+    private data class Decision(
+        val requestId: Long,
+        val answer: CompletableDeferred<Boolean>,
+    )
+
     private var decision: Decision? = null
 
     var status by mutableStateOf("Waiting for lab enrollment")
@@ -130,18 +140,24 @@ internal class LabConnection : ViewModel() {
         private set
     private var transport: LabTransport? = null
 
-    fun target(username: String, hostKey: String?, hopKey: String?): LabTarget? {
+    fun target(
+        username: String,
+        hostKey: String?,
+        hopKey: String?,
+    ): LabTarget? {
         val blob = decodeKey(hostKey) ?: return null
         val hop = if (hopKey == null) null else decodeKey(hopKey) ?: return null
         initializeLabCryptoProvider()
         if (!isCanonicalHostKey(blob) || (hop != null && !isCanonicalHostKey(hop))) return null
-        val fingerprint = hostFingerprint(blob) { hash ->
-            Base64.encodeToString(hash, Base64.NO_WRAP or Base64.NO_PADDING)
-        }
+        val fingerprint =
+            hostFingerprint(blob) { hash ->
+                Base64.encodeToString(hash, Base64.NO_WRAP or Base64.NO_PADDING)
+            }
         val identity = VerifiedIdentity("Pinned SSH target (lab)", username, fingerprint, keyName = "Temporary lab key")
-        val hopFingerprint = hop?.let {
-            hostFingerprint(it) { hash -> Base64.encodeToString(hash, Base64.NO_WRAP or Base64.NO_PADDING) }
-        }
+        val hopFingerprint =
+            hop?.let {
+                hostFingerprint(it) { hash -> Base64.encodeToString(hash, Base64.NO_WRAP or Base64.NO_PADDING) }
+            }
         return LabTarget(identity, blob, hop, hopFingerprint)
     }
 
@@ -153,7 +169,10 @@ internal class LabConnection : ViewModel() {
         return publicKeyBlob(publicKey).contentEquals(blob)
     }
 
-    fun connect(endpoint: LabEndpoint, target: LabTarget) {
+    fun connect(
+        endpoint: LabEndpoint,
+        target: LabTarget,
+    ) {
         if (started) return
         started = true
         status = "Connecting"
@@ -177,7 +196,10 @@ internal class LabConnection : ViewModel() {
         }
     }
 
-    fun decide(id: Long, approve: Boolean) {
+    fun decide(
+        id: Long,
+        approve: Boolean,
+    ) {
         val active = decision ?: return
         if (active.requestId != id || active.answer.isCompleted) return
         approvals.decide(id, approve)
@@ -190,25 +212,30 @@ internal class LabConnection : ViewModel() {
         Thread { runCatching { tunnel.close() } }.start()
     }
 
-    private suspend fun confirm(identity: VerifiedIdentity, frames: Channel<ByteArray>): Boolean {
+    private suspend fun confirm(
+        identity: VerifiedIdentity,
+        frames: Channel<ByteArray>,
+    ): Boolean {
         var acquired: Decision? = null
         return try {
-            val active = withContext(Dispatchers.Main.immediate) {
-                if (decision != null) return@withContext null
-                Decision(
-                    approvals.receive(identity, reportedCaller = null, lifetimeMillis = APPROVAL_MILLIS),
-                    CompletableDeferred(),
-                ).also {
-                    acquired = it
-                    decision = it
+            val active =
+                withContext(Dispatchers.Main.immediate) {
+                    if (decision != null) return@withContext null
+                    Decision(
+                        approvals.receive(identity, reportedCaller = null, lifetimeMillis = APPROVAL_MILLIS),
+                        CompletableDeferred(),
+                    ).also {
+                        acquired = it
+                        decision = it
+                    }
+                } ?: return false
+            val approved =
+                withTimeoutOrNull(APPROVAL_MILLIS) {
+                    select {
+                        frames.onReceiveCatching { false }
+                        active.answer.onAwait { it }
+                    }
                 }
-            } ?: return false
-            val approved = withTimeoutOrNull(APPROVAL_MILLIS) {
-                select {
-                    frames.onReceiveCatching { false }
-                    active.answer.onAwait { it }
-                }
-            }
             if (approved == null) {
                 withContext(Dispatchers.Main.immediate) { approvals.expireAfterTimeout(active.requestId) }
             }
@@ -223,7 +250,10 @@ internal class LabConnection : ViewModel() {
         }
     }
 
-    private suspend fun serve(channel: AbstractForwardedChannel, target: LabTarget) {
+    private suspend fun serve(
+        channel: AbstractForwardedChannel,
+        target: LabTarget,
+    ) {
         try {
             channel.use {
                 if (!channels.tryAcquire()) return
@@ -238,43 +268,54 @@ internal class LabConnection : ViewModel() {
         }
     }
 
-    private suspend fun exchange(channel: AbstractForwardedChannel, target: LabTarget) = coroutineScope {
+    private suspend fun exchange(
+        channel: AbstractForwardedChannel,
+        target: LabTarget,
+    ) = coroutineScope {
         val agent = LabAgent(LabKeys.signer, target, LabKeys::reserveSession)
         val frames = Channel<ByteArray>(capacity = 1)
         val disconnected = AtomicBoolean()
-        val reader = launch {
-            val input = DataInputStream(channel.inputStream)
-            try {
-                while (true) {
-                    val size = input.readInt()
-                    if (size !in 1..16_384) break
-                    val frame = ByteArray(size)
-                    input.readFully(frame)
-                    frames.send(frame)
+        val reader =
+            launch {
+                val input = DataInputStream(channel.inputStream)
+                try {
+                    while (true) {
+                        val size = input.readInt()
+                        if (size !in 1..16_384) break
+                        val frame = ByteArray(size)
+                        input.readFully(frame)
+                        frames.send(frame)
+                    }
+                } catch (_: IOException) {
+                    // EOF must wake a pending approval immediately.
+                } finally {
+                    disconnected.set(true)
+                    frames.close()
                 }
-            } catch (_: IOException) {
-                // EOF must wake a pending approval immediately.
-            } finally {
-                disconnected.set(true)
-                frames.close()
             }
-        }
         val output = DataOutputStream(channel.outputStream)
         try {
             for (frame in frames) {
                 val action = agent.accept(frame)
-                val response = when (action) {
-                    is AgentAction.Reply -> action.payload
-                    is AgentAction.Confirm -> {
-                        val hop = if (action.forwarded) "Pinned SSH hop (lab) · ${target.hopFingerprint}" else null
-                        if (confirm(target.identity.copy(hop = hop), frames) && !disconnected.get()) {
-                            agent.sign(action)
-                        } else {
+                val response =
+                    when (action) {
+                        is AgentAction.Reply -> {
+                            action.payload
+                        }
+
+                        is AgentAction.Confirm -> {
+                            val hop = if (action.forwarded) "Pinned SSH hop (lab) · ${target.hopFingerprint}" else null
+                            if (confirm(target.identity.copy(hop = hop), frames) && !disconnected.get()) {
+                                agent.sign(action)
+                            } else {
+                                agentFailure
+                            }
+                        }
+
+                        is AgentAction.AddIdentity -> {
                             agentFailure
                         }
                     }
-                    is AgentAction.AddIdentity -> agentFailure
-                }
                 if (disconnected.get()) break
                 output.writeInt(response.size)
                 output.write(response)
@@ -288,7 +329,10 @@ internal class LabConnection : ViewModel() {
     }
 }
 
-internal fun hostFingerprint(hostKeyBlob: ByteArray, encodeBase64: (ByteArray) -> String): String {
+internal fun hostFingerprint(
+    hostKeyBlob: ByteArray,
+    encodeBase64: (ByteArray) -> String,
+): String {
     val hash = MessageDigest.getInstance("SHA-256").digest(hostKeyBlob)
     return "SHA256:" + encodeBase64(hash)
 }

@@ -90,6 +90,14 @@ in
     lab-down.exec = "exec ${lib.getExe sshLab} down";
   };
 
+  git-hooks.hooks.spotless-ktlint = {
+    enable = true;
+    name = "Spotless (ktlint)";
+    entry = "./gradlew spotlessCheck --daemon";
+    types = [ "kotlin" ];
+    pass_filenames = false;
+  };
+
   profiles.waydroid.module = {
     packages = [ pkgs.waydroid pkgs.weston ];
     env.WAYLAND_DISPLAY = "waydroid-${builtins.substring 0 12 (builtins.hashString "sha256" config.devenv.root)}";

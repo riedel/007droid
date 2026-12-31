@@ -6,15 +6,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EnrollmentConfigTest {
-    private val config = EnrollmentConfig(
-        keys = listOf(ConfigKey("old-key", "Work", "target.example", "alice", "dGVzdC1wdWJsaWMta2V5")),
-        workstations = listOf(
-            ConfigWorkstation(
-                "old-workstation", "Build host", "workstation.example", 2222, "alice",
-                "/home/alice/.007droid/agent.sock", "dGVzdC13b3Jrc3RhdGlvbi1rZXk=", setOf("old-key"),
-            ),
-        ),
-    )
+    private val config =
+        EnrollmentConfig(
+            keys = listOf(ConfigKey("old-key", "Work", "target.example", "alice", "dGVzdC1wdWJsaWMta2V5")),
+            workstations =
+                listOf(
+                    ConfigWorkstation(
+                        "old-workstation",
+                        "Build host",
+                        "workstation.example",
+                        2222,
+                        "alice",
+                        "/home/alice/.007droid/agent.sock",
+                        "dGVzdC13b3Jrc3RhdGlvbi1rZXk=",
+                        setOf("old-key"),
+                    ),
+                ),
+        )
 
     @Test
     fun plainJsonRoundTripsOnlyConfigurationMetadata() {
@@ -39,15 +47,17 @@ class EnrollmentConfigTest {
 
     @Test
     fun softwarePrivateMaterialCanOnlyTravelInsideAnEncryptedBundle() {
-        val software = config.copy(
-            keys = listOf(
-                config.keys.single().copy(
-                    publicKey = "ecdsa-sha2-nistp256 AAAA",
-                    privateKeyPkcs8 = "cHJpdmF0ZQ==",
-                    origin = KeyOrigin.REMOTE_SSH_ADD.name,
-                ),
-            ),
-        )
+        val software =
+            config.copy(
+                keys =
+                    listOf(
+                        config.keys.single().copy(
+                            publicKey = "ecdsa-sha2-nistp256 AAAA",
+                            privateKeyPkcs8 = "cHJpdmF0ZQ==",
+                            origin = KeyOrigin.REMOTE_SSH_ADD.name,
+                        ),
+                    ),
+            )
         assertThrows(IllegalArgumentException::class.java) { EnrollmentConfigCodec.encode(software) }
         val encoded = EnrollmentConfigCodec.encode(software, "secure-passphrase".toCharArray())
         val json = encoded.toString(Charsets.UTF_8)
@@ -59,14 +69,18 @@ class EnrollmentConfigTest {
 
     @Test
     fun importRejectsAnAllowlistReferenceToAnUnknownKey() {
-        val invalid = config.copy(
-            workstations = listOf(config.workstations.single().copy(allowedKeyIds = setOf("missing"))),
-        )
+        val invalid =
+            config.copy(
+                workstations = listOf(config.workstations.single().copy(allowedKeyIds = setOf("missing"))),
+            )
         val encoded = EnrollmentConfigCodec.encode(invalid)
         assertThrows(IllegalArgumentException::class.java) { EnrollmentConfigCodec.decode(encoded) }
     }
 
-    private fun assertEqualsConfig(expected: EnrollmentConfig, actual: EnrollmentConfig) {
+    private fun assertEqualsConfig(
+        expected: EnrollmentConfig,
+        actual: EnrollmentConfig,
+    ) {
         assertTrue(expected.keys == actual.keys)
         assertTrue(expected.workstations == actual.workstations)
     }

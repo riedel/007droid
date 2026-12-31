@@ -175,6 +175,6 @@ The report should include:
 - Outcomes as completed, incomplete/blocked, or untested; never upgrade a silent or unconfirmed action into success.
 - Limitations: simulated participant, text logged for TalkBack TTS rather than verified audio, automation/response timing not human performance, delayed-speech/withheld-key behavior, and timeout/deadline effects.
 - Cleanup result and any remaining fixture/data state.
-- For 007droid, update `docs/usability-sessions.md`, `docs/accessibility-walkthrough.md` and `DEVELOPMENT.md` as appropriate, and leave user-owned app/test edits out of report commits.
+- For 007droid, update `docs/usability-sessions.md` and `docs/accessibility-walkthrough.md` as appropriate, and leave user-owned app/test edits out of report commits.
 
 Useful references: `docs/accessibility-walkthrough.md` for the coverage matrix and `scripts/speech-only.sh` for the recorder implementation. Human audible review and continuous-audio testing are optional follow-ups, not gate requirements; this skill establishes basic accessibility soundness from what a fresh keyboard-and-speech participant could understand.

@@ -2,7 +2,7 @@
 set -euo pipefail
 unset ADB_SERVER_SOCKET ANDROID_ADB_SERVER_ADDRESS ANDROID_ADB_SERVER_PORT
 
-app=de.tillr.droid007.enrollment
+app=de.tillr.droid007
 serial=$(waydroid-check)
 remote="/data/local/tmp/007droid-transport-$$.xml"
 mapped=
@@ -29,7 +29,7 @@ target_fingerprint=$(ssh-keygen -lf "$dir/target.host.pub" | awk '{print $2}')
 hop_fingerprint=$(ssh-keygen -lf "$dir/workstation.host.pub" | awk '{print $2}')
 adb -s "$serial" reverse --no-rebind "tcp:$workstation" "tcp:$workstation"
 mapped=$workstation
-adb -s "$serial" install -r app/build-enrollment/outputs/apk/debug/app-debug.apk
+adb -s "$serial" install -r app/build/outputs/apk/debug/app-debug.apk
 
 start_app() {
     local pinned=${1:-$fingerprint}

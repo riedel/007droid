@@ -1,17 +1,17 @@
 package dev.droid007.lab
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class EnrollmentScreenTest {
-    @get:Rule val compose = createAndroidComposeRule<EnrollmentActivity>()
+    @get:Rule val compose = createAndroidComposeRule<dev.droid007.MainActivity>()
 
     @Test
     fun workstationFormIncludesEndpointAndRemoteSocketPath() {
@@ -51,17 +51,22 @@ class EnrollmentScreenTest {
 
     @Test
     fun selectedPageExposesItsTitleAsPaneAndHeading() {
-        compose.onNodeWithTag("page-pane")
+        compose
+            .onNodeWithTag("page-pane")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "SSH keys"))
-        compose.onNodeWithTag("page-heading")
+        compose
+            .onNodeWithTag("page-heading")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        compose.onNodeWithText("Your signing identities and the destinations they are pinned to.")
+        compose
+            .onNodeWithText("Your signing identities and the destinations they are pinned to.")
             .assertIsDisplayed()
 
         compose.onNodeWithText("Machines").performClick()
-        compose.onNodeWithTag("page-pane")
+        compose
+            .onNodeWithTag("page-pane")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Machines"))
-        compose.onNodeWithTag("page-heading")
+        compose
+            .onNodeWithTag("page-heading")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
@@ -76,7 +81,8 @@ class EnrollmentScreenTest {
     @Test
     fun keyProtectionChoiceIsOneLabeledToggle() {
         compose.onNodeWithText("+ Add key").performClick()
-        compose.onNodeWithText("Exportable software key (encrypted at rest)")
+        compose
+            .onNodeWithText("Exportable software key (encrypted at rest)")
             .assertIsDisplayed()
             .assertIsOff()
             .performClick()

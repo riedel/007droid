@@ -5,25 +5,25 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import dev.droid007.approval.VerifiedIdentity
+import net.schmizz.sshj.common.Buffer
+import net.schmizz.sshj.common.KeyType
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
-import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.PublicKey
 import java.security.interfaces.ECPrivateKey
 import java.security.interfaces.ECPublicKey
-import java.security.spec.PKCS8EncodedKeySpec
+import java.security.spec.ECFieldFp
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECPoint
-import java.security.spec.ECFieldFp
+import java.security.spec.PKCS8EncodedKeySpec
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.spec.GCMParameterSpec
-import net.schmizz.sshj.common.Buffer
-import net.schmizz.sshj.common.KeyType
-import org.json.JSONArray
-import org.json.JSONObject
 
 internal data class EnrolledKey(
     val id: String,
@@ -40,6 +40,7 @@ internal data class EnrolledKey(
 )
 
 internal enum class KeyStorage { KEYSTORE, SOFTWARE }
+
 internal enum class KeyOrigin { LOCAL, REMOTE_SSH_ADD, CONFIG_IMPORT }
 
 internal data class EnrolledWorkstation(
@@ -55,11 +56,21 @@ internal data class EnrolledWorkstation(
     val allowedKeyIds: Set<String>,
 )
 
-internal data class ParsedHostKey(val blob: ByteArray, val fingerprint: String)
-internal data class EnrollmentActivityEvent(val timestampMillis: Long, val message: String)
+internal data class ParsedHostKey(
+    val blob: ByteArray,
+    val fingerprint: String,
+)
+
+internal data class EnrollmentActivityEvent(
+    val timestampMillis: Long,
+    val message: String,
+)
 
 /** Public profiles are persisted with Keystore aliases or Keystore-wrapped software private keys. */
-internal class EnrollmentStore(context: Context, preferencesName: String = "enrollment-v1") {
+internal class EnrollmentStore(
+    context: Context,
+    preferencesName: String = "enrollment-v1",
+) {
     private val appContext = context.applicationContext
     private val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
     private var cleanupAliases = preferences.getStringSet("cleanupAliases", emptySet()).orEmpty().toMutableSet()
@@ -76,21 +87,25 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
     @Synchronized
     fun recordActivity(message: String) {
         activityLog = (listOf(EnrollmentActivityEvent(System.currentTimeMillis(), message)) + activityLog).take(100)
-        preferences.edit().putString(
-            "activity",
-            JSONArray().apply {
-                activityLog.forEach { event ->
-                    put(JSONObject().put("timestampMillis", event.timestampMillis).put("message", event.message))
-                }
-            }.toString(),
-        ).commit()
+        preferences
+            .edit()
+            .putString(
+                "activity",
+                JSONArray()
+                    .apply {
+                        activityLog.forEach { event ->
+                            put(JSONObject().put("timestampMillis", event.timestampMillis).put("message", event.message))
+                        }
+                    }.toString(),
+            ).commit()
     }
 
     init {
         if (unavailableKeyIds.isNotEmpty()) {
-            workstations = workstations.map { workstation ->
-                workstation.copy(allowedKeyIds = workstation.allowedKeyIds - unavailableKeyIds)
-            }
+            workstations =
+                workstations.map { workstation ->
+                    workstation.copy(allowedKeyIds = workstation.allowedKeyIds - unavailableKeyIds)
+                }
             unavailableKeyIds.forEach { removePublicFile("signing-$it.pub") }
             persist()
         }
@@ -98,21 +113,39 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
         writePublicFiles()
     }
 
-    fun createKey(name: String, host: String, username: String, pin: ParsedHostKey): EnrolledKey {
+    fun createKey(
+        name: String,
+        host: String,
+        username: String,
+        pin: ParsedHostKey,
+    ): EnrolledKey {
         require(name.isNotBlank() && host.isNotBlank() && username.isNotBlank())
-        require(name.length <= 120 && host.length <= 253 && username.length <= 120 &&
-            !name.any(Char::isISOControl) && host.none { it.isWhitespace() || it.isISOControl() } &&
-            username.none { it.isWhitespace() || it.isISOControl() }) {
+        require(
+            name.length <= 120 && host.length <= 253 && username.length <= 120 &&
+                !name.any(Char::isISOControl) && host.none { it.isWhitespace() || it.isISOControl() } &&
+                username.none { it.isWhitespace() || it.isISOControl() },
+        ) {
             "Use a short key label, hostname, and SSH username without control characters or whitespace in the host/account."
         }
         require(KeyType.fromKey(Buffer.PlainBuffer(pin.blob).readPublicKey()) == KeyType.ED25519) {
             "The destination must use an Ed25519 host key for this MVP."
         }
-        val id = java.util.UUID.randomUUID().toString()
+        val id =
+            java.util.UUID
+                .randomUUID()
+                .toString()
         val alias = "007droid.sign.$id"
         val pair = generateKeystoreKey(alias)
-        val created = EnrolledKey(id, name.trim(), host.trim(), username.trim(), encode(pin.blob), alias,
-            publicKeyLine(pair.public))
+        val created =
+            EnrolledKey(
+                id,
+                name.trim(),
+                host.trim(),
+                username.trim(),
+                encode(pin.blob),
+                alias,
+                publicKeyLine(pair.public),
+            )
         keys = keys + created
         persist()
         writePublicFiles()
@@ -131,16 +164,146 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
         require(KeyType.fromKey(pair.public) == KeyType.ECDSA256) {
             "Exportable software keys currently support ECDSA P-256 only."
         }
-        val id = java.util.UUID.randomUUID().toString()
+        val id =
+            java.util.UUID
+                .randomUUID()
+                .toString()
         val (iv, wrapped) = wrapPrivateKey(pair.private.encoded ?: error("Software private key has no encoding."))
-        val created = EnrolledKey(
-            id, name.trim(), host.trim(), username.trim(), encode(pin.blob), null,
-            publicKeyLine(pair.public), KeyStorage.SOFTWARE, origin, encode(wrapped), encode(iv),
-        )
+        val created =
+            EnrolledKey(
+                id,
+                name.trim(),
+                host.trim(),
+                username.trim(),
+                encode(pin.blob),
+                null,
+                publicKeyLine(pair.public),
+                KeyStorage.SOFTWARE,
+                origin,
+                encode(wrapped),
+                encode(iv),
+            )
         keys = keys + created
         persist()
         writePublicFiles()
         return created
+    }
+
+    /** Generates disposable screenshot profiles as an encrypted config, then imports them locally. */
+    fun initializeDebugScreenshotProfiles() {
+        require(appContext.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            "Screenshot profiles can only be initialized in a debuggable build."
+        }
+        if (preferences.getBoolean("debugScreenshotFixture", false)) {
+            require(hasOnlyDebugScreenshotProfiles()) {
+                "Screenshot fixture data was changed; refusing to capture enrollment or activity data."
+            }
+            return
+        }
+        require(keys.isEmpty() && workstations.isEmpty() && activityLog.isEmpty()) {
+            "Screenshot fixture initialization requires an empty app profile and activity log. Existing data was preserved."
+        }
+        initializeLabCryptoProvider()
+        val ed25519 = KeyPairGenerator.getInstance("Ed25519", "BC")
+        val ecdsa = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }
+
+        fun pin(): String {
+            val pair = ed25519.generateKeyPair()
+            return Base64.encodeToString(Buffer.PlainBuffer().putPublicKey(pair.public).compactData, Base64.NO_WRAP)
+        }
+        val keys =
+            listOf(
+                Triple("Work Git", "github.com", "git"),
+                Triple("Home NAS", "nas.home", "till"),
+                Triple("Lab server", "lab.example.org", "till"),
+            ).mapIndexed { index, (name, host, username) ->
+                val pair = ecdsa.generateKeyPair()
+                ConfigKey(
+                    "screenshot-key-$index",
+                    name,
+                    host,
+                    username,
+                    pin(),
+                    publicKeyLine(pair.public),
+                    Base64.encodeToString(pair.private.encoded, Base64.NO_WRAP),
+                    KeyOrigin.CONFIG_IMPORT.name,
+                )
+            }
+        val workstation =
+            ConfigWorkstation(
+                "screenshot-workstation",
+                "ThinkPad",
+                "workstation.example",
+                22,
+                "till",
+                "/home/till/.007droid/agent.sock",
+                pin(),
+                setOf(keys.first().id),
+            )
+        val password = "007droid-debug-screenshot-fixture-v1".toCharArray()
+        val bytes = EnrollmentConfigCodec.encode(EnrollmentConfig(keys, listOf(workstation)), password)
+        try {
+            importConfig(bytes, password)
+            check(
+                preferences
+                    .edit()
+                    .putString("debugScreenshotFixtureFingerprint", debugScreenshotProfileFingerprint())
+                    .putBoolean("debugScreenshotFixture", true)
+                    .commit(),
+            ) {
+                "Could not persist screenshot fixture state."
+            }
+        } finally {
+            password.fill('\u0000')
+            bytes.fill(0)
+        }
+    }
+
+    private fun hasOnlyDebugScreenshotProfiles(): Boolean {
+        val savedFingerprint = preferences.getString("debugScreenshotFixtureFingerprint", null) ?: return false
+        return keys.size == 3 &&
+            workstations.size == 1 &&
+            savedFingerprint == debugScreenshotProfileFingerprint() &&
+            activityLog.all { it.timestampMillis > 0 && it.message == DEBUG_SCREENSHOT_STATUS }
+    }
+
+    private fun debugScreenshotProfileFingerprint(): String {
+        val fields = mutableListOf<String?>()
+        keys.sortedBy { it.id }.forEach { key ->
+            fields += "key"
+            fields += key.id
+            fields += key.name
+            fields += key.host
+            fields += key.username
+            fields += key.hostKey
+            fields += key.alias
+            fields += key.publicLine
+            fields += key.storage.name
+            fields += key.origin.name
+            fields += key.wrappedPrivateKey
+            fields += key.wrapIv
+        }
+        workstations.sortedBy { it.id }.forEach { workstation ->
+            fields += "workstation"
+            fields += workstation.id
+            fields += workstation.name
+            fields += workstation.host
+            fields += workstation.port.toString()
+            fields += workstation.username
+            fields += workstation.socket
+            fields += workstation.hostKey
+            fields += workstation.alias
+            fields += workstation.publicLine
+            workstation.allowedKeyIds.sorted().forEach { fields += it }
+        }
+        val canonical =
+            fields.joinToString(separator = "") { field ->
+                if (field == null) "-1:" else "${field.length}:$field"
+            }
+        return Base64.encodeToString(
+            MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8)),
+            Base64.NO_WRAP,
+        )
     }
 
     fun createRemoteAddedKey(
@@ -150,9 +313,12 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
         pair: KeyPair,
     ): EnrolledKey =
         createExportableKey(
-            name, target.host, target.username,
+            name,
+            target.host,
+            target.username,
             ParsedHostKey(targetHostKey, target.fingerprint),
-            pair, KeyOrigin.REMOTE_SSH_ADD,
+            pair,
+            KeyOrigin.REMOTE_SSH_ADD,
         )
 
     fun createWorkstation(
@@ -164,20 +330,36 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
         pin: ParsedHostKey,
     ): EnrolledWorkstation {
         require(name.isNotBlank() && host.isNotBlank() && username.isNotBlank())
-        require(name.length <= 120 && host.length <= 253 && username.length <= 120 &&
-            !name.any(Char::isISOControl) && host.none { it.isWhitespace() || it.isISOControl() } &&
-            username.none { it.isWhitespace() || it.isISOControl() }) {
+        require(
+            name.length <= 120 && host.length <= 253 && username.length <= 120 &&
+                !name.any(Char::isISOControl) && host.none { it.isWhitespace() || it.isISOControl() } &&
+                username.none { it.isWhitespace() || it.isISOControl() },
+        ) {
             "Use a short workstation label, hostname, and SSH username without control characters or whitespace in the host/account."
         }
         require(port in 1..65535)
         require(socket.startsWith("/") && !socket.contains('\n') && socket.toByteArray().size <= 100) {
             "Use an absolute remote Unix socket path of at most 100 bytes."
         }
-        val id = java.util.UUID.randomUUID().toString()
+        val id =
+            java.util.UUID
+                .randomUUID()
+                .toString()
         val alias = "007droid.transport.$id"
         val pair = generateKeystoreKey(alias)
-        val created = EnrolledWorkstation(id, name.trim(), host.trim(), port, username.trim(), socket.trim(),
-            encode(pin.blob), alias, publicKeyLine(pair.public), emptySet())
+        val created =
+            EnrolledWorkstation(
+                id,
+                name.trim(),
+                host.trim(),
+                port,
+                username.trim(),
+                socket.trim(),
+                encode(pin.blob),
+                alias,
+                publicKeyLine(pair.public),
+                emptySet(),
+            )
         workstations = workstations + created
         persist()
         writePublicFiles()
@@ -197,16 +379,21 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
                         host = it.host,
                         username = it.username,
                         hostKey = it.hostKey,
-                        publicKey = it.takeIf { key -> includeSoftwarePrivateKeys && key.storage == KeyStorage.SOFTWARE }
-                            ?.publicLine.orEmpty(),
-                        privateKeyPkcs8 = it.takeIf {
-                            includeSoftwarePrivateKeys && it.storage == KeyStorage.SOFTWARE
-                        }?.let { key ->
-                            Base64.encodeToString(
-                                keyPair(key).private.encoded ?: error("Software private key has no encoding."),
-                                Base64.NO_WRAP,
-                            )
-                        },
+                        publicKey =
+                            it
+                                .takeIf { key -> includeSoftwarePrivateKeys && key.storage == KeyStorage.SOFTWARE }
+                                ?.publicLine
+                                .orEmpty(),
+                        privateKeyPkcs8 =
+                            it
+                                .takeIf {
+                                    includeSoftwarePrivateKeys && it.storage == KeyStorage.SOFTWARE
+                                }?.let { key ->
+                                    Base64.encodeToString(
+                                        keyPair(key).private.encoded ?: error("Software private key has no encoding."),
+                                        Base64.NO_WRAP,
+                                    )
+                                },
                         origin = it.origin.name,
                     )
                 },
@@ -217,7 +404,10 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
             passphrase,
         )
 
-    fun importConfig(bytes: ByteArray, passphrase: CharArray? = null) {
+    fun importConfig(
+        bytes: ByteArray,
+        passphrase: CharArray? = null,
+    ) {
         val config = EnrollmentConfigCodec.decode(bytes, passphrase)
         config.keys.forEach {
             val parsed = parsedStoredHostKey(it.hostKey)
@@ -229,45 +419,85 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
 
         val generatedAliases = mutableListOf<String>()
         try {
-            val idMap = config.keys.associate { it.id to java.util.UUID.randomUUID().toString() }
-            val importedKeys = config.keys.map { item ->
-                val id = idMap.getValue(item.id)
-                val imported = item.privateKeyPkcs8?.let { privateEncoded ->
-                    val publicBlob = decodeHostKey(item.publicKey.substringAfter(' '))
-                    val public = Buffer.PlainBuffer(publicBlob).readPublicKey()
-                    val private = KeyFactory.getInstance("EC").generatePrivate(
-                        PKCS8EncodedKeySpec(Base64.decode(privateEncoded, Base64.DEFAULT)),
-                    )
-                    KeyPair(public, private)
+            val idMap =
+                config.keys.associate {
+                    it.id to
+                        java.util.UUID
+                            .randomUUID()
+                            .toString()
                 }
-                if (imported == null) {
-                    val alias = "007droid.sign.$id"
+            val importedKeys =
+                config.keys.map { item ->
+                    val id = idMap.getValue(item.id)
+                    val imported =
+                        item.privateKeyPkcs8?.let { privateEncoded ->
+                            val publicBlob = decodeHostKey(item.publicKey.substringAfter(' '))
+                            val public = Buffer.PlainBuffer(publicBlob).readPublicKey()
+                            val private =
+                                KeyFactory.getInstance("EC").generatePrivate(
+                                    PKCS8EncodedKeySpec(Base64.decode(privateEncoded, Base64.DEFAULT)),
+                                )
+                            KeyPair(public, private)
+                        }
+                    if (imported == null) {
+                        val alias = "007droid.sign.$id"
+                        val pair = generateKeystoreKey(alias)
+                        generatedAliases += alias
+                        EnrolledKey(
+                            id,
+                            item.name.trim(),
+                            item.host.trim(),
+                            item.username.trim(),
+                            item.hostKey,
+                            alias,
+                            publicKeyLine(pair.public),
+                        )
+                    } else {
+                        require(publicKeyLine(imported.public) == item.publicKey) { "Software key does not match its public key." }
+                        require(KeyType.fromKey(imported.public) == KeyType.ECDSA256)
+                        require(keyPairMatches(imported)) { "Software private key does not match its public key." }
+                        val (iv, wrapped) =
+                            wrapPrivateKey(
+                                imported.private.encoded
+                                    ?: error("Imported private key has no encoding."),
+                            )
+                        EnrolledKey(
+                            id,
+                            item.name.trim(),
+                            item.host.trim(),
+                            item.username.trim(),
+                            item.hostKey,
+                            null,
+                            item.publicKey,
+                            KeyStorage.SOFTWARE,
+                            KeyOrigin.CONFIG_IMPORT,
+                            encode(wrapped),
+                            encode(iv),
+                        )
+                    }
+                }
+            val importedWorkstations =
+                config.workstations.map { item ->
+                    val id =
+                        java.util.UUID
+                            .randomUUID()
+                            .toString()
+                    val alias = "007droid.transport.$id"
                     val pair = generateKeystoreKey(alias)
                     generatedAliases += alias
-                    EnrolledKey(id, item.name.trim(), item.host.trim(), item.username.trim(), item.hostKey,
-                        alias, publicKeyLine(pair.public))
-                } else {
-                    require(publicKeyLine(imported.public) == item.publicKey) { "Software key does not match its public key." }
-                    require(KeyType.fromKey(imported.public) == KeyType.ECDSA256)
-                    require(keyPairMatches(imported)) { "Software private key does not match its public key." }
-                    val (iv, wrapped) = wrapPrivateKey(imported.private.encoded
-                        ?: error("Imported private key has no encoding."))
-                    EnrolledKey(
-                        id, item.name.trim(), item.host.trim(), item.username.trim(), item.hostKey, null,
-                        item.publicKey, KeyStorage.SOFTWARE, KeyOrigin.CONFIG_IMPORT, encode(wrapped), encode(iv),
+                    EnrolledWorkstation(
+                        id,
+                        item.name.trim(),
+                        item.host.trim(),
+                        item.port,
+                        item.username.trim(),
+                        item.socket.trim(),
+                        item.hostKey,
+                        alias,
+                        publicKeyLine(pair.public),
+                        item.allowedKeyIds.mapNotNull(idMap::get).toSet(),
                     )
                 }
-            }
-            val importedWorkstations = config.workstations.map { item ->
-                val id = java.util.UUID.randomUUID().toString()
-                val alias = "007droid.transport.$id"
-                val pair = generateKeystoreKey(alias)
-                generatedAliases += alias
-                EnrolledWorkstation(
-                    id, item.name.trim(), item.host.trim(), item.port, item.username.trim(), item.socket.trim(),
-                    item.hostKey, alias, publicKeyLine(pair.public), item.allowedKeyIds.mapNotNull(idMap::get).toSet(),
-                )
-            }
             keys = keys + importedKeys
             workstations = workstations + importedWorkstations
             persist()
@@ -278,11 +508,15 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
         }
     }
 
-    fun setAllowedKeys(workstationId: String, ids: Set<String>) {
+    fun setAllowedKeys(
+        workstationId: String,
+        ids: Set<String>,
+    ) {
         require(ids.all { id -> keys.any { it.id == id } })
-        workstations = workstations.map {
-            if (it.id == workstationId) it.copy(allowedKeyIds = ids) else it
-        }
+        workstations =
+            workstations.map {
+                if (it.id == workstationId) it.copy(allowedKeyIds = ids) else it
+            }
         persist()
     }
 
@@ -323,8 +557,9 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
 
     fun keyPair(alias: String): KeyPair {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val privateKey = store.getKey(alias, null) as? java.security.PrivateKey
-            ?: error("The enrolled private key is unavailable in Android Keystore.")
+        val privateKey =
+            store.getKey(alias, null) as? java.security.PrivateKey
+                ?: error("The enrolled private key is unavailable in Android Keystore.")
         val certificate = store.getCertificate(alias) ?: error("The enrolled public key is unavailable.")
         return KeyPair(certificate.publicKey, privateKey)
     }
@@ -348,11 +583,11 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
     private fun generateKeystoreKey(alias: String): KeyPair {
         val generator = KeyPairGenerator.getInstance("EC", "AndroidKeyStore")
         generator.initialize(
-            KeyGenParameterSpec.Builder(
-                alias,
-                KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY,
-            )
-                .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
+            KeyGenParameterSpec
+                .Builder(
+                    alias,
+                    KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY,
+                ).setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
                 .setDigests(KeyProperties.DIGEST_SHA256)
                 .setUserAuthenticationRequired(false)
                 .build(),
@@ -363,11 +598,18 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
     private fun generateSoftwareKey(): KeyPair =
         KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
 
-    private fun validateKeyProfile(name: String, host: String, username: String, pin: ParsedHostKey) {
+    private fun validateKeyProfile(
+        name: String,
+        host: String,
+        username: String,
+        pin: ParsedHostKey,
+    ) {
         require(name.isNotBlank() && host.isNotBlank() && username.isNotBlank())
-        require(name.length <= 120 && host.length <= 253 && username.length <= 120 &&
-            !name.any(Char::isISOControl) && host.none { it.isWhitespace() || it.isISOControl() } &&
-            username.none { it.isWhitespace() || it.isISOControl() }) {
+        require(
+            name.length <= 120 && host.length <= 253 && username.length <= 120 &&
+                !name.any(Char::isISOControl) && host.none { it.isWhitespace() || it.isISOControl() } &&
+                username.none { it.isWhitespace() || it.isISOControl() },
+        ) {
             "Use a short key label, hostname, and SSH username without control characters or whitespace in the host/account."
         }
         require(KeyType.fromKey(Buffer.PlainBuffer(pin.blob).readPublicKey()) == KeyType.ED25519) {
@@ -375,18 +617,26 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
         }
     }
 
-    private fun keyPairMatches(pair: KeyPair): Boolean = runCatching {
-        val public = pair.public as? ECPublicKey ?: return false
-        val private = pair.private as? ECPrivateKey ?: return false
-        val params = public.params
-        if (private.params.order != params.order || private.s.signum() <= 0 ||
-            private.s >= params.order
-        ) return false
-        val field = params.curve.field as? ECFieldFp ?: return false
-        scalarMultiply(params.generator, private.s, params.curve.a, field.p) == public.w
-    }.getOrDefault(false)
+    private fun keyPairMatches(pair: KeyPair): Boolean =
+        runCatching {
+            val public = pair.public as? ECPublicKey ?: return false
+            val private = pair.private as? ECPrivateKey ?: return false
+            val params = public.params
+            if (private.params.order != params.order || private.s.signum() <= 0 ||
+                private.s >= params.order
+            ) {
+                return false
+            }
+            val field = params.curve.field as? ECFieldFp ?: return false
+            scalarMultiply(params.generator, private.s, params.curve.a, field.p) == public.w
+        }.getOrDefault(false)
 
-    private fun scalarMultiply(base: ECPoint, scalar: java.math.BigInteger, a: java.math.BigInteger, p: java.math.BigInteger): ECPoint? {
+    private fun scalarMultiply(
+        base: ECPoint,
+        scalar: java.math.BigInteger,
+        a: java.math.BigInteger,
+        p: java.math.BigInteger,
+    ): ECPoint? {
         var result: ECPoint? = null
         var addend: ECPoint? = base
         var remaining = scalar
@@ -411,13 +661,16 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
         val x2 = right.affineX
         val y2 = right.affineY
         if (x1 == x2 && (y1 + y2).mod(p) == java.math.BigInteger.ZERO) return null
-        val slope = if (left == right) {
-            if (y1 == java.math.BigInteger.ZERO) return null
-            ((java.math.BigInteger.valueOf(3) * x1 * x1 + a) *
-                (java.math.BigInteger.valueOf(2) * y1).modInverse(p)).mod(p)
-        } else {
-            ((y2 - y1) * (x2 - x1).mod(p).modInverse(p)).mod(p)
-        }
+        val slope =
+            if (left == right) {
+                if (y1 == java.math.BigInteger.ZERO) return null
+                (
+                    (java.math.BigInteger.valueOf(3) * x1 * x1 + a) *
+                        (java.math.BigInteger.valueOf(2) * y1).modInverse(p)
+                ).mod(p)
+            } else {
+                ((y2 - y1) * (x2 - x1).mod(p).modInverse(p)).mod(p)
+            }
         val x3 = (slope * slope - x1 - x2).mod(p)
         val y3 = (slope * (x1 - x3) - y1).mod(p)
         return ECPoint(x3, y3)
@@ -435,11 +688,11 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
         (store.getKey(KEY_WRAPPING_ALIAS, null) as? javax.crypto.SecretKey)?.let { return it }
         val generator = KeyGenerator.getInstance("AES", "AndroidKeyStore")
         generator.init(
-            KeyGenParameterSpec.Builder(
-                KEY_WRAPPING_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            KeyGenParameterSpec
+                .Builder(
+                    KEY_WRAPPING_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setRandomizedEncryptionRequired(true)
                 .build(),
@@ -448,88 +701,134 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
     }
 
     private fun persist() {
-        preferences.edit()
-            .putString("keys", JSONArray().apply {
-                keys.forEach { key ->
-                    put(JSONObject().put("id", key.id).put("name", key.name).put("host", key.host)
-                        .put("username", key.username).put("hostKey", key.hostKey).put("alias", key.alias)
-                        .put("publicLine", key.publicLine).put("storage", key.storage.name)
-                        .put("origin", key.origin.name).put("wrappedPrivateKey", key.wrappedPrivateKey)
-                        .put("wrapIv", key.wrapIv))
-                }
-            }.toString())
-            .putString("workstations", JSONArray().apply {
-                workstations.forEach { workstation ->
-                    put(JSONObject().put("id", workstation.id).put("name", workstation.name)
-                        .put("host", workstation.host).put("port", workstation.port)
-                        .put("username", workstation.username).put("socket", workstation.socket)
-                        .put("hostKey", workstation.hostKey).put("alias", workstation.alias)
-                        .put("allowed", JSONArray(workstation.allowedKeyIds.toList())))
-                }
-            }.toString())
-            .putStringSet("cleanupAliases", cleanupAliases.toSet())
+        preferences
+            .edit()
+            .putString(
+                "keys",
+                JSONArray()
+                    .apply {
+                        keys.forEach { key ->
+                            put(
+                                JSONObject()
+                                    .put("id", key.id)
+                                    .put("name", key.name)
+                                    .put("host", key.host)
+                                    .put("username", key.username)
+                                    .put("hostKey", key.hostKey)
+                                    .put("alias", key.alias)
+                                    .put("publicLine", key.publicLine)
+                                    .put("storage", key.storage.name)
+                                    .put("origin", key.origin.name)
+                                    .put("wrappedPrivateKey", key.wrappedPrivateKey)
+                                    .put("wrapIv", key.wrapIv),
+                            )
+                        }
+                    }.toString(),
+            ).putString(
+                "workstations",
+                JSONArray()
+                    .apply {
+                        workstations.forEach { workstation ->
+                            put(
+                                JSONObject()
+                                    .put("id", workstation.id)
+                                    .put("name", workstation.name)
+                                    .put("host", workstation.host)
+                                    .put("port", workstation.port)
+                                    .put("username", workstation.username)
+                                    .put("socket", workstation.socket)
+                                    .put("hostKey", workstation.hostKey)
+                                    .put("alias", workstation.alias)
+                                    .put("allowed", JSONArray(workstation.allowedKeyIds.toList())),
+                            )
+                        }
+                    }.toString(),
+            ).putStringSet("cleanupAliases", cleanupAliases.toSet())
             .commit()
     }
 
-    private fun readKeys(): List<EnrolledKey> = runCatching {
-        val array = JSONArray(preferences.getString("keys", "[]"))
-        (0 until array.length()).map { i ->
-            val item = array.getJSONObject(i)
-            val storage = runCatching { KeyStorage.valueOf(item.optString("storage", KeyStorage.KEYSTORE.name)) }
-                .getOrDefault(KeyStorage.KEYSTORE)
-            val origin = runCatching { KeyOrigin.valueOf(item.optString("origin", KeyOrigin.LOCAL.name)) }
-                .getOrDefault(KeyOrigin.LOCAL)
-            EnrolledKey(
-                item.getString("id"), item.getString("name"), item.getString("host"),
-                item.getString("username"), item.getString("hostKey"),
-                item.optString("alias").takeIf(String::isNotBlank),
-                item.optString("publicLine"), storage, origin,
-                item.optString("wrappedPrivateKey").takeIf(String::isNotBlank),
-                item.optString("wrapIv").takeIf(String::isNotBlank),
-            )
-        }.map { key ->
-            if (key.storage == KeyStorage.KEYSTORE) {
-                key.alias?.let { alias ->
-                    key.copy(publicLine = runCatching { publicKeyLine(keyPair(alias).public) }.getOrDefault(""))
-                } ?: key.copy(publicLine = "")
-            } else {
-                runCatching { key.copy(publicLine = publicKeyLine(keyPair(key).public)) }
-                    .getOrDefault(key.copy(publicLine = ""))
-            }
-        }
-            .filter { it.publicLine.isNotBlank() }
-    }.getOrDefault(emptyList())
+    private fun readKeys(): List<EnrolledKey> =
+        runCatching {
+            val array = JSONArray(preferences.getString("keys", "[]"))
+            (0 until array.length())
+                .map { i ->
+                    val item = array.getJSONObject(i)
+                    val storage =
+                        runCatching { KeyStorage.valueOf(item.optString("storage", KeyStorage.KEYSTORE.name)) }
+                            .getOrDefault(KeyStorage.KEYSTORE)
+                    val origin =
+                        runCatching { KeyOrigin.valueOf(item.optString("origin", KeyOrigin.LOCAL.name)) }
+                            .getOrDefault(KeyOrigin.LOCAL)
+                    EnrolledKey(
+                        item.getString("id"),
+                        item.getString("name"),
+                        item.getString("host"),
+                        item.getString("username"),
+                        item.getString("hostKey"),
+                        item.optString("alias").takeIf(String::isNotBlank),
+                        item.optString("publicLine"),
+                        storage,
+                        origin,
+                        item.optString("wrappedPrivateKey").takeIf(String::isNotBlank),
+                        item.optString("wrapIv").takeIf(String::isNotBlank),
+                    )
+                }.map { key ->
+                    if (key.storage == KeyStorage.KEYSTORE) {
+                        key.alias?.let { alias ->
+                            key.copy(publicLine = runCatching { publicKeyLine(keyPair(alias).public) }.getOrDefault(""))
+                        } ?: key.copy(publicLine = "")
+                    } else {
+                        runCatching { key.copy(publicLine = publicKeyLine(keyPair(key).public)) }
+                            .getOrDefault(key.copy(publicLine = ""))
+                    }
+                }.filter { it.publicLine.isNotBlank() }
+        }.getOrDefault(emptyList())
 
-    private fun readStoredKeyIds(): Set<String> = runCatching {
-        val array = JSONArray(preferences.getString("keys", "[]"))
-        (0 until array.length()).mapNotNull { index ->
-            array.optJSONObject(index)?.optString("id")?.takeIf(String::isNotBlank)
-        }.toSet()
-    }.getOrDefault(emptySet())
+    private fun readStoredKeyIds(): Set<String> =
+        runCatching {
+            val array = JSONArray(preferences.getString("keys", "[]"))
+            (0 until array.length())
+                .mapNotNull { index ->
+                    array.optJSONObject(index)?.optString("id")?.takeIf(String::isNotBlank)
+                }.toSet()
+        }.getOrDefault(emptySet())
 
-    private fun readActivityLog(): List<EnrollmentActivityEvent> = runCatching {
-        val array = JSONArray(preferences.getString("activity", "[]"))
-        (0 until array.length()).mapNotNull { index ->
-            array.optJSONObject(index)?.let { item ->
-                val timestamp = item.optLong("timestampMillis", -1)
-                val message = item.optString("message")
-                if (timestamp > 0 && message.isNotBlank()) EnrollmentActivityEvent(timestamp, message) else null
-            }
-        }.take(100)
-    }.getOrDefault(emptyList())
+    private fun readActivityLog(): List<EnrollmentActivityEvent> =
+        runCatching {
+            val array = JSONArray(preferences.getString("activity", "[]"))
+            (0 until array.length())
+                .mapNotNull { index ->
+                    array.optJSONObject(index)?.let { item ->
+                        val timestamp = item.optLong("timestampMillis", -1)
+                        val message = item.optString("message")
+                        if (timestamp > 0 && message.isNotBlank()) EnrollmentActivityEvent(timestamp, message) else null
+                    }
+                }.take(100)
+        }.getOrDefault(emptyList())
 
-    private fun readWorkstations(): List<EnrolledWorkstation> = runCatching {
-        val array = JSONArray(preferences.getString("workstations", "[]"))
-        (0 until array.length()).map { i ->
-            val item = array.getJSONObject(i)
-            val allowed = item.optJSONArray("allowed") ?: JSONArray()
-            val ids = (0 until allowed.length()).mapNotNull { allowed.optString(it).takeIf(String::isNotBlank) }.toSet()
-            EnrolledWorkstation(item.getString("id"), item.getString("name"), item.getString("host"),
-                item.getInt("port"), item.getString("username"), item.getString("socket"),
-                item.getString("hostKey"), item.getString("alias"), "", ids)
-        }.map { ws -> ws.copy(publicLine = runCatching { publicKeyLine(keyPair(ws.alias).public) }.getOrDefault("")) }
-            .filter { it.publicLine.isNotBlank() }
-    }.getOrDefault(emptyList())
+    private fun readWorkstations(): List<EnrolledWorkstation> =
+        runCatching {
+            val array = JSONArray(preferences.getString("workstations", "[]"))
+            (0 until array.length())
+                .map { i ->
+                    val item = array.getJSONObject(i)
+                    val allowed = item.optJSONArray("allowed") ?: JSONArray()
+                    val ids = (0 until allowed.length()).mapNotNull { allowed.optString(it).takeIf(String::isNotBlank) }.toSet()
+                    EnrolledWorkstation(
+                        item.getString("id"),
+                        item.getString("name"),
+                        item.getString("host"),
+                        item.getInt("port"),
+                        item.getString("username"),
+                        item.getString("socket"),
+                        item.getString("hostKey"),
+                        item.getString("alias"),
+                        "",
+                        ids,
+                    )
+                }.map { ws -> ws.copy(publicLine = runCatching { publicKeyLine(keyPair(ws.alias).public) }.getOrDefault("")) }
+                .filter { it.publicLine.isNotBlank() }
+        }.getOrDefault(emptyList())
 
     private fun writePublicFiles() {
         val directory = appContext.getExternalFilesDir(null) ?: return
@@ -548,19 +847,24 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
 
     companion object {
         private const val KEY_WRAPPING_ALIAS = "007droid.software-key-wrap.v1"
+        private const val DEBUG_SCREENSHOT_STATUS = "Synthetic screenshot profiles loaded. No workstation is connected."
 
         fun parseHostKey(line: String): ParsedHostKey {
             require(line.length <= 4096) { "The pasted host key is too long." }
             initializeLabCryptoProvider()
-            val normalized = line.trim().let { input ->
-                if (input.any(Char::isWhitespace)) input else {
-                    listOf("ssh-ed25519", "ecdsa-sha2-nistp256", "ssh-rsa")
-                        .firstNotNullOfOrNull { type ->
-                            input.takeIf { it.startsWith(type) && it.length > type.length }
-                                ?.let { "$type ${it.removePrefix(type)}" }
-                        } ?: input
+            val normalized =
+                line.trim().let { input ->
+                    if (input.any(Char::isWhitespace)) {
+                        input
+                    } else {
+                        listOf("ssh-ed25519", "ecdsa-sha2-nistp256", "ssh-rsa")
+                            .firstNotNullOfOrNull { type ->
+                                input
+                                    .takeIf { it.startsWith(type) && it.length > type.length }
+                                    ?.let { "$type ${it.removePrefix(type)}" }
+                            } ?: input
+                    }
                 }
-            }
             val parts = normalized.split(Regex("\\s+"))
             require(parts.size >= 2 && parts[0] in setOf("ssh-ed25519", "ecdsa-sha2-nistp256", "ssh-rsa")) {
                 "Paste an OpenSSH host public key (ssh-ed25519 is recommended)."
@@ -568,9 +872,14 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
             val blob = Base64.decode(parts[1], Base64.DEFAULT)
             val parsed = Buffer.PlainBuffer(blob).readPublicKey()
             require(publicKeyBlob(parsed).contentEquals(blob)) { "The host key is not canonical OpenSSH data." }
-            return ParsedHostKey(blob, "SHA256:" + Base64.encodeToString(
-                MessageDigest.getInstance("SHA-256").digest(blob), Base64.NO_WRAP or Base64.NO_PADDING,
-            ))
+            return ParsedHostKey(
+                blob,
+                "SHA256:" +
+                    Base64.encodeToString(
+                        MessageDigest.getInstance("SHA-256").digest(blob),
+                        Base64.NO_WRAP or Base64.NO_PADDING,
+                    ),
+            )
         }
 
         fun decodeHostKey(encoded: String): ByteArray = Base64.decode(encoded, Base64.DEFAULT)
@@ -583,8 +892,7 @@ internal class EnrollmentStore(context: Context, preferencesName: String = "enro
             return parseHostKey("$type ${Base64.encodeToString(blob, Base64.NO_WRAP)}")
         }
 
-        fun publicKeyLine(key: PublicKey): String =
-            "${KeyType.fromKey(key)} ${Base64.encodeToString(publicKeyBlob(key), Base64.NO_WRAP)}"
+        fun publicKeyLine(key: PublicKey): String = "${KeyType.fromKey(key)} ${Base64.encodeToString(publicKeyBlob(key), Base64.NO_WRAP)}"
 
         private fun publicKeyBlob(key: PublicKey): ByteArray = Buffer.PlainBuffer().putPublicKey(key).compactData
     }

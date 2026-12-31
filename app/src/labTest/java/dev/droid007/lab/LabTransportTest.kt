@@ -17,6 +17,8 @@ class LabTransportTest {
         assertFalse(isExpectedSocketOpen(Buffer.PlainBuffer().putString(path), path))
     }
 
-    private fun open(path: String, reserved: String = "") =
-        Buffer.PlainBuffer().putString(path).putString(reserved)
+    private fun open(
+        path: String,
+        reserved: String = "",
+    ) = Buffer.PlainBuffer().putString(path).putString(reserved)
 }

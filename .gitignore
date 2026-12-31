@@ -1,4 +1,5 @@
 /.devenv*
+/.pre-commit-config.yaml
 /.direnv/
 /.android/
 /.gradle/
@@ -11,4 +12,6 @@
 /app/build-hotswan/
 /app/build-ssh-lab/
 /app/build-enrollment/
+/scripts/fixtures/demo-config.json
+/docs/screenshots/readme-*.png
 **/build/
