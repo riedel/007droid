@@ -21,7 +21,9 @@ class EnrollmentStoreTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefsName = "screenshot-provider-test-${UUID.randomUUID()}"
         val store = EnrollmentStore(context, prefsName)
-        val previousBcProvider = Security.getProvider("BC")
+        val previousProviders = Security.getProviders()
+        val previousBcProvider = previousProviders.firstOrNull { it.name == "BC" }
+        val previousBcPosition = previousProviders.indexOfFirst { it.name == "BC" } + 1
         try {
             Security.removeProvider("BC")
 
@@ -34,15 +36,22 @@ class EnrollmentStoreTest {
             assertEquals(3, store.keys.size)
             assertEquals(1, store.workstations.size)
         } finally {
-            store.keys.toList().forEach { store.removeKey(it.id) }
-            store.workstations.toList().forEach { store.removeWorkstation(it.id) }
-            context
-                .getSharedPreferences(prefsName, 0)
-                .edit()
-                .clear()
-                .commit()
-            Security.removeProvider("BC")
-            previousBcProvider?.let { Security.addProvider(it) }
+            try {
+                store.keys.toList().forEach { store.removeKey(it.id) }
+                store.workstations.toList().forEach { store.removeWorkstation(it.id) }
+                context
+                    .getSharedPreferences(prefsName, 0)
+                    .edit()
+                    .clear()
+                    .commit()
+            } finally {
+                Security.removeProvider("BC")
+                previousBcProvider?.let { Security.insertProviderAt(it, previousBcPosition) }
+                assertEquals(
+                    previousBcPosition,
+                    Security.getProviders().indexOfFirst { it.name == "BC" } + 1,
+                )
+            }
         }
     }
 
