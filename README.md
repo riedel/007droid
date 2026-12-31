@@ -73,6 +73,12 @@ If the connection drops during approval, the request expires. Reconnect and star
 - Waydroid is the development target through G7; the first physical-device tests are G8. The Linux lab will use unprivileged loopback processes. Podman, KVM, and an AVD are not required.
 - For a fresh session, start with [AGENTS.md](AGENTS.md) and the [restart handoff](DEVELOPMENT.md#restart-handoff).
 
+## Alpha releases
+
+Pushing a `v*` tag builds the opt-in enrollment APK, publishes it as a GitHub prerelease, and creates a GitHub artifact attestation for the APK. The APK is a debug-signed user-test build, not a production release; install it only for testing and do not rely on test-device keys. The same workflow captures the three README screenshots on a clean Android emulator and opens a pull request with any screenshot changes for review. See [the release workflow](.github/workflows/alpha-release.yml).
+
+The project is licensed under the [MIT License](LICENSE). Contributors make no claim of copyright in portions generated solely by AI to the extent those portions are not protected by copyright; this does not change the license for human-authored contributions or the terms for third-party materials.
+
 ## Development environment
 
 Run these commands from the repository root on x86_64 Linux with Nix and devenv. The pinned `android-nixpkgs` SDK avoids the default backend’s 32-bit Nix build dependency. The shell puts `adb`, `aapt`, and the other pinned build tools on `PATH`. Nix supplies the license files with the read-only SDK; to add components, update `devenv.nix` rather than running `sdkmanager` against the store. Gradle writes to `.gradle-user-home/` in the checkout.

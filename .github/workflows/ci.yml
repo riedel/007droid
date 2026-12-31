@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android checks
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+
+      - name: Install devenv
+        run: nix --extra-experimental-features 'nix-command flakes' profile install nixpkgs#devenv --accept-flake-config
+
+      - name: Check the pinned build environment
+        run: devenv --no-tui shell -- doctor
+
+      - name: Test and build the offline app
+        run: >-
+          devenv --no-tui shell -- ./gradlew
+          :app:testDebugUnitTest
+          :app:assembleDebug
+          :app:assembleRelease
+          :app:assembleDebugAndroidTest
+
+      - name: Test and build the enrollment app
+        run: >-
+          devenv --no-tui shell -- ./gradlew -PenableEnrollment=true
+          :app:testDebugUnitTest
+          :app:assembleDebug
+          :app:assembleDebugAndroidTest

@@ -16,7 +16,16 @@ fi
 
 serial=${ANDROID_SERIAL:-}
 if [[ -z "$serial" ]]; then
-    serial=$(waydroid-check)
+    if command -v waydroid-check >/dev/null 2>&1; then
+        serial=$(waydroid-check)
+    else
+        mapfile -t devices < <(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }')
+        if (( ${#devices[@]} != 1 )); then
+            echo "Expected one connected Android device, found ${#devices[@]}. Set ANDROID_SERIAL to select one." >&2
+            exit 1
+        fi
+        serial=${devices[0]}
+    fi
 fi
 [[ -s "$apk" ]] || { echo "Enrollment APK is missing: $apk" >&2; exit 1; }
 
