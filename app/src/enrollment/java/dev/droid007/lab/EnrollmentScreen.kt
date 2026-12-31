@@ -293,7 +293,7 @@ internal fun EnrollmentHome(
                     modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
                         .semantics { contentDescription = addActionLabel },
                 ) {
-                    Text("+", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.headlineMedium)
+                    Glyph(Mark.Add, size = 24.dp)
                 }
             }
         }
