@@ -2,7 +2,7 @@
 set -euo pipefail
 unset ADB_SERVER_SOCKET ANDROID_ADB_SERVER_ADDRESS ANDROID_ADB_SERVER_PORT
 
-app=dev.droid007.lab
+app=dev.droid007.enrollment
 serial=$(waydroid-check)
 remote="/data/local/tmp/007droid-transport-$$.xml"
 mapped=
@@ -29,21 +29,16 @@ target_fingerprint=$(ssh-keygen -lf "$dir/target.host.pub" | awk '{print $2}')
 hop_fingerprint=$(ssh-keygen -lf "$dir/workstation.host.pub" | awk '{print $2}')
 adb -s "$serial" reverse --no-rebind "tcp:$workstation" "tcp:$workstation"
 mapped=$workstation
-adb -s "$serial" install -r app/build-ssh-lab/outputs/apk/debug/app-debug.apk
+adb -s "$serial" install -r app/build-enrollment/outputs/apk/debug/app-debug.apk
 
 start_app() {
+    local pinned=${1:-$fingerprint}
     adb -s "$serial" shell am force-stop "$app"
     adb -s "$serial" shell am start -W -n "$app/dev.droid007.lab.LabActivity" \
-        --ei port "$workstation" --es username "$(id -un)" --es fingerprint "$fingerprint" \
+        --ei port "$workstation" --es username "$(id -un)" --es fingerprint "$pinned" \
         --es socket "$dir/android.sock" --es targetHostKey "$(cut -d' ' -f2 "$dir/target.host.pub")" \
         --es hopHostKey "$(cut -d' ' -f2 "$dir/workstation.host.pub")"
 }
-
-start_app
-adb -s "$serial" pull "/sdcard/Android/data/$app/files/transport.pub" "$dir/android-transport.pub"
-key=$(< "$dir/android-transport.pub")
-[[ "$key" =~ ^ecdsa-sha2-nistp256[[:space:]][A-Za-z0-9+/=]+$ ]]
-printf 'restrict,port-forwarding %s\n' "$key" >> "$dir/workstation.authorized"
 
 tree() {
     timeout 15s adb -s "$serial" shell uiautomator dump "$remote" >&2
@@ -58,6 +53,28 @@ tap() {
         "$(( (BASH_REMATCH[1] + BASH_REMATCH[3]) / 2 ))" "$(( (BASH_REMATCH[2] + BASH_REMATCH[4]) / 2 ))"
 }
 
+start_app SHA256:incorrect-fixture-pin
+adb -s "$serial" pull "/sdcard/Android/data/$app/files/transport.pub" "$dir/android-transport.pub"
+key=$(< "$dir/android-transport.pub")
+[[ "$key" =~ ^ecdsa-sha2-nistp256[[:space:]][A-Za-z0-9+/=]+$ ]]
+printf 'restrict,port-forwarding %s\n' "$key" >> "$dir/workstation.authorized"
+tap "$(tree)" "Connect lab tunnel"
+for i in {1..40}; do
+    snapshot=$(tree)
+    if grep -Fq 'Lab connection failed' <<< "$snapshot"; then
+        break
+    fi
+    sleep .15
+done
+grep -Fq 'Lab connection failed' <<< "$snapshot"
+[[ ! -S "$dir/android.sock" ]]
+printf 'Mismatched workstation host-key pin rejected before mounting a socket.\n'
+
+start_app
+adb -s "$serial" pull "/sdcard/Android/data/$app/files/transport.pub" "$dir/android-transport.pub"
+key=$(< "$dir/android-transport.pub")
+[[ "$key" =~ ^ecdsa-sha2-nistp256[[:space:]][A-Za-z0-9+/=]+$ ]]
+printf 'restrict,port-forwarding %s\n' "$key" >> "$dir/workstation.authorized"
 tap "$(tree)" "Connect lab tunnel"
 
 for i in {1..60}; do
