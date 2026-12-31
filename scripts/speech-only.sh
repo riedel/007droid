@@ -27,7 +27,14 @@ if [[ -n ${SESSION:-} ]]; then
         local status=$?
         exec 1>&3 3>&-
         wait "$writer" || exit 1
-        if [[ $status == 0 && $action == stop ]]; then touch "$dir/ended"; fi
+        if [[ $status == 0 ]]; then
+            if [[ $action == stop ]]; then
+                touch "$dir/ended"
+            else
+                printf '%s\n' "$cutoff" > "$dir/cursor.new"
+                mv "$dir/cursor.new" "$dir/cursor"
+            fi
+        fi
         exit "$status"
     }
     trap finish_recording EXIT
@@ -53,7 +60,6 @@ for action in "$@"; do
             echo "$late"
             if [[ $action != listen && $action != stop ]]; then
                 printf '%s [withheld %s: review new speech first]\n' "$cutoff" "$action"
-                echo "$cutoff" > "$dir/cursor"
                 exit 0
             fi
         fi
@@ -98,7 +104,6 @@ for action in "$@"; do
         fi
         if (( quiet >= 5 && i >= 6 )); then break; fi
     done
-    if [[ -n ${SESSION:-} ]]; then echo "$cutoff" > "$dir/cursor"; fi
     [[ $(android pidof com.google.android.marvin.talkback) == "$pid" ]] || exit 1
     if [[ $now == *'speech: '* ]]; then
         sed -n 's/^speech: /  /p' <<<"$now"
