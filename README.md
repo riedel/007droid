@@ -69,7 +69,7 @@ If the connection drops during approval, the request expires. Reconnect and star
 ## Development status
 
 - The [implementation plan](PLAN.md) specifies the trust boundaries and gates. G4 is the first real SSH login with a disposable software key; StrongBox is deferred to G9.
-- G0–G4 passed. G4A phone usability review and G4B real enrollment are in progress. The regular debug APK remains synthetic/offline; enrollment is a separate opt-in debug APK.
+- G0–G4B passed. The regular debug APK remains synthetic/offline; enrollment is a separate opt-in debug APK. G5 is the next pending gate.
 - Waydroid is the development target through G7; the first physical-device tests are G8. The Linux lab will use unprivileged loopback processes. Podman, KVM, and an AVD are not required.
 - For a fresh session, start with [AGENTS.md](AGENTS.md) and the [restart handoff](DEVELOPMENT.md#restart-handoff).
 

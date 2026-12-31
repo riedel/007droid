@@ -15,15 +15,15 @@ This plan is the source of truth for the Android SSH agent. See the [restart han
 | G2 | Approve, deny and expire synthetic requests in Compose | G1 | **Pass:** JVM transitions and Waydroid UI checks verified |
 | G3 | Stock SSH reaches the loopback test target through the test agent socket | G2 | **Pass:** direct and forwarded login, destination rejection, and teardown verified |
 | G4 | Waydroid approves a real SSH login using a temporary key | G3 | **Pass:** direct/forwarded approval, failure cases, process rotation, isolation, normal-build checks, screenshot review, and independent code reviews verified |
-| G4A | Review a sign-in and manage the lab session at phone scale | G4 | **Pending:** basic accessibility soundness and screenshot comparison |
-| G4B | Add and delete a real SSH key and connect a workstation from Home | G4A, MVP review | **Pending:** Keystore-backed enrollment and a successful stock SSH login were exercised before the latest software-key and remote-`ssh-add` changes; full real-socket regression and basic accessibility soundness remain |
+| G4A | Review a sign-in and manage the lab session at phone scale | G4 | **Pass:** phone-scale review, accessibility checks, evidence and MVP review confirmed |
+| G4B | Add and delete a real SSH key and connect a workstation from Home | G4A, MVP review | **Pass:** user confirmed G4B acceptance criteria complete on Waydroid |
 | G5 | Linux shim reports caller context to Waydroid | G4B | Pending |
 | G6 | Real UnifiedPush delivery triggers an approval in Waydroid | G5 | Pending |
 | G7 | Both modes recover after interruption in Waydroid | G6 | Pending |
 | G8 | Physical Android device repeats the Waydroid flows with a disposable key | G7 | Pending |
 | G9 | Physical StrongBox key signs after biometric approval | G8 | Pending |
 
-## Current checkpoint · 2026-12-30
+## Current checkpoint · 2026-12-31
 
 G4 is **Pass**. The final implementation passed the direct and real forwarded-hop approval flows and all MVP failure cases in two fresh Waydroid lab runs. Normal debug/release checks, teardown, destination and hop fingerprint display, screenshot inspection, and independent reviews are complete. Review findings were fixed and the final follow-up commits were independently re-reviewed with no actionable findings.
 
@@ -36,7 +36,7 @@ G4 is **Pass**. The final implementation passed the direct and real forwarded-ho
 - Teardown spot-check found no ADB reverse mappings, lab runtime directories, lab listeners, or lab processes.
 - The latest forced lab run passed 16 JVM tests with zero failures. `git diff --check` passed. The initial G4 implementation, security fixes, test-quality corrections, and evidence updates are committed; independent reviews completed with findings addressed and no outstanding actionable items.
 
-**MVP review:** G4A now has native phone-scale baseline and redesign captures. Remaining basic accessibility soundness and capture checks are recorded in [the development log](DEVELOPMENT.md#2026-12-30--g4a--viewport-finding). Pause after G4A for MVP review. G4B adds real enrollment from Home before G5.
+**G4A/G4B:** Both gates, including the MVP review prerequisite, are confirmed passed by the user. See the [2026-12-31 confirmation record](DEVELOPMENT.md#2026-12-31--g4a-and-g4b--user-confirmed-pass). G5 is the next pending gate.
 
 ## G0. Establish the NixOS environment first
 

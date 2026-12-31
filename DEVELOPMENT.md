@@ -14,15 +14,19 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 | G1 | **PASS.** Project HotSwan launch, reload, and watch worked on Waydroid. Reloads retained state, and the normal APK rendered independently. | Explicit reload median was 5.41 s against the 5 s goal. |
 | G2 | **PASS.** JVM transition tests and the synthetic approval UI passed on Waydroid, including a real activity rotation. | None. |
 | G3 | **PASS.** Pinned OpenSSH served both fixtures unprivileged; direct and forwarded logins, destination rejection, and teardown passed twice. | None. |
-| G4 | **PASS.** Final-code direct and forwarded approval, denial, cancellation, timeout, isolation, process key rotation, normal-build isolation, teardown, screenshot review, and independent code reviews completed. | Pause for MVP review before G5. |
-| G4A | **PENDING.** Phone-scale captures and UI regression checks are complete. | Basic accessibility soundness (semantics tests and keyboard/speech walkthrough), remaining capture metadata/timings, final evidence and MVP review. |
-| G4B | **PENDING.** Keystore-backed enrollment and a positive stock SSH login were exercised at an earlier checkpoint. Current enrollment Android/JVM regression suites pass. G4B completes on Waydroid; a physical device is not required until G8. | Final-implementation real-socket Home-flow regression, mismatched workstation/destination pins and username rejection, unselected-key rejection, deletion during a real pending request, basic accessibility soundness with enlarged text, G4A/MVP review, and independent review. |
+| G4 | **PASS.** Final-code direct and forwarded approval, denial, cancellation, timeout, isolation, process key rotation, normal-build isolation, teardown, screenshot review, and independent code reviews completed. G4A/G4B and MVP review are now confirmed complete. | None. |
+| G4A | **PASS — user confirmed.** Phone-scale review, accessibility checks, evidence and MVP review are confirmed complete. | None. |
+| G4B | **PASS — user confirmed.** G4B acceptance criteria are confirmed complete on Waydroid. | None. |
 | G5–G9 | None. | Pending. |
 
 ### Resume here
 
-1. **MVP review: G4A accessibility and usability.** Follow [the phone capture and usability criteria](PLAN.md#g4a-make-ssh-approval-and-home-usable-on-a-phone). Review the native captures, run the recorded keyboard/speech walkthrough and rely on the semantics tests for basic accessibility soundness.
-2. Pause for MVP review after G4A. Then follow [G4B real enrollment](PLAN.md#g4b-enroll-real-ssh-keys-and-workstations-from-home) before G5. Keep Waydroid through G7; G8 introduces a physical device.
+1. **Resume at G5.** G4A, its MVP review, and G4B are confirmed complete; follow [the optional Linux shim gate](PLAN.md#g5-add-the-optional-linux-shim).
+2. Keep Waydroid through G7; G8 introduces a physical device. Do not begin physical-device work before that gate.
+
+## 2026-12-31 · G4A and G4B · user-confirmed pass
+
+**PASS — G4A and G4B confirmed by the user.** The user confirmed that G4, including G4B, has passed. Because G4B depends on G4A and the MVP review, this closes G4A and its review prerequisite as well. The gate audit and plan now resume at G5. This entry records the user's confirmation; detailed acceptance evidence remains in the earlier G4/G4A/G4B entries and referenced artifacts, rather than asserting a new independent rerun.
 
 ## 2026-12-30 · G4A · viewport finding
 
