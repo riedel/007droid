@@ -6,6 +6,12 @@
 - Reproduce unexpected results with a bounded check and look for upstream workarounds. If none fits, record the blocker and stop dependent work. Ask before changing major scope, trust boundaries, host settings, or pairing a device.
 - Commit verified gates or independently verifiable sub-gates with focused Conventional Commits. Have a separate subagent review each commit’s diff and message; fix actionable findings and re-review follow-ups.
 
+## Subagents and waiting
+
+- Choose subagents when they materially help: for independent work that can run in parallel, a bounded task that benefits from clear isolated context, or an explicitly required independent review. Avoid no-op agents for status checks, waiting, or repeating information already available in the current session.
+- Be token-aware rather than assuming delegation is cheaper. For related work, continuing in the primary session may be cheaper because its context is already cached. For an independent task, giving a subagent a short, focused brief may be cheaper than carrying a large unrelated context. Choose based on the task’s actual context and parallelism needs.
+- For background work, use the harness’s built-in completion notifications and session continuation/follow-up features. Do not spawn agents just to wait or poll; continue non-overlapping work when useful, then act on the completion result.
+
 ## Build and verify
 
 - The only Gradle module is `:app`. `dev.droid007/.MainActivity` retains `ApprovalModel` across recreation and renders `ApprovalScreen`; synthetic request controls are in `app/src/debug/`. The demo never signs or opens an SSH connection.
