@@ -6,6 +6,22 @@ Keep your private SSH keys on your phone. Use them from your laptop, a remote de
 
 > The debug APK has a synthetic approval demo. It does not open an SSH connection or create signatures.
 
+## Design mockups
+
+These are proposed screens for 007droid. Select either image to view it at full resolution.
+
+| [SSH sign-in](docs/mockups/ssh-sign-in.png) | [Home](docs/mockups/home.png) |
+|:---:|:---:|
+| [<img src="docs/mockups/ssh-sign-in.png" width="300" alt="SSH approval with verified destination and reported caller details">](docs/mockups/ssh-sign-in.png) | [<img src="docs/mockups/home.png" width="300" alt="Home with SSH keys, connected workstations and recent activity">](docs/mockups/home.png) |
+
+## Enrollment app
+
+The enrollment build separates SSH keys, trusted machines, and recent activity into three pages. Screenshots use the Light color scheme:
+
+| Keys | Machines | Activity |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/readme-enrollment-keys.png" width="220" alt="Keys page in the enrollment app"> | <img src="docs/screenshots/readme-enrollment-machines.png" width="220" alt="Machines page in the enrollment app"> | <img src="docs/screenshots/readme-enrollment-activity.png" width="220" alt="Activity page in the enrollment app"> |
+
 ## One phone, several computers
 
 You open a project on a new development machine. You want to pull from Git without leaving a private key behind.
@@ -53,7 +69,7 @@ If the connection drops during approval, the request expires. Reconnect and star
 ## Development status
 
 - The [implementation plan](PLAN.md) specifies the trust boundaries and gates. G4 is the first real SSH login with a disposable software key; StrongBox is deferred to G9.
-- G0–G3 passed: the fresh-checkout JVM/APK build, the Waydroid HotSwan loop, the synthetic approval interaction, and the host-only SSH lab. The Android app does not yet sign SSH requests.
+- G0–G4 passed. G4A phone usability review and G4B real enrollment are in progress. The regular debug APK remains synthetic/offline; enrollment is a separate opt-in debug APK.
 - Waydroid is the development target through G7; the first physical-device tests are G8. The Linux lab will use unprivileged loopback processes. Podman, KVM, and an AVD are not required.
 - For a fresh session, start with [AGENTS.md](AGENTS.md) and the [restart handoff](DEVELOPMENT.md#restart-handoff).
 
@@ -94,7 +110,23 @@ waydroid-deploy
 waydroid-shot
 ```
 
+For a native phone-sized screenshot of the foreground debug app, run this inside that shell:
+
+```sh
+bash scripts/waydroid-phone.sh primary waydroid-shot
+```
+
+`primary` uses 1080 × 2400 at 440 dpi. `short`, `large` and `largest` use 1080 × 2100 at 480 dpi with 1×, 1.5× and 2× text respectively. The wrapper temporarily changes the entire guest display for the duration of the command. It requires a guest without display overrides or an explicit font scale, then restores and checks those settings on exit. Use it exclusively, with permission, and avoid interrupting ADB.
+
 `waydroid-check` requires authorized ADB and a booted guest. `waydroid-shot` prints a local PNG path under `screenshots/`. If you started a disposable session for this loop, stop it with `waydroid session stop` before closing Weston.
+
+To regenerate the enrollment screenshots used in this README, with the primary phone profile and the Light color scheme:
+
+```sh
+devenv --no-tui --profile waydroid shell -- bash scripts/readme-screenshots.sh
+```
+
+The script builds and installs the enrollment APK, selects Light in the app’s overflow menu, and captures Keys, Machines, and Activity to `docs/screenshots/readme-enrollment-{keys,machines,activity}.png`. It uses `scripts/waydroid-phone.sh primary`, which restores and verifies the guest display settings afterward. The script does not reset enrollment data.
 
 For live Compose edits, reuse the running guest from the opt-in HotSwan shell:
 
@@ -119,6 +151,31 @@ lab-down
 ```
 
 The lab uses two loopback SSH listeners and a temporary destination-constrained agent. `lab-test` confirms the forwarded login and checks that the same key cannot authenticate to the workstation through the agent. The lab runs under your own UID, so it is a protocol fixture rather than a sandbox. `lab-up` prints its private runtime directory; `lab-down` stops the lab and removes that directory. Your normal SSH configuration and agent are not used.
+
+### G4B enrollment build: server A socket to server B
+
+The normal debug APK remains offline and synthetic. There is now one opt-in live-capable debug APK for enrollment and disposable lab regressions; the old `enableSshLab` property is a compatibility alias, not a second APK. Build it with:
+
+```sh
+devenv --no-tui shell -- ./gradlew -PenableEnrollment=true :app:assembleDebug
+```
+
+The APK is `app/build-enrollment/outputs/apk/debug/app-debug.apk` (`dev.droid007.enrollment`). Install it with `adb install -r` and launch **007droid Enrollment**. This build requires network access. The phone must be able to SSH to server A. The fixture-only `LabActivity` is not a launcher and requires Android's `DUMP` permission; the normal APK has no network access.
+
+The fixed bottom bar separates **Keys**, **Machines**, and **Activity**. Import and export are global actions in the top-right three-dot menu. **Export config** writes version-1 JSON with labels, endpoints, host pins, and allowlists. Password protection uses PBKDF2-HMAC-SHA256 and AES-256-GCM. **Import config** asks you to verify every host fingerprint, creates fresh Android Keystore keys, restores software keys only from a password-protected bundle, and remaps allowlists. Keystore aliases and private keys never leave the device. Software private keys are encrypted at rest with an Android Keystore wrapping key; password-protected export is an explicit choice.
+
+The mounted socket can sign host-bound SSH requests with the selected enrolled key. Adding a key with `ssh-add` over that socket requires an on-phone confirmation that identifies the uploading workstation, key fingerprint, and configured destination. An accepted key is stored as an exportable software key, is not hardware-backed, and is **not** added to any workstation allowlist; select it on Home and reconnect before use. The Home add-key form also offers a locally generated exportable software key. Keystore-generated keys remain non-exportable.
+
+1. **Prepare server A.** Pick the account that will run SSH from A to B. Create a private parent directory for the configured socket, owned by that account with mode `0700`. Permit remote Unix-socket forwarding for this account (`AllowStreamLocalForwarding remote`). Configure a transport-only public key from the app in that account’s `authorized_keys` with `restrict,port-forwarding`. `StreamLocalBindUnlink yes` can support recovery after an abrupt phone exit only when the configured socket is reserved in that private directory; otherwise remove a stale socket only after confirming the old tunnel is gone. 007droid never unlinks a path.
+2. **Add the workstation on Home.** Enter A’s `hostname:port`, SSH account, exact absolute socket path on A, and the trusted OpenSSH host public key. Compare the displayed SHA-256 fingerprint with a trusted source and check the confirmation box. Copy the separate transport public key to A. Select the destination signing key allowed for this socket, then connect.
+3. **Enroll the signing key.** On Home, add a key for B using its SSH username and trusted destination host public key. Verify the shown SHA-256 fingerprint and install the generated public key on B’s account (use a restrictive `authorized_keys` entry such as `restrict`). By default, signing keys use Android Keystore and are non-exportable; explicitly opted-in software keys are exportable only through a password-protected bundle. Transport keys remain separate Android Keystore entries. The enrollment MVP currently allows exactly one signing key per connected workstation.
+4. **Use the mounted socket from A.** In a shell on A, set `SSH_AUTH_SOCK` to the exact path entered in 007droid and run `ssh user@server-b`. Configure that stock SSH client with strict `known_hosts` checking for B. 007droid verifies A’s SSH host key for the tunnel and verifies B’s host-bound SSH session and username before showing **Approve once**. Disconnect on Home when finished.
+
+This flow has been exercised against two disposable OpenSSH servers, including importing their public configuration into the enrollment app, authorizing its newly generated public keys, mounting the socket, and approving a successful stock SSH login. It is not production-ready pairing guidance: use a disposable authorized endpoint first, keep A’s socket directory private, and review the trust boundaries in [G4B](PLAN.md#g4b-enroll-real-ssh-keys-and-workstations-from-home). Never paste private keys into the app or logs.
+
+`scripts/lab-waydroid-test.sh` still exercises the historical direct/forwarded fixture scenarios, but installs the same combined enrollment APK. The ordinary debug APK remains the only non-network demo build.
+
+## Development environment
 
 ### Bootstrap devenv without installing it globally
 
