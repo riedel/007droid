@@ -175,8 +175,6 @@ This flow has been exercised against two disposable OpenSSH servers, including i
 
 `scripts/lab-waydroid-test.sh` still exercises the historical direct/forwarded fixture scenarios, but installs the same combined enrollment APK. The ordinary debug APK remains the only non-network demo build.
 
-## Development environment
-
 ### Bootstrap devenv without installing it globally
 
 If `devenv` is already available, use it directly. Otherwise use a Nixomatic shell with the devenv CLI; the project’s `devenv.lock` still controls the project packages. `doctor` was verified with the host CLI (2.5.0) and the Nixomatic CLI (2.4.0):
