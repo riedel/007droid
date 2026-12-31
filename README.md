@@ -6,14 +6,6 @@ Keep your private SSH keys on your phone. Use them from your laptop, a remote de
 
 > The debug APK has a synthetic approval demo. It does not open an SSH connection or create signatures.
 
-## Design mockups
-
-These are proposed screens for 007droid. Select either image to view it at full resolution.
-
-| [SSH sign-in](docs/mockups/ssh-sign-in.png) | [Home](docs/mockups/home.png) |
-|:---:|:---:|
-| [<img src="docs/mockups/ssh-sign-in.png" width="300" alt="SSH approval with verified destination and reported caller details">](docs/mockups/ssh-sign-in.png) | [<img src="docs/mockups/home.png" width="300" alt="Home with SSH keys, connected workstations and recent activity">](docs/mockups/home.png) |
-
 ## Enrollment app
 
 The enrollment build separates SSH keys, trusted machines, and recent activity into three pages. Screenshots use the Light color scheme:
@@ -147,7 +139,7 @@ hotswan-waydroid reload app/src/main/java/dev/droid007/approval/ApprovalScreen.k
 hotswan-waydroid watch
 ```
 
-`launch` builds and installs `dev.droid007.hotswan`, then checks readiness. The wrapper keeps HotSwan's artifacts and Gradle task history separate from the normal build. All commands resolve the local Waydroid serial again; `watch` keeps the serial verified at startup. Keep state outside the composable being edited so a structural reload can replace the screen without resetting it. Use `launch` again for changes that need a reinstall, such as a new resource or manifest change. Normal `build-debug` and `waydroid-deploy` still use `dev.droid007` without HotSwan.
+`launch` builds and installs `de.tillr.droid007.hotswan`, then checks readiness. The wrapper keeps HotSwan's artifacts and Gradle task history separate from the normal build. All commands resolve the local Waydroid serial again; `watch` keeps the serial verified at startup. Keep state outside the composable being edited so a structural reload can replace the screen without resetting it. Use `launch` again for changes that need a reinstall, such as a new resource or manifest change. Normal `build-debug` and `waydroid-deploy` still use `de.tillr.droid007` without HotSwan.
 
 ### Waydroid keyboard and speech
 
@@ -191,7 +183,7 @@ The normal debug APK remains offline and synthetic. There is now one opt-in live
 devenv --no-tui shell -- ./gradlew -PenableEnrollment=true :app:assembleDebug
 ```
 
-The APK is `app/build-enrollment/outputs/apk/debug/app-debug.apk` (`dev.droid007.enrollment`). Install it with `adb install -r` and launch **007droid Enrollment**. This build requires network access. The Android target (for example Waydroid) must be able to SSH to server A; no physical device is required for G4B, which completes on Waydroid before G8. The fixture-only `LabActivity` is not a launcher and requires Android's `DUMP` permission; the normal APK has no network access.
+The APK is `app/build-enrollment/outputs/apk/debug/app-debug.apk` (`de.tillr.droid007.enrollment`). Install it with `adb install -r` and launch **007droid Enrollment**. This build requires network access. The Android target (for example Waydroid) must be able to SSH to server A; no physical device is required for G4B, which completes on Waydroid before G8. The fixture-only `LabActivity` is not a launcher and requires Android's `DUMP` permission; the normal APK has no network access.
 
 The fixed bottom bar separates **Keys**, **Machines**, and **Activity**. Import and export are global actions in the top-right three-dot menu. **Export config** writes version-1 JSON with labels, endpoints, host pins, and allowlists. Password protection uses PBKDF2-HMAC-SHA256 and AES-256-GCM. **Import config** asks you to verify every host fingerprint, creates fresh Android Keystore keys, restores software keys only from a password-protected bundle, and remaps allowlists. Keystore aliases and private keys never leave the device. Software private keys are encrypted at rest with an Android Keystore wrapping key; password-protected export is an explicit choice.
 

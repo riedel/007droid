@@ -28,7 +28,7 @@ sha256sum app/build/outputs/apk/debug/app-debug.apk app/build-enrollment/outputs
 Verify each installed APK hash matches the local artifact:
 
 ```sh
-adb -s "$SERIAL" shell 'for p in dev.droid007 dev.droid007.enrollment; do path=$(pm path "$p" | cut -d: -f2); [ -n "$path" ] && sha256sum "$path"; done'
+adb -s "$SERIAL" shell 'for p in de.tillr.droid007 de.tillr.droid007.enrollment; do path=$(pm path "$p" | cut -d: -f2); [ -n "$path" ] && sha256sum "$path"; done'
 ```
 
 Before changing TalkBack, record its current settings and the TTS engine so they can be restored exactly:
@@ -62,9 +62,9 @@ adb -s "$SERIAL" shell 'pidof com.google.android.marvin.talkback; settings get s
 Make sure the fixture is in the intended state, and force-stop the target package so the launcher starts a fresh activity without clearing enrollment data:
 
 ```sh
-adb -s "$SERIAL" shell am force-stop dev.droid007
+adb -s "$SERIAL" shell am force-stop de.tillr.droid007
 # For the enrollment variant:
-# adb -s "$SERIAL" shell am force-stop dev.droid007.enrollment
+# adb -s "$SERIAL" shell am force-stop de.tillr.droid007.enrollment
 ```
 
 Do not make facilitator UI changes once the session has started.
@@ -78,7 +78,7 @@ SESSION=demo-r3 bash scripts/speech-only.sh "$SERIAL" demo
 SESSION=keys-r3 bash scripts/speech-only.sh "$SERIAL" enrollment
 ```
 
-Use `demo` for `dev.droid007` and `enrollment` for `dev.droid007.enrollment`. Verify the foreground package once before handing over (for example with `mobium_app_current`), then leave the device untouched.
+Use `demo` for `de.tillr.droid007` and `enrollment` for `de.tillr.droid007.enrollment`. Verify the foreground package once before handing over (for example with `mobium_app_current`), then leave the device untouched.
 
 Spawn a **fresh** `general` subagent. Give it only:
 

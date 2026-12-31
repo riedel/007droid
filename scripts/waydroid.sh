@@ -2,7 +2,7 @@ export LC_ALL=C
 unset ADB_SERVER_SOCKET ANDROID_ADB_SERVER_ADDRESS ANDROID_ADB_SERVER_PORT
 
 mode=$1
-app=dev.droid007
+app=de.tillr.droid007
 apk="$DEVENV_ROOT/app/build/outputs/apk/debug/app-debug.apk"
 
 fail() {

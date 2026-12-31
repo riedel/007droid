@@ -2,7 +2,7 @@
 set -euo pipefail
 unset ADB_SERVER_SOCKET ANDROID_ADB_SERVER_ADDRESS ANDROID_ADB_SERVER_PORT
 
-app=dev.droid007.enrollment
+app=de.tillr.droid007.enrollment
 serial=$(waydroid-check)
 remote="/data/local/tmp/007droid-transport-$$.xml"
 mapped=
