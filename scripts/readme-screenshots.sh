@@ -46,8 +46,13 @@ trap cleanup EXIT
 
 device install -r "$apk"
 device shell am force-stop "$package"
+device shell run-as "$package" rm -f files/debug-screenshot-fixture-result
 device shell am start -W -a dev.droid007.action.INITIALIZE_DEBUG_DEMO -n "$fixture_activity"
-sleep 1
+fixture_result=$(device shell run-as "$package" cat files/debug-screenshot-fixture-result | tr -d '\r')
+if [[ "$fixture_result" != initialized ]]; then
+    echo "Screenshot fixture initialization failed; refusing to capture app data." >&2
+    exit 1
+fi
 device shell am start -W -n "$activity"
 
 hierarchy() {

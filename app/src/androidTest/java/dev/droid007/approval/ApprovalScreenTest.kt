@@ -83,6 +83,7 @@ class ApprovalScreenTest {
 
     @Test
     fun previewSelectedKeyAndDenyWithBack() {
+        showApprovalDemo(lastKeyName = "Lab server")
         compose.onNodeWithText("Lab server").performScrollTo().performClick()
         compose.onNodeWithText("till@lab.example.org").assertIsDisplayed()
         compose.onNodeWithText("Verified destination").assertIsDisplayed()
@@ -94,8 +95,8 @@ class ApprovalScreenTest {
 
     @Test
     fun doubleTapConsumesTheAction() {
-        openSample()
-        compose.onNodeWithText("New sample request").assertDoesNotExist()
+        showApprovalDemo()
+        compose.onNodeWithText("Work Git").performScrollTo().performClick()
         approve().performTouchInput { doubleClick() }
         compose.onNodeWithText("Approved once").assertIsDisplayed()
         approve().assertDoesNotExist()
@@ -139,7 +140,8 @@ class ApprovalScreenTest {
 
     @Test
     fun rotationRetainsThePendingRequest() {
-        openSample()
+        showApprovalDemo()
+        compose.onNodeWithText("Work Git").performScrollTo().performClick()
         val activity = compose.activity
         val portrait = activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         val target = if (portrait) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
@@ -263,7 +265,21 @@ class ApprovalScreenTest {
         screenshot.recycle()
     }
 
-    private fun openSample() = compose.onNodeWithText("New sample request").performScrollTo().performClick()
+    private fun showApprovalDemo(lastKeyName: String? = null) {
+        val model = ApprovalModel { 0L }
+        compose.activityRule.scenario.onActivity {
+            it.setContent {
+                ApprovalTheme {
+                    ApprovalScreen(
+                        model.state,
+                        model::decide,
+                        lastKeyName = lastKeyName,
+                        demo = { ApprovalDemo(model) },
+                    )
+                }
+            }
+        }
+    }
 
     private fun approve() = compose.onNodeWithText("Approve once")
 }

@@ -128,7 +128,7 @@ jobs:
           path: release-output
 
       - name: Update screenshot files
-        run: cp release-output/readme-enrollment-*.png docs/screenshots/
+        run: cp release-output/readme-*.png docs/screenshots/
 
       - name: Open screenshot update pull request
         uses: peter-evans/create-pull-request@271a8d0340265f705b14b6d32b9829c1cb33d45e # v7.0.8

@@ -62,7 +62,6 @@ android {
         kotlin.directories += "src/labTest/java"
     }
     sourceSets.named("androidTest") {
-        kotlin.directories.clear()
         kotlin.directories += "src/enrollmentAndroidTest/java"
     }
 }
