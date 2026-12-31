@@ -52,6 +52,13 @@ Original finding at `06374a8`: `screenshots/lab-direct-FoCiuQ.png` was 1080 × 1
 - At this checkpoint, `git diff --check` passed and no commit had been made. Still pending: end-to-end changed workstation/destination pin rejection and username mismatch through the enrollment Home flow, deleting a key while its real request is pending, TalkBack/enlarged-text inspection, and independent diff review.
 - **Implementation update:** Home now supports opt-in software P-256 keys and version-1 password-protected bundle export/import for those keys; Keystore-only keys remain non-exportable. The mounted agent parses P-256 `ssh-add` identity uploads, validates the public/private pair, and asks for explicit phone consent showing the workstation, key fingerprint, and configured destination. Accepted keys are encrypted at rest with an Android Keystore AES-GCM wrapping key and are not allowlisted automatically. If saved key material cannot be opened after restart, its workstation allowlist references are cleared and Home reports the issue. The new implementation has not yet passed the full regression and real-socket checks; G4B remains **PENDING**.
 
+## 2026-12-31 · commit-series build verification
+
+- **PASS** on `e02e684`: `devenv --no-tui shell -- doctor` detected the pinned Android SDK, Java 17, ADB, and AAPT2.
+- **PASS** normal variant: `devenv --no-tui shell -- ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest` completed. Unit-test tasks were **UP-TO-DATE**; Gradle did not report a fresh test count.
+- **PASS** enrollment variant: `devenv --no-tui shell -- ./gradlew -PenableEnrollment=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` completed. Unit-test tasks were **UP-TO-DATE**; Gradle did not report a fresh test count. An initial package attempt reported a missing `classes3.dex`; the full verification and a warm `:app:assembleDebug` retry passed without cleaning or source changes. The compiler reported a deprecation warning at `EnrollmentScreen.kt:135`.
+- No connected Android tests or live-lab script ran in this pass. The newer software-key, remote-`ssh-add`, and live-revocation changes still need real-socket verification; G4B remains **PENDING**.
+
 ## 2026-12-30 · G0 · JVM smoke test
 
 - **PASS** for the JVM sub-gate on `c2669ad` plus the test and catalog changes: `devenv --no-tui shell -- ./gradlew :app:testDebugUnitTest --tests 'dev.droid007.ComposeRuntimeSmokeTest'` took about 17 s with the existing Gradle cache and no reported downloads. The XML reported one test, zero failures or errors. It exercises the Compose state primitive used by the counter on the host JVM.
