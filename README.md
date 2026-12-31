@@ -183,7 +183,7 @@ The normal debug APK remains offline and synthetic. There is now one opt-in live
 devenv --no-tui shell -- ./gradlew -PenableEnrollment=true :app:assembleDebug
 ```
 
-The APK is `app/build-enrollment/outputs/apk/debug/app-debug.apk` (`dev.droid007.enrollment`). Install it with `adb install -r` and launch **007droid Enrollment**. This build requires network access. The phone must be able to SSH to server A. The fixture-only `LabActivity` is not a launcher and requires Android's `DUMP` permission; the normal APK has no network access.
+The APK is `app/build-enrollment/outputs/apk/debug/app-debug.apk` (`dev.droid007.enrollment`). Install it with `adb install -r` and launch **007droid Enrollment**. This build requires network access. The Android target (for example Waydroid) must be able to SSH to server A; no physical device is required for G4B, which completes on Waydroid before G8. The fixture-only `LabActivity` is not a launcher and requires Android's `DUMP` permission; the normal APK has no network access.
 
 The fixed bottom bar separates **Keys**, **Machines**, and **Activity**. Import and export are global actions in the top-right three-dot menu. **Export config** writes version-1 JSON with labels, endpoints, host pins, and allowlists. Password protection uses PBKDF2-HMAC-SHA256 and AES-256-GCM. **Import config** asks you to verify every host fingerprint, creates fresh Android Keystore keys, restores software keys only from a password-protected bundle, and remaps allowlists. Keystore aliases and private keys never leave the device. Software private keys are encrypted at rest with an Android Keystore wrapping key; password-protected export is an explicit choice.
 

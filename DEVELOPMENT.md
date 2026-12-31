@@ -16,7 +16,7 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 | G3 | **PASS.** Pinned OpenSSH served both fixtures unprivileged; direct and forwarded logins, destination rejection, and teardown passed twice. | None. |
 | G4 | **PASS.** Final-code direct and forwarded approval, denial, cancellation, timeout, isolation, process key rotation, normal-build isolation, teardown, screenshot review, and independent code reviews completed. | Pause for MVP review before G5. |
 | G4A | **PENDING.** Phone-scale captures and UI regression checks are complete. | Basic accessibility soundness (semantics tests and keyboard/speech walkthrough), remaining capture metadata/timings, final evidence and MVP review. |
-| G4B | **PENDING.** Keystore-backed enrollment and a positive stock SSH login were exercised at an earlier checkpoint. Current enrollment Android/JVM regression suites pass. | Final-implementation real-socket Home-flow regression, mismatched workstation/destination pins and username rejection, unselected-key rejection, deletion during a real pending request, basic accessibility soundness with enlarged text, G4A/MVP review, and independent review. |
+| G4B | **PENDING.** Keystore-backed enrollment and a positive stock SSH login were exercised at an earlier checkpoint. Current enrollment Android/JVM regression suites pass. G4B completes on Waydroid; a physical device is not required until G8. | Final-implementation real-socket Home-flow regression, mismatched workstation/destination pins and username rejection, unselected-key rejection, deletion during a real pending request, basic accessibility soundness with enlarged text, G4A/MVP review, and independent review. |
 | G5–G9 | None. | Pending. |
 
 ### Resume here
