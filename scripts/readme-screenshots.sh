@@ -4,12 +4,13 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 
-apk="app/build-enrollment/outputs/apk/debug/app-debug.apk"
-package="de.tillr.droid007.enrollment"
-activity="$package/dev.droid007.lab.EnrollmentActivity"
+apk="app/build/outputs/apk/debug/app-debug.apk"
+package="de.tillr.droid007"
+activity="$package/dev.droid007.MainActivity"
+fixture_activity="$package/dev.droid007.DebugFixtureInitializer"
 
 if [[ "${1:-}" != capture ]]; then
-    ./gradlew -PenableEnrollment=true :app:assembleDebug
+    ./gradlew :app:assembleDebug
     bash scripts/waydroid-phone.sh primary bash scripts/readme-screenshots.sh capture
     exit
 fi
@@ -27,7 +28,7 @@ if [[ -z "$serial" ]]; then
         serial=${devices[0]}
     fi
 fi
-[[ -s "$apk" ]] || { echo "Enrollment APK is missing: $apk" >&2; exit 1; }
+[[ -s "$apk" ]] || { echo "Debug APK is missing: $apk" >&2; exit 1; }
 
 device() {
     adb -s "$serial" "$@"
@@ -45,6 +46,8 @@ trap cleanup EXIT
 
 device install -r "$apk"
 device shell am force-stop "$package"
+device shell am start -W -a dev.droid007.action.INITIALIZE_DEBUG_DEMO -n "$fixture_activity"
+sleep 1
 device shell am start -W -n "$activity"
 
 hierarchy() {
@@ -58,7 +61,7 @@ tap_node() {
     local xml node bounds x1 y1 x2 y2 x y
     xml=$(hierarchy)
     [[ "$xml" == *"package=\"$package\""* ]] || {
-        echo "Enrollment app is not visible on $serial." >&2
+        echo "007droid is not visible on $serial." >&2
         exit 1
     }
     node=$(grep -oE '<node[^>]*>' <<<"$xml" | grep -F "$attribute=\"$value\"" | tail -n 1 || true)
@@ -83,7 +86,7 @@ tap_node() {
 
 capture_page() {
     local name=$1
-    local destination="docs/screenshots/readme-enrollment-${name}.png"
+    local destination="docs/screenshots/readme-${name}.png"
     mkdir -p docs/screenshots
     temporary="${destination}.tmp"
     device exec-out screencap -p >"$temporary"

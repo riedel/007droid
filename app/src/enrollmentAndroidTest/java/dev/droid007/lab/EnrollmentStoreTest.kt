@@ -1,15 +1,15 @@
 package dev.droid007.lab
 
 import androidx.test.platform.app.InstrumentationRegistry
-import java.security.KeyPairGenerator
-import java.security.Signature
-import java.security.KeyStore
-import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.security.KeyPairGenerator
+import java.security.KeyStore
+import java.security.Signature
+import java.util.UUID
 
 class EnrollmentStoreTest {
     @Test
@@ -25,9 +25,15 @@ class EnrollmentStoreTest {
         try {
             val key = store.createKey("Test signing", "target.example", "alice", pin)
             keyAlias = key.alias
-            val workstation = store.createWorkstation(
-                "Test workstation", "workstation.example", 22, "alice", "/home/alice/.agent.sock", pin,
-            )
+            val workstation =
+                store.createWorkstation(
+                    "Test workstation",
+                    "workstation.example",
+                    22,
+                    "alice",
+                    "/home/alice/.agent.sock",
+                    pin,
+                )
             transportAlias = workstation.alias
             store.setAllowedKeys(workstation.id, setOf(key.id))
             store.recordActivity("Fixture activity event")
@@ -39,7 +45,12 @@ class EnrollmentStoreTest {
             assertNull(persisted.keyPair(checkNotNull(key.alias)).private.encoded)
 
             assertTrue(persisted.removeKey(key.id))
-            assertTrue(persisted.workstations.single().allowedKeyIds.isEmpty())
+            assertTrue(
+                persisted.workstations
+                    .single()
+                    .allowedKeyIds
+                    .isEmpty(),
+            )
             val androidKeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
             assertFalse(androidKeyStore.containsAlias(key.alias))
             assertTrue(persisted.removeWorkstation(workstation.id))
@@ -47,12 +58,26 @@ class EnrollmentStoreTest {
             assertTrue(EnrollmentStore(context, prefsName).keys.isEmpty())
         } finally {
             keyAlias?.let { alias ->
-                runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) } }
+                runCatching {
+                    KeyStore.getInstance("AndroidKeyStore").apply {
+                        load(null)
+                        deleteEntry(alias)
+                    }
+                }
             }
             transportAlias?.let { alias ->
-                runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry(alias) } }
+                runCatching {
+                    KeyStore.getInstance("AndroidKeyStore").apply {
+                        load(null)
+                        deleteEntry(alias)
+                    }
+                }
             }
-            context.getSharedPreferences(prefsName, 0).edit().clear().commit()
+            context
+                .getSharedPreferences(prefsName, 0)
+                .edit()
+                .clear()
+                .commit()
         }
     }
 
@@ -79,21 +104,32 @@ class EnrollmentStoreTest {
             assertEquals(key.publicLine, restored.publicLine)
             assertEquals(KeyStorage.SOFTWARE, restored.storage)
             val challenge = "software signing works".toByteArray()
-            val signature = Signature.getInstance("SHA256withECDSA", "BC").run {
-                initSign(destination.keyPair(restored).private)
-                update(challenge)
-                sign()
-            }
-            assertTrue(Signature.getInstance("SHA256withECDSA", "BC").run {
-                initVerify(destination.keyPair(restored).public)
-                update(challenge)
-                verify(signature)
-            })
+            val signature =
+                Signature.getInstance("SHA256withECDSA", "BC").run {
+                    initSign(destination.keyPair(restored).private)
+                    update(challenge)
+                    sign()
+                }
+            assertTrue(
+                Signature.getInstance("SHA256withECDSA", "BC").run {
+                    initVerify(destination.keyPair(restored).public)
+                    update(challenge)
+                    verify(signature)
+                },
+            )
         } finally {
             source.keys.toList().forEach { source.removeKey(it.id) }
             destination.keys.toList().forEach { destination.removeKey(it.id) }
-            context.getSharedPreferences(sourcePrefs, 0).edit().clear().commit()
-            context.getSharedPreferences(destinationPrefs, 0).edit().clear().commit()
+            context
+                .getSharedPreferences(sourcePrefs, 0)
+                .edit()
+                .clear()
+                .commit()
+            context
+                .getSharedPreferences(destinationPrefs, 0)
+                .edit()
+                .clear()
+                .commit()
         }
     }
 }

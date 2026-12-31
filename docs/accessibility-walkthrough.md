@@ -28,9 +28,9 @@ At each transition, ask the tester to answer from the transcript:
 
 Record a missing answer separately from being unable to move focus. For example, “Cancel” and “Delete key” alone do not identify the key, whether pending approvals end, whether server access changes, or whether existing sessions end. A line such as `(nothing) — Cancel (button)` supplies **no speech**. The words following the dash are automation metadata.
 
-Before any synthetic approval, check whether speech identifies the account, verified destination, key, fingerprint, forwarding hop if present, unverified caller hints, warning and deadline. Check that the selected action is unambiguous and that the outcome names what happened. Back, expiry and stale actions must never approve. Only exercise approvals in the offline demo. See [PLAN.md, G4A](../PLAN.md#pass-criteria).
+Before any synthetic approval, check whether speech identifies the account, verified destination, key, fingerprint, forwarding hop if present, unverified caller hints, warning and deadline. Check that the selected action is unambiguous and that the outcome names what happened. Back, expiry and stale actions must never approve. Only exercise approvals against disposable test profiles.
 
-On enrollment screens, listen for the selected tab, field names, validation, key protection, host trust, allowed keys, connection state and removal consequences. Cancel file pickers and destructive dialogs involving existing data. Leave live connection, pairing, credential export and authorization to a separately provisioned disposable lab. See [G4B](../PLAN.md#g4b-enroll-real-ssh-keys-and-workstations-from-home).
+On management screens, listen for the selected tab, field names, validation, key protection, host trust, allowed keys, connection state and removal consequences. Cancel file pickers and destructive dialogs involving existing data. Leave live connection, pairing, credential export and authorization to a separately provisioned disposable lab.
 
 ## Route matrix
 
@@ -47,7 +47,7 @@ The tests supply expected outcomes. Replace each test's `performClick()` and `pe
 | Activity → return to Keys | Recent activity, empty state or recorded outcomes readable; tab changes announced. | [EnrollmentScreenTest:39–43][home] |
 | Global menu → theme → reopen → restore | System, Dark, AMOLED and Light reachable; selected scheme identified. | [EnrollmentScreenTest:26–37][home] |
 | Global menu → import/export → Back | Config choices and any picker or dialog reachable and dismissible. Check focus return. Do not select personal files. | [EnrollmentScreenTest:26–37][home], [EnrollmentConfigTest][config] |
-| Disposable records only → details → actions → removal | Identify setup state, copy public key, inspect allowlist, confirm named deletion and verify revocation. Check visible menu alternative to long press. | [EnrollmentStoreTest][store], PLAN.md:166–178 |
+| Disposable records only → details → actions → removal | Identify setup state, copy public key, inspect allowlist, confirm named deletion and verify revocation. Check visible menu alternative to long press. | [EnrollmentStoreTest][store] |
 
 ### Cases requiring additional setup
 

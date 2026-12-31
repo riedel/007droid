@@ -13,8 +13,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.doubleClick
@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.droid007.MainActivity
-import org.junit.Rule
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -50,15 +50,19 @@ class ApprovalScreenTest {
         compose.runOnIdle { model.receive(sampleIdentity, null, 5_000) }
         val pending = compose.onNodeWithText("SSH sign-in").fetchSemanticsNode()
         assertEquals(home.id, pending.id)
-        assertEquals("Review request 1 for git at github.com",
-            pending.config[SemanticsProperties.StateDescription])
+        assertEquals(
+            "Review request 1 for git at github.com",
+            pending.config[SemanticsProperties.StateDescription],
+        )
 
         compose.runOnIdle { model.receive(sampleIdentity, null, 5_000) }
         val replacement = compose.onNodeWithText("SSH sign-in").fetchSemanticsNode()
         assertEquals(home.id, replacement.id)
         assertEquals(LiveRegionMode.Polite, replacement.config[SemanticsProperties.LiveRegion])
-        assertEquals("Review request 2 for git at github.com",
-            replacement.config[SemanticsProperties.StateDescription])
+        assertEquals(
+            "Review request 2 for git at github.com",
+            replacement.config[SemanticsProperties.StateDescription],
+        )
     }
 
     @Test
@@ -140,11 +144,12 @@ class ApprovalScreenTest {
         val portrait = activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         val target = if (portrait) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
         compose.activityRule.scenario.onActivity {
-            it.requestedOrientation = if (portrait) {
-                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-            } else {
-                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            }
+            it.requestedOrientation =
+                if (portrait) {
+                    ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                } else {
+                    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                }
         }
         compose.waitUntil(7_000) {
             compose.activity.resources.configuration.orientation == target
@@ -156,8 +161,14 @@ class ApprovalScreenTest {
     @Test
     fun compactDarkLayoutKeepsDecisionsReachableAtLargeFontSize() {
         val model = ApprovalModel { 0L }
-        model.receive(sampleIdentity.copy(username = "long-sample-deployment-user",
-            host = "team-build-primary-europe-west-preview.example.test"), SAMPLE_CALLER, 1_000)
+        model.receive(
+            sampleIdentity.copy(
+                username = "long-sample-deployment-user",
+                host = "team-build-primary-europe-west-preview.example.test",
+            ),
+            SAMPLE_CALLER,
+            1_000,
+        )
         compose.activityRule.scenario.onActivity {
             it.setContent {
                 val compactDensity = Density(LocalDensity.current.density, fontScale = 1.5f)

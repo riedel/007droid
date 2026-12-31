@@ -1,9 +1,5 @@
 package dev.droid007.lab
 
-import java.io.Closeable
-import java.security.KeyPair
-import java.security.Security
-import java.util.concurrent.TimeUnit
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.SSHPacket
@@ -13,6 +9,10 @@ import net.schmizz.sshj.connection.channel.OpenFailException
 import net.schmizz.sshj.connection.channel.forwarded.AbstractForwardedChannel
 import net.schmizz.sshj.connection.channel.forwarded.ForwardedChannelOpener
 import org.bouncycastle.jce.provider.BouncyCastleProvider
+import java.io.Closeable
+import java.security.KeyPair
+import java.security.Security
+import java.util.concurrent.TimeUnit
 
 internal data class LabEndpoint(
     val host: String,
@@ -24,10 +24,11 @@ internal data class LabEndpoint(
 
 /** SSHJ handles transport, authentication and channel flow control; only the OpenSSH socket extension is added here. */
 internal class LabTransport : Closeable {
-    private val ssh = lazy {
-        labProvider.value
-        SSHClient()
-    }
+    private val ssh =
+        lazy {
+            labProvider.value
+            SSHClient()
+        }
     private val client by ssh
 
     fun connect(
@@ -51,11 +52,12 @@ internal class LabTransport : Closeable {
         }
         val connection = client.connection
         connection.attach(SocketChannels(connection, endpoint.socket, accept))
-        connection.sendGlobalRequest(
-            "streamlocal-forward@openssh.com",
-            true,
-            Buffer.PlainBuffer().putString(endpoint.socket).compactData,
-        ).retrieve(5_000, TimeUnit.MILLISECONDS)
+        connection
+            .sendGlobalRequest(
+                "streamlocal-forward@openssh.com",
+                true,
+                Buffer.PlainBuffer().putString(endpoint.socket).compactData,
+            ).retrieve(5_000, TimeUnit.MILLISECONDS)
         client.timeout = 0
     }
 
@@ -65,12 +67,13 @@ internal class LabTransport : Closeable {
 }
 
 // API 33's platform provider named BC does not supply X25519. This runs only in the opt-in live debug APK.
-private val labProvider = lazy {
-    val provider = BouncyCastleProvider()
-    Security.removeProvider(provider.name)
-    check(Security.addProvider(provider) != -1)
-    SecurityUtils.setSecurityProvider(provider.name)
-}
+private val labProvider =
+    lazy {
+        val provider = BouncyCastleProvider()
+        Security.removeProvider(provider.name)
+        check(Security.addProvider(provider) != -1)
+        SecurityUtils.setSecurityProvider(provider.name)
+    }
 
 internal fun initializeLabCryptoProvider() {
     labProvider.value
@@ -100,10 +103,14 @@ private class SocketChannels(
 }
 
 /** The open packet's remaining fields are the socket path and OpenSSH's reserved string, which must be empty. */
-internal fun isExpectedSocketOpen(packet: Buffer<*>, expectedPath: String): Boolean = try {
-    val path = packet.readString()
-    val reserved = packet.readString()
-    path == expectedPath && reserved.isEmpty() && packet.available() == 0
-} catch (_: Buffer.BufferException) {
-    false
-}
+internal fun isExpectedSocketOpen(
+    packet: Buffer<*>,
+    expectedPath: String,
+): Boolean =
+    try {
+        val path = packet.readString()
+        val reserved = packet.readString()
+        path == expectedPath && reserved.isEmpty() && packet.available() == 0
+    } catch (_: Buffer.BufferException) {
+        false
+    }

@@ -4,22 +4,15 @@ import android.app.Application
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import dev.droid007.approval.ApprovalModel
 import dev.droid007.approval.ApprovalResult
 import dev.droid007.approval.ApprovalState
 import dev.droid007.approval.VerifiedIdentity
-import java.io.DataInputStream
-import java.io.DataOutputStream
-import java.io.IOException
-import java.security.KeyPair
-import java.security.MessageDigest
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +25,13 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import net.schmizz.sshj.connection.channel.forwarded.AbstractForwardedChannel
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+import java.security.KeyPair
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 private const val ENROLLMENT_APPROVAL_MILLIS = 30_000L
 private const val REMOTE_KEY_ADD_MILLIS = 60_000L
@@ -44,13 +44,24 @@ internal data class PendingRemoteKeyImport(
     val workstationName: String,
 )
 
-internal class EnrollmentController(application: Application) : AndroidViewModel(application) {
+internal class EnrollmentController(
+    application: Application,
+) : AndroidViewModel(application) {
     val approvals = ApprovalModel(SystemClock::elapsedRealtime)
     private val store = EnrollmentStore(application)
     private val channels = Semaphore(8)
     private val replayCache = SessionReplayCache()
-    private data class Decision(val requestId: Long, val answer: CompletableDeferred<Boolean>)
-    private data class KeyImportDecision(val requestId: Long, val answer: CompletableDeferred<Boolean>)
+
+    private data class Decision(
+        val requestId: Long,
+        val answer: CompletableDeferred<Boolean>,
+    )
+
+    private data class KeyImportDecision(
+        val requestId: Long,
+        val answer: CompletableDeferred<Boolean>,
+    )
+
     private val nextKeyImportId = AtomicLong()
     private var decision: Decision? = null
     private var keyImportDecision: KeyImportDecision? = null
@@ -80,16 +91,31 @@ internal class EnrollmentController(application: Application) : AndroidViewModel
     var pendingRemoteKeyImport by mutableStateOf<PendingRemoteKeyImport?>(null)
         private set
 
-    fun addKey(name: String, host: String, username: String, hostKey: String, exportable: Boolean = false) {
+    fun addKey(
+        name: String,
+        host: String,
+        username: String,
+        hostKey: String,
+        exportable: Boolean = false,
+    ) {
         val pin = EnrollmentStore.parseHostKey(hostKey)
-        if (exportable) store.createExportableKey(name, host, username, pin)
-        else store.createKey(name, host, username, pin)
+        if (exportable) {
+            store.createExportableKey(name, host, username, pin)
+        } else {
+            store.createKey(name, host, username, pin)
+        }
         keys = store.keys
         workstations = store.workstations
         updateStatus("Key added. Install its public key on ${host.trim()} as ${username.trim()}.")
     }
 
-    fun addWorkstation(name: String, endpoint: String, username: String, socket: String, hostKey: String) {
+    fun addWorkstation(
+        name: String,
+        endpoint: String,
+        username: String,
+        socket: String,
+        hostKey: String,
+    ) {
         val (host, port) = parseEndpoint(endpoint)
         val pin = EnrollmentStore.parseHostKey(hostKey)
         store.createWorkstation(name, host, port, username, socket, pin)
@@ -97,38 +123,62 @@ internal class EnrollmentController(application: Application) : AndroidViewModel
         updateStatus("Workstation added. Install its transport public key in the ${username.trim()} account on $host.")
     }
 
-    fun previewConfig(bytes: ByteArray, passphrase: CharArray? = null): List<ConfigProfilePreview> =
-        EnrollmentConfigCodec.previews(EnrollmentConfigCodec.decode(bytes, passphrase))
+    fun previewConfig(
+        bytes: ByteArray,
+        passphrase: CharArray? = null,
+    ): List<ConfigProfilePreview> = EnrollmentConfigCodec.previews(EnrollmentConfigCodec.decode(bytes, passphrase))
 
-    fun importConfig(bytes: ByteArray, passphrase: CharArray? = null) {
+    fun importConfig(
+        bytes: ByteArray,
+        passphrase: CharArray? = null,
+    ) {
         store.importConfig(bytes, passphrase)
         keys = store.keys
         workstations = store.workstations
-        updateStatus("Configuration imported. Keystore keys were freshly generated; software keys were restored only from the encrypted bundle. Verify pins and install public keys.")
+        updateStatus(
+            "Configuration imported. Keystore keys were freshly generated; software keys were restored only from the encrypted bundle. Verify pins and install public keys.",
+        )
+    }
+
+    fun initializeDebugScreenshotProfiles() {
+        store.initializeDebugScreenshotProfiles()
+        keys = store.keys
+        workstations = store.workstations
+        updateStatus("Synthetic screenshot profiles loaded. No workstation is connected.")
     }
 
     val hasSoftwareKeys: Boolean get() = store.hasSoftwareKeys
 
-    fun exportConfig(passphrase: CharArray? = null, includeSoftwarePrivateKeys: Boolean = passphrase != null): ByteArray =
-        store.exportConfig(passphrase, includeSoftwarePrivateKeys)
+    fun exportConfig(
+        passphrase: CharArray? = null,
+        includeSoftwarePrivateKeys: Boolean = passphrase != null,
+    ): ByteArray = store.exportConfig(passphrase, includeSoftwarePrivateKeys)
 
     fun setNotice(message: String) {
         updateStatus(message)
     }
 
     fun keyForPendingRequest(keyName: String?): EnrolledKey? {
-        val active = workstations.firstOrNull { it.id == connectedWorkstationId || it.id == connectingWorkstationId }
-            ?: return null
+        val active =
+            workstations.firstOrNull { it.id == connectedWorkstationId || it.id == connectingWorkstationId }
+                ?: return null
         val selected = active.allowedKeyIds.singleOrNull() ?: return null
         return keys.firstOrNull { it.id == selected && it.name == keyName }
     }
 
-    fun decideRemoteKeyImport(id: Long, accept: Boolean) {
+    fun decideRemoteKeyImport(
+        id: Long,
+        accept: Boolean,
+    ) {
         val active = keyImportDecision ?: return
         if (active.requestId == id && !active.answer.isCompleted) active.answer.complete(accept)
     }
 
-    fun updateAllowed(workstationId: String, keyId: String, allowed: Boolean) {
+    fun updateAllowed(
+        workstationId: String,
+        keyId: String,
+        allowed: Boolean,
+    ) {
         val current = workstations.firstOrNull { it.id == workstationId } ?: return
         val ids = if (allowed) current.allowedKeyIds + keyId else current.allowedKeyIds - keyId
         if (ids != current.allowedKeyIds &&
@@ -141,8 +191,11 @@ internal class EnrollmentController(application: Application) : AndroidViewModel
         val workstationName = current.name
         val keyName = keys.firstOrNull { it.id == keyId }?.name ?: "selected key"
         updateStatus(
-            if (allowed) "$keyName allowed on $workstationName."
-            else "$keyName removed from $workstationName's allowlist.",
+            if (allowed) {
+                "$keyName allowed on $workstationName."
+            } else {
+                "$keyName removed from $workstationName's allowlist."
+            },
         )
     }
 
@@ -159,11 +212,13 @@ internal class EnrollmentController(application: Application) : AndroidViewModel
         keys = store.keys
         workstations = store.workstations
         cleanupPending = !cleaned
-        updateStatus(if (cleaned) {
-            "Key deleted from this device. Remove its public key from destination accounts separately."
-        } else {
-            "Key disabled and removed from the allowlist. Keystore cleanup needs a retry."
-        })
+        updateStatus(
+            if (cleaned) {
+                "Key deleted from this device. Remove its public key from destination accounts separately."
+            } else {
+                "Key disabled and removed from the allowlist. Keystore cleanup needs a retry."
+            },
+        )
     }
 
     fun removeWorkstation(id: String) {
@@ -176,8 +231,12 @@ internal class EnrollmentController(application: Application) : AndroidViewModel
 
     fun retryKeyCleanup() {
         cleanupPending = !store.retryAliasCleanup()
-        updateStatus(if (cleanupPending) "Keystore cleanup still failed; the key remains disabled."
-            else "Keystore cleanup complete."
+        updateStatus(
+            if (cleanupPending) {
+                "Keystore cleanup still failed; the key remains disabled."
+            } else {
+                "Keystore cleanup complete."
+            },
         )
     }
 
@@ -196,64 +255,75 @@ internal class EnrollmentController(application: Application) : AndroidViewModel
             updateStatus("The selected signing key is missing. Remove it from this workstation and select an enrolled key.")
             return
         }
-        val endpoint = LabEndpoint(
-            workstation.host,
-            workstation.port,
-            workstation.username,
-            fingerprint(EnrollmentStore.decodeHostKey(workstation.hostKey)),
-            workstation.socket,
-        )
-        val target = LabTarget(
-            VerifiedIdentity(
-                host = key.host,
-                username = key.username,
-                fingerprint = fingerprint(EnrollmentStore.decodeHostKey(key.hostKey)),
-                keyName = key.name,
-            ),
-            EnrollmentStore.decodeHostKey(key.hostKey),
-            null,
-            null,
-        )
+        val endpoint =
+            LabEndpoint(
+                workstation.host,
+                workstation.port,
+                workstation.username,
+                fingerprint(EnrollmentStore.decodeHostKey(workstation.hostKey)),
+                workstation.socket,
+            )
+        val target =
+            LabTarget(
+                VerifiedIdentity(
+                    host = key.host,
+                    username = key.username,
+                    fingerprint = fingerprint(EnrollmentStore.decodeHostKey(key.hostKey)),
+                    keyName = key.name,
+                ),
+                EnrollmentStore.decodeHostKey(key.hostKey),
+                null,
+                null,
+            )
         val tunnel = LabTransport()
         transport = tunnel
         connectingWorkstationId = id
         updateStatus("Verifying ${workstation.host}:${workstation.port} and mounting ${workstation.socket}…")
         val signer = store.keyPair(key)
         val keystoreBacked = key.storage == KeyStorage.KEYSTORE
-        connectionJob = viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    tunnel.connect(
-                        endpoint,
-                        store.keyPair(workstation.alias),
-                        keystoreBackedCredential = true,
-                    ) { channel ->
-                        viewModelScope.launch(Dispatchers.IO) {
-                            serve(channel, workstation, target, signer, keystoreBacked)
+        connectionJob =
+            viewModelScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        tunnel.connect(
+                            endpoint,
+                            store.keyPair(workstation.alias),
+                            keystoreBackedCredential = true,
+                        ) { channel ->
+                            viewModelScope.launch(Dispatchers.IO) {
+                                serve(channel, workstation, target, signer, keystoreBacked)
+                            }
                         }
                     }
-                }
-                connectingWorkstationId = null
-                connectedWorkstationId = id
-                updateStatus("Connected. Remote socket mounted at ${workstation.socket}.")
-            } catch (failure: Exception) {
-                withContext(NonCancellable + Dispatchers.IO) { runCatching { tunnel.close() } }
-                if (failure is CancellationException) throw failure
-                Log.w("007droidEnrollment", "SSH connection failed", failure)
-                updateStatus(when {
-                    failure.message?.contains("Host key", ignoreCase = true) == true ->
-                        "Blocked: workstation host key did not match the saved pin."
-                    failure.message?.contains("streamlocal-forward", ignoreCase = true) == true ->
-                        "Server A refused the remote socket mount. Check AllowStreamLocalForwarding remote and whether this reserved socket path is already occupied. The app will not unlink it."
-                    else -> "Connection failed (${failure.javaClass.simpleName}). Check the endpoint, account, transport key, and remote socket policy."
-                })
-                if (transport === tunnel) {
-                    transport = null
-                    connectedWorkstationId = null
                     connectingWorkstationId = null
+                    connectedWorkstationId = id
+                    updateStatus("Connected. Remote socket mounted at ${workstation.socket}.")
+                } catch (failure: Exception) {
+                    withContext(NonCancellable + Dispatchers.IO) { runCatching { tunnel.close() } }
+                    if (failure is CancellationException) throw failure
+                    Log.w("007droidEnrollment", "SSH connection failed", failure)
+                    updateStatus(
+                        when {
+                            failure.message?.contains("Host key", ignoreCase = true) == true -> {
+                                "Blocked: workstation host key did not match the saved pin."
+                            }
+
+                            failure.message?.contains("streamlocal-forward", ignoreCase = true) == true -> {
+                                "Server A refused the remote socket mount. Check AllowStreamLocalForwarding remote and whether this reserved socket path is already occupied. The app will not unlink it."
+                            }
+
+                            else -> {
+                                "Connection failed (${failure.javaClass.simpleName}). Check the endpoint, account, transport key, and remote socket policy."
+                            }
+                        },
+                    )
+                    if (transport === tunnel) {
+                        transport = null
+                        connectedWorkstationId = null
+                        connectingWorkstationId = null
+                    }
                 }
             }
-        }
     }
 
     fun disconnect() {
@@ -269,7 +339,10 @@ internal class EnrollmentController(application: Application) : AndroidViewModel
         updateStatus("Disconnected. The remote socket is no longer available.")
     }
 
-    fun decide(id: Long, approve: Boolean) {
+    fun decide(
+        id: Long,
+        approve: Boolean,
+    ) {
         val active = decision ?: return
         if (active.requestId != id || active.answer.isCompleted) return
         approvals.decide(id, approve)
@@ -290,19 +363,23 @@ internal class EnrollmentController(application: Application) : AndroidViewModel
         transport?.let { tunnel -> Thread { runCatching { tunnel.close() } }.start() }
     }
 
-    private suspend fun confirm(identity: VerifiedIdentity, frames: Channel<ByteArray>): Boolean {
+    private suspend fun confirm(
+        identity: VerifiedIdentity,
+        frames: Channel<ByteArray>,
+    ): Boolean {
         var acquired: Decision? = null
         return try {
-            val active = withContext(Dispatchers.Main.immediate) {
-                if (decision != null) return@withContext null
-                Decision(
-                    approvals.receive(identity, reportedCaller = null, lifetimeMillis = ENROLLMENT_APPROVAL_MILLIS),
-                    CompletableDeferred(),
-                ).also {
-                    acquired = it
-                    decision = it
-                }
-            } ?: return false
+            val active =
+                withContext(Dispatchers.Main.immediate) {
+                    if (decision != null) return@withContext null
+                    Decision(
+                        approvals.receive(identity, reportedCaller = null, lifetimeMillis = ENROLLMENT_APPROVAL_MILLIS),
+                        CompletableDeferred(),
+                    ).also {
+                        acquired = it
+                        decision = it
+                    }
+                } ?: return false
             withTimeoutOrNull(ENROLLMENT_APPROVAL_MILLIS) {
                 select {
                     frames.onReceiveCatching { false }
@@ -350,42 +427,56 @@ internal class EnrollmentController(application: Application) : AndroidViewModel
         val agent = LabAgent(signer, target, replayCache::reserve, keystoreBacked)
         val frames = Channel<ByteArray>(capacity = 1)
         val disconnected = AtomicBoolean()
-        val reader = launch {
-            val input = DataInputStream(channel.inputStream)
-            try {
-                while (true) {
-                    val size = input.readInt()
-                    if (size !in 1..16_384) break
-                    frames.send(ByteArray(size).also(input::readFully))
+        val reader =
+            launch {
+                val input = DataInputStream(channel.inputStream)
+                try {
+                    while (true) {
+                        val size = input.readInt()
+                        if (size !in 1..16_384) break
+                        frames.send(ByteArray(size).also(input::readFully))
+                    }
+                } catch (_: IOException) {
+                    // EOF must wake an approval immediately.
+                } finally {
+                    disconnected.set(true)
+                    frames.close()
                 }
-            } catch (_: IOException) {
-                // EOF must wake an approval immediately.
-            } finally {
-                disconnected.set(true)
-                frames.close()
             }
-        }
         val output = DataOutputStream(channel.outputStream)
         try {
             for (frame in frames) {
                 val action = agent.accept(frame)
-                val response = when (action) {
-                    is AgentAction.Reply -> action.payload
-                    is AgentAction.Confirm -> runCatching {
-                        if (confirm(target.identity, frames) && !disconnected.get()) agent.sign(action) else agentFailure
-                    }.getOrElse { failure ->
-                        Log.e("007droidEnrollment", "Keystore signing failed closed", failure)
-                        agentFailure
+                val response =
+                    when (action) {
+                        is AgentAction.Reply -> {
+                            action.payload
+                        }
+
+                        is AgentAction.Confirm -> {
+                            runCatching {
+                                if (confirm(target.identity, frames) && !disconnected.get()) agent.sign(action) else agentFailure
+                            }.getOrElse { failure ->
+                                Log.e("007droidEnrollment", "Keystore signing failed closed", failure)
+                                agentFailure
+                            }
+                        }
+
+                        is AgentAction.AddIdentity -> {
+                            if (receiveRemoteKey(
+                                    action,
+                                    target,
+                                    workstation,
+                                    frames,
+                                    disconnected,
+                                )
+                            ) {
+                                byteArrayOf(6)
+                            } else {
+                                agentFailure
+                            }
+                        }
                     }
-                    is AgentAction.AddIdentity -> if (receiveRemoteKey(
-                            action, target, workstation, frames, disconnected,
-                        )
-                    ) {
-                        byteArrayOf(6)
-                    } else {
-                        agentFailure
-                    }
-                }
                 if (disconnected.get()) break
                 output.writeInt(response.size)
                 output.write(response)
@@ -405,51 +496,65 @@ internal class EnrollmentController(application: Application) : AndroidViewModel
         frames: Channel<ByteArray>,
         disconnected: AtomicBoolean,
     ): Boolean {
-        val blob = net.schmizz.sshj.common.Buffer.PlainBuffer().putPublicKey(action.pair.public).compactData
+        val blob =
+            net.schmizz.sshj.common.Buffer
+                .PlainBuffer()
+                .putPublicKey(action.pair.public)
+                .compactData
         val publicLine = EnrollmentStore.publicKeyLine(action.pair.public)
         if (keys.any { it.publicLine == publicLine }) return false
         val fingerprint = fingerprint(blob)
         val requestId = nextKeyImportId.incrementAndGet()
         val answer = CompletableDeferred<Boolean>()
-        val pending = PendingRemoteKeyImport(
-            requestId,
-            action.comment.ifBlank { "Remote key ${fingerprint.takeLast(8)}" },
-            fingerprint,
-            target.identity,
-            workstation.name,
-        )
-        val installed = withContext(Dispatchers.Main.immediate) {
-            if (pendingRemoteKeyImport != null || keyImportDecision != null) false
-            else {
-                keyImportDecision = KeyImportDecision(requestId, answer)
-                pendingRemoteKeyImport = pending
-                true
-            }
-        }
-        if (!installed) return false
-        val accepted = try {
-            withTimeoutOrNull(REMOTE_KEY_ADD_MILLIS) {
-                select {
-                    frames.onReceiveCatching { false }
-                    answer.onAwait { it }
+        val pending =
+            PendingRemoteKeyImport(
+                requestId,
+                action.comment.ifBlank { "Remote key ${fingerprint.takeLast(8)}" },
+                fingerprint,
+                target.identity,
+                workstation.name,
+            )
+        val installed =
+            withContext(Dispatchers.Main.immediate) {
+                if (pendingRemoteKeyImport != null || keyImportDecision != null) {
+                    false
+                } else {
+                    keyImportDecision = KeyImportDecision(requestId, answer)
+                    pendingRemoteKeyImport = pending
+                    true
                 }
-            } == true
-        } finally {
-            withContext(NonCancellable + Dispatchers.Main.immediate) {
-                pendingRemoteKeyImport = null
-                if (keyImportDecision?.requestId == requestId) keyImportDecision = null
             }
-        }
+        if (!installed) return false
+        val accepted =
+            try {
+                withTimeoutOrNull(REMOTE_KEY_ADD_MILLIS) {
+                    select {
+                        frames.onReceiveCatching { false }
+                        answer.onAwait { it }
+                    }
+                } == true
+            } finally {
+                withContext(NonCancellable + Dispatchers.Main.immediate) {
+                    pendingRemoteKeyImport = null
+                    if (keyImportDecision?.requestId == requestId) keyImportDecision = null
+                }
+            }
         if (!accepted || disconnected.get()) return false
         return withContext(Dispatchers.IO) {
             runCatching {
                 if (disconnected.get()) return@withContext false
-                val cleanName = action.comment.filterNot(Char::isISOControl).trim().take(120)
-                    .ifBlank { "Remote key ${fingerprint.takeLast(8)}" }
+                val cleanName =
+                    action.comment
+                        .filterNot(Char::isISOControl)
+                        .trim()
+                        .take(120)
+                        .ifBlank { "Remote key ${fingerprint.takeLast(8)}" }
                 store.createRemoteAddedKey(cleanName, target.identity, target.hostKey, action.pair)
                 withContext(Dispatchers.Main.immediate) {
                     keys = store.keys
-                    updateStatus("Remote software key saved. It is not allowed on any workstation yet; select it on Home, then disconnect and reconnect.")
+                    updateStatus(
+                        "Remote software key saved. It is not allowed on any workstation yet; select it on Home, then disconnect and reconnect.",
+                    )
                 }
                 true
             }.getOrElse { failure ->
@@ -465,25 +570,31 @@ internal class EnrollmentController(application: Application) : AndroidViewModel
     private fun parseEndpoint(value: String): Pair<String, Int> {
         val input = value.trim()
         require(input.isNotEmpty()) { "Enter a workstation hostname or IP address." }
-        val parsed = if (input.startsWith("[")) {
-            val close = input.indexOf(']')
-            require(close > 1) { "Use [IPv6-address]:port for an IPv6 address with a port." }
-            val host = input.substring(1, close)
-            val suffix = input.substring(close + 1)
-            require(suffix.isEmpty() || suffix.startsWith(":")) { "Invalid host:port value." }
-            host to (suffix.removePrefix(":").takeIf(String::isNotEmpty)?.toInt() ?: 22)
-        } else {
-            val first = input.indexOf(':')
-            val last = input.lastIndexOf(':')
-            if (first >= 0 && first == last) input.substring(0, first) to input.substring(first + 1).toInt()
-            else input to 22
-        }
+        val parsed =
+            if (input.startsWith("[")) {
+                val close = input.indexOf(']')
+                require(close > 1) { "Use [IPv6-address]:port for an IPv6 address with a port." }
+                val host = input.substring(1, close)
+                val suffix = input.substring(close + 1)
+                require(suffix.isEmpty() || suffix.startsWith(":")) { "Invalid host:port value." }
+                host to (suffix.removePrefix(":").takeIf(String::isNotEmpty)?.toInt() ?: 22)
+            } else {
+                val first = input.indexOf(':')
+                val last = input.lastIndexOf(':')
+                if (first >= 0 && first == last) {
+                    input.substring(0, first) to input.substring(first + 1).toInt()
+                } else {
+                    input to 22
+                }
+            }
         require(parsed.first.isNotBlank() && parsed.second in 1..65535) { "Invalid SSH endpoint or port." }
         return parsed
     }
 
-    private fun fingerprint(blob: ByteArray): String = "SHA256:" + Base64.encodeToString(
-        MessageDigest.getInstance("SHA-256").digest(blob),
-        Base64.NO_WRAP or Base64.NO_PADDING,
-    )
+    private fun fingerprint(blob: ByteArray): String =
+        "SHA256:" +
+            Base64.encodeToString(
+                MessageDigest.getInstance("SHA-256").digest(blob),
+                Base64.NO_WRAP or Base64.NO_PADDING,
+            )
 }

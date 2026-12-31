@@ -24,12 +24,20 @@ internal enum class ApprovalResult { Approved, Denied, Expired, Cancelled }
 
 internal sealed interface ApprovalState {
     data object Idle : ApprovalState
-    data class Pending(val request: ApprovalRequest) : ApprovalState
-    data class Finished(val result: ApprovalResult) : ApprovalState
+
+    data class Pending(
+        val request: ApprovalRequest,
+    ) : ApprovalState
+
+    data class Finished(
+        val result: ApprovalResult,
+    ) : ApprovalState
 }
 
 /** Main-thread state for a single live request. Nothing survives process death. */
-internal class ApprovalModel(private val nowMillis: () -> Long) : ViewModel() {
+internal class ApprovalModel(
+    private val nowMillis: () -> Long,
+) : ViewModel() {
     var state: ApprovalState by mutableStateOf(ApprovalState.Idle)
         private set
 
@@ -37,23 +45,30 @@ internal class ApprovalModel(private val nowMillis: () -> Long) : ViewModel() {
     var lastKeyName: String? = null
         private set
 
-    fun receive(identity: VerifiedIdentity, reportedCaller: String?, lifetimeMillis: Long): Long {
+    fun receive(
+        identity: VerifiedIdentity,
+        reportedCaller: String?,
+        lifetimeMillis: Long,
+    ): Long {
         require(lifetimeMillis > 0)
         lastKeyName = identity.keyName
-        state = ApprovalState.Pending(
-            ApprovalRequest(++nextId, identity, reportedCaller, nowMillis() + lifetimeMillis),
-        )
+        state =
+            ApprovalState.Pending(
+                ApprovalRequest(++nextId, identity, reportedCaller, nowMillis() + lifetimeMillis),
+            )
         return nextId
     }
 
-    fun decide(id: Long, approve: Boolean) {
+    fun decide(
+        id: Long,
+        approve: Boolean,
+    ) {
         finish(id, if (approve) ApprovalResult.Approved else ApprovalResult.Denied)
     }
 
     fun cancel(id: Long) = finish(id, ApprovalResult.Cancelled)
 
-    fun remainingMillis(request: ApprovalRequest): Long =
-        (request.deadlineMillis - nowMillis()).coerceAtLeast(0)
+    fun remainingMillis(request: ApprovalRequest): Long = (request.deadlineMillis - nowMillis()).coerceAtLeast(0)
 
     fun expire(id: Long) = finish(id, ApprovalResult.Expired)
 
@@ -64,7 +79,10 @@ internal class ApprovalModel(private val nowMillis: () -> Long) : ViewModel() {
         state = ApprovalState.Finished(ApprovalResult.Expired)
     }
 
-    private fun finish(id: Long, result: ApprovalResult) {
+    private fun finish(
+        id: Long,
+        result: ApprovalResult,
+    ) {
         val request = (state as? ApprovalState.Pending)?.request ?: return
         if (request.id != id) return
 

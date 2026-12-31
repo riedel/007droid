@@ -31,17 +31,10 @@ jobs:
       - name: Check the pinned build environment
         run: devenv --no-tui shell -- doctor
 
-      - name: Test and build the offline app
+      - name: Test and build the app
         run: >-
           devenv --no-tui shell -- ./gradlew
           :app:testDebugUnitTest
           :app:assembleDebug
           :app:assembleRelease
-          :app:assembleDebugAndroidTest
-
-      - name: Test and build the enrollment app
-        run: >-
-          devenv --no-tui shell -- ./gradlew -PenableEnrollment=true
-          :app:testDebugUnitTest
-          :app:assembleDebug
           :app:assembleDebugAndroidTest

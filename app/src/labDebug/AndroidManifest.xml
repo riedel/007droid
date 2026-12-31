@@ -2,6 +2,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application>
         <activity
+            android:name=".DebugFixtureInitializer"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <activity
             android:name=".lab.LabActivity"
             android:exported="true"
             android:permission="android.permission.DUMP" />
