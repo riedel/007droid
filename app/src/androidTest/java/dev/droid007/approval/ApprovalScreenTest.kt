@@ -26,13 +26,16 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.droid007.MainActivity
+import dev.droid007.lab.EnrollmentController
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class ApprovalScreenTest {
@@ -140,8 +143,13 @@ class ApprovalScreenTest {
 
     @Test
     fun rotationRetainsThePendingRequest() {
-        showApprovalDemo()
-        compose.onNodeWithText("Work Git").performScrollTo().performClick()
+        val approvals = AtomicReference<ApprovalModel>()
+        compose.activityRule.scenario.onActivity { activity ->
+            approvals.set(ViewModelProvider(activity)[EnrollmentController::class.java].approvals)
+        }
+        compose.runOnIdle { approvals.get().receive(sampleIdentity, SAMPLE_CALLER, 30_000) }
+        compose.onNodeWithText("git@github.com").assertIsDisplayed()
+
         val activity = compose.activity
         val portrait = activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         val target = if (portrait) Configuration.ORIENTATION_LANDSCAPE else Configuration.ORIENTATION_PORTRAIT
