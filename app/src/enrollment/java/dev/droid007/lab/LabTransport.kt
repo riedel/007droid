@@ -1,5 +1,7 @@
 package dev.droid007.lab
 
+import com.hierynomus.sshj.key.KeyAlgorithms
+import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.SSHPacket
@@ -77,7 +79,9 @@ internal object HostKeyDiscovery {
         require(port in 1..65535) { "SSH port must be between 1 and 65535." }
         initializeLabCryptoProvider()
         var discovered: java.security.PublicKey? = null
-        val probe = SSHClient()
+        val config = DefaultConfig()
+        config.setKeyAlgorithms(listOf(KeyAlgorithms.EdDSA25519()))
+        val probe = SSHClient(config)
         try {
             probe.connectTimeout = 5_000
             probe.timeout = 5_000
