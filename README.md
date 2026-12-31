@@ -162,7 +162,7 @@ Use `./build/mobium mcp --device SERIAL` with the serial from `waydroid-check`. 
 1. Open eSpeak once to initialize the voices. Select eSpeak as Android's speech engine. Use TalkBack with package `com.google.android.marvin.talkback`.
 2. On a disposable test screen, set TalkBack → Advanced settings → Developer settings → Log output level to **VERBOSE**. Android logs spoken text. Keep secrets off screen and restore **ERROR** immediately after testing.
 3. Use `app_accessibility` with `screen_reader` set to `on`. Finish the tutorial and dismiss any permission prompt before opening the test app. Use `app_speech` to read focus, or `listen: "start"` and `listen: "stop"` around an action.
-4. On Waydroid, `walk: true` and `target` use Tab because the headless guest cannot see Mobium's USB keyboard. Use a fresh `app_map` reference such as `{"target":"@e5"}` for a Compose button whose text is on a child. Tab covers keyboard-focusable controls and can skip headings and static text. Check swipe order and audible output separately. End the Mobium session to restore the initial screen reader state.
+4. On Waydroid, `walk: true` and `target` use Tab because the headless guest cannot see Mobium's USB keyboard. Use a fresh `app_map` reference such as `{"target":"@e5"}` for a Compose button whose text is on a child. Tab covers keyboard-focusable controls and can skip headings and static text. Check swipe order separately; semantics tests plus the recorded keyboard/speech walkthrough cover basic accessibility soundness. End the Mobium session to restore the initial screen reader state.
 
 ### Disposable SSH lab
 

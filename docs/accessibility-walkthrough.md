@@ -54,7 +54,7 @@ The tests supply expected outcomes. Replace each test's `performClick()` and `pe
 - [ApprovalScreenTest:41–78, 101–242][ui] and [ApprovalModelTest:32–55][model] also use model injection, retained callbacks, rotation or special layouts. Replacement, cancellation, pending deletion and exact races require their own trigger. A second ordinary request cannot prove replacement while pending.
 - Encrypted round trips, incorrect passwords, unknown-key rejection, persistence and software-key portability require disposable data. Keep barriers to opening a form separate from these later checks.
 - Direct/forwarded prompts, connection state, remote `ssh-add`, mismatched pins, username and allowlist rejection, pending disconnect and socket teardown require controlled external events. The [legacy lab script](../scripts/lab-waydroid-test.sh) launches a different activity. Its results cannot establish keyboard access from Home.
-- Human audio, swipe order, large-text layouts and the uncoached review in PLAN.md:157–160 remain separate checks.
+- Swipe order and large-text layouts remain separate checks. Basic accessibility soundness uses Compose semantics tests plus the recorded keyboard/speech walkthrough.
 
 ## Follow-up checks for the reviewer
 
