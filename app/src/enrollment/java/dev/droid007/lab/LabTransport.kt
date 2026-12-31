@@ -26,7 +26,7 @@ internal data class LabEndpoint(
 internal class LabTransport : Closeable {
     private val ssh =
         lazy {
-            labProvider.value
+            initializeLabCryptoProvider()
             SSHClient()
         }
     private val client by ssh
@@ -66,17 +66,18 @@ internal class LabTransport : Closeable {
     }
 }
 
-// API 33's platform provider named BC does not supply X25519. This runs only in the opt-in live debug APK.
-private val labProvider =
-    lazy {
-        val provider = BouncyCastleProvider()
-        Security.removeProvider(provider.name)
-        check(Security.addProvider(provider) != -1)
-        SecurityUtils.setSecurityProvider(provider.name)
-    }
+// API 33's platform provider named BC does not supply X25519. Keep the bundled provider installed.
+private val labProvider = BouncyCastleProvider()
+private val labProviderLock = Any()
 
 internal fun initializeLabCryptoProvider() {
-    labProvider.value
+    synchronized(labProviderLock) {
+        if (Security.getProvider(labProvider.name) !== labProvider) {
+            Security.removeProvider(labProvider.name)
+            check(Security.addProvider(labProvider) != -1)
+        }
+        SecurityUtils.setSecurityProvider(labProvider.name)
+    }
 }
 
 private const val SOCKET_CHANNEL = "forwarded-streamlocal@openssh.com"

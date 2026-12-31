@@ -3,15 +3,101 @@ package dev.droid007.lab
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.Security
 import java.security.Signature
 import java.util.UUID
 
 class EnrollmentStoreTest {
+    @Test
+    fun screenshotFixtureInstallsBundledProviderAndCanBeReusedWhileUntouched() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "screenshot-provider-test-${UUID.randomUUID()}"
+        val store = EnrollmentStore(context, prefsName)
+        try {
+            Security.removeProvider("BC")
+
+            store.initializeDebugScreenshotProfiles()
+            assertNotNull(Security.getProvider("BC"))
+            assertEquals(3, store.keys.size)
+            assertEquals(1, store.workstations.size)
+
+            store.initializeDebugScreenshotProfiles()
+            assertEquals(3, store.keys.size)
+            assertEquals(1, store.workstations.size)
+        } finally {
+            store.keys.toList().forEach { store.removeKey(it.id) }
+            store.workstations.toList().forEach { store.removeWorkstation(it.id) }
+            context
+                .getSharedPreferences(prefsName, 0)
+                .edit()
+                .clear()
+                .commit()
+        }
+    }
+
+    @Test
+    fun screenshotFixtureRefusesToReuseStoreAfterRealProfileIsAdded() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "screenshot-profile-mix-test-${UUID.randomUUID()}"
+        val store = EnrollmentStore(context, prefsName)
+        var softwareKey: EnrolledKey? = null
+        try {
+            store.initializeDebugScreenshotProfiles()
+            val hostPair = KeyPairGenerator.getInstance("Ed25519", "BC").generateKeyPair()
+            val pin = EnrollmentStore.parseHostKey(EnrollmentStore.publicKeyLine(hostPair.public))
+            val signingPair = KeyPairGenerator.getInstance("EC").generateKeyPair()
+            softwareKey = store.createExportableKey("Real account", "customer.example", "alice", pin, signingPair)
+
+            try {
+                store.initializeDebugScreenshotProfiles()
+                fail("Expected mixed fixture and real profile data to be rejected.")
+            } catch (_: IllegalArgumentException) {
+                assertEquals(4, store.keys.size)
+            }
+        } finally {
+            softwareKey?.let { store.removeKey(it.id) }
+            store.workstations.toList().forEach { store.removeWorkstation(it.id) }
+            context
+                .getSharedPreferences(prefsName, 0)
+                .edit()
+                .clear()
+                .commit()
+        }
+    }
+
+    @Test
+    fun screenshotFixtureRefusesToReuseStoreAfterRealActivityIsAdded() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "screenshot-activity-mix-test-${UUID.randomUUID()}"
+        val store = EnrollmentStore(context, prefsName)
+        try {
+            store.initializeDebugScreenshotProfiles()
+            store.recordActivity("Connected to customer.example as alice")
+
+            try {
+                store.initializeDebugScreenshotProfiles()
+                fail("Expected non-fixture activity history to be rejected.")
+            } catch (_: IllegalArgumentException) {
+                assertEquals("Connected to customer.example as alice", store.activityLog.first().message)
+            }
+        } finally {
+            store.keys.toList().forEach { store.removeKey(it.id) }
+            store.workstations.toList().forEach { store.removeWorkstation(it.id) }
+            context
+                .getSharedPreferences(prefsName, 0)
+                .edit()
+                .clear()
+                .commit()
+        }
+    }
+
     @Test
     fun keystoreProfilesPersistAndDeletionRevokesAndRemovesAliases() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

@@ -194,13 +194,17 @@ internal class EnrollmentStore(
         require(appContext.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             "Screenshot profiles can only be initialized in a debuggable build."
         }
-        if (preferences.getBoolean("debugScreenshotFixture", false) && keys.isNotEmpty() && workstations.isNotEmpty()) {
+        if (preferences.getBoolean("debugScreenshotFixture", false)) {
+            require(hasOnlyDebugScreenshotProfiles()) {
+                "Screenshot fixture data was changed; refusing to capture enrollment or activity data."
+            }
             return
         }
-        require(keys.isEmpty() && workstations.isEmpty()) {
-            "Screenshot fixture initialization requires an empty app profile. Existing enrollment data was preserved."
+        require(keys.isEmpty() && workstations.isEmpty() && activityLog.isEmpty()) {
+            "Screenshot fixture initialization requires an empty app profile and activity log. Existing data was preserved."
         }
-        val ed25519 = KeyPairGenerator.getInstance("Ed25519")
+        initializeLabCryptoProvider()
+        val ed25519 = KeyPairGenerator.getInstance("Ed25519", "BC")
         val ecdsa = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }
 
         fun pin(): String {
@@ -245,6 +249,35 @@ internal class EnrollmentStore(
             password.fill('\u0000')
             bytes.fill(0)
         }
+    }
+
+    private fun hasOnlyDebugScreenshotProfiles(): Boolean {
+        val expectedKeys =
+            listOf(
+                Triple("Work Git", "github.com", "git"),
+                Triple("Home NAS", "nas.home", "till"),
+                Triple("Lab server", "lab.example.org", "till"),
+            )
+        if (keys.size != expectedKeys.size) return false
+        val keysByName = keys.associateBy { it.name }
+        if (keysByName.size != expectedKeys.size) return false
+        for ((name, host, username) in expectedKeys) {
+            val key = keysByName[name] ?: return false
+            if (key.host != host || key.username != username ||
+                key.origin != KeyOrigin.CONFIG_IMPORT || key.storage != KeyStorage.SOFTWARE
+            ) {
+                return false
+            }
+        }
+        val workstation = workstations.singleOrNull() ?: return false
+        val workKey = keysByName["Work Git"] ?: return false
+        return workstation.name == "ThinkPad" &&
+            workstation.host == "workstation.example" &&
+            workstation.port == 22 &&
+            workstation.username == "till" &&
+            workstation.socket == "/home/till/.007droid/agent.sock" &&
+            workstation.allowedKeyIds == setOf(workKey.id) &&
+            activityLog.all { it.message == DEBUG_SCREENSHOT_STATUS }
     }
 
     fun createRemoteAddedKey(
@@ -788,6 +821,7 @@ internal class EnrollmentStore(
 
     companion object {
         private const val KEY_WRAPPING_ALIAS = "007droid.software-key-wrap.v1"
+        private const val DEBUG_SCREENSHOT_STATUS = "Synthetic screenshot profiles loaded. No workstation is connected."
 
         fun parseHostKey(line: String): ParsedHostKey {
             require(line.length <= 4096) { "The pasted host key is too long." }
