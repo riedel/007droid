@@ -56,6 +56,111 @@ class LabAgentTest {
     }
 
     @Test
+    fun destinationBindingsMatchPinnedHostKeyAndOptionalUsername() {
+        val boundHost = hostKey()
+        val boundBlob = blob(boundHost)
+        val boundTarget =
+            LabTarget(
+                keyName = "Shared key",
+                hostBindings =
+                    listOf(
+                        KeyDestinationBinding(
+                            "git.example",
+                            "git",
+                            java.util.Base64
+                                .getEncoder()
+                                .encodeToString(boundBlob),
+                        ),
+                    ),
+                destinations = listOf(LabDestination("git.example", "git", boundBlob)),
+                hopKey = null,
+                hopFingerprint = null,
+            )
+        val boundAgent = LabAgent(signer, boundTarget, reserveSession = { true })
+        assertReply(6, boundAgent.accept(bind(boundHost, session)))
+
+        val approved = boundAgent.accept(signRequest(username = "git", hostBlob = boundBlob)) as AgentAction.Confirm
+        assertEquals("git.example", approved.identity.host)
+        assertEquals("git", approved.identity.username)
+        assertEquals("Shared key", approved.identity.keyName)
+
+        val deniedAgent = LabAgent(signer, boundTarget, reserveSession = { true })
+        assertReply(6, deniedAgent.accept(bind(boundHost, forwardingSession)))
+        assertReply(5, deniedAgent.accept(signRequest(username = "other", sessionId = forwardingSession, hostBlob = boundBlob)))
+        val wrongHostAgent = LabAgent(signer, boundTarget, reserveSession = { true })
+        assertReply(28, wrongHostAgent.accept(bind(host, ByteArray(32) { 4 })))
+
+        val wildcardTarget =
+            LabTarget(
+                "Wildcard",
+                listOf(
+                    KeyDestinationBinding(
+                        "",
+                        "",
+                        java.util.Base64
+                            .getEncoder()
+                            .encodeToString(boundBlob),
+                    ),
+                ),
+                listOf(LabDestination("", "", boundBlob)),
+                null,
+                null,
+            )
+        val wildcardAgent = LabAgent(signer, wildcardTarget, reserveSession = { true })
+        val wildcardSession = ByteArray(32) { 3 }
+        assertReply(6, wildcardAgent.accept(bind(boundHost, wildcardSession)))
+        val wildcardApproval =
+            wildcardAgent.accept(
+                signRequest(username = "deploy", sessionId = wildcardSession, hostBlob = boundBlob),
+            ) as AgentAction.Confirm
+        assertEquals("Any host", wildcardApproval.identity.host)
+        assertEquals("deploy", wildcardApproval.identity.username)
+    }
+
+    @Test
+    fun emptyDestinationBindingsAreUnrestrictedButShowLiveFingerprintAndUsername() {
+        val anyTarget = LabTarget("Unbound key", emptyList(), emptyList(), null, null)
+        val anyAgent = LabAgent(signer, anyTarget, reserveSession = { true })
+        assertReply(6, anyAgent.accept(bind(host, session)))
+
+        val approved = anyAgent.accept(signRequest(username = "builder")) as AgentAction.Confirm
+        assertEquals("Any destination (unrestricted)", approved.identity.host)
+        assertEquals("builder", approved.identity.username)
+        assertEquals("Unbound key", approved.identity.keyName)
+        assertEquals(
+            hostFingerprint(target.hostKey) {
+                java.util.Base64
+                    .getEncoder()
+                    .withoutPadding()
+                    .encodeToString(it)
+            },
+            approved.identity.fingerprint,
+        )
+    }
+
+    @Test
+    fun blankRemoteSocketUsesAUniqueOpenSshAgentDirectoryPath() {
+        val workstation =
+            EnrolledWorkstation(
+                "1234567890123456",
+                "Build host",
+                "machine.example",
+                22,
+                "alice",
+                "",
+                "pin",
+                "alias",
+                "public",
+                emptySet(),
+            )
+        assertEquals(
+            "/home/alice/.ssh/agent/007droid-123456789012.sock",
+            workstation.agentSocketPath(),
+        )
+        assertEquals("/custom/agent.sock", workstation.copy(socket = "/custom/agent.sock").agentSocketPath())
+    }
+
+    @Test
     fun refusesAKeyThatIsNotTheEnrolledSigner() {
         assertReply(6, agent.accept(bind(host, session)))
         val unselectedSigner =

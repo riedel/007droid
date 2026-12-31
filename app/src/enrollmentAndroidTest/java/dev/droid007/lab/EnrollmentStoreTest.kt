@@ -17,6 +17,35 @@ import java.util.UUID
 
 class EnrollmentStoreTest {
     @Test
+    fun legacyKeyProfilesMigrateToOnePinnedDestinationBinding() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "legacy-binding-migration-${UUID.randomUUID()}"
+        val store = EnrollmentStore(context, prefsName)
+        try {
+            val hostPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+            val pin = EnrollmentStore.parseHostKey(EnrollmentStore.publicKeyLine(hostPair.public))
+            val key = store.createKey("Legacy", "git.example", "git", pin)
+            val preferences = context.getSharedPreferences(prefsName, 0)
+            val savedKeys = JSONArray(preferences.getString("keys", "[]"))
+            savedKeys.getJSONObject(0).remove("hostBindings")
+            preferences.edit().putString("keys", savedKeys.toString()).commit()
+
+            val migrated = EnrollmentStore(context, prefsName).keys.single()
+            assertEquals(
+                listOf(KeyDestinationBinding("git.example", "git", key.hostKey)),
+                migrated.hostBindings,
+            )
+        } finally {
+            store.keys.toList().forEach { store.removeKey(it.id) }
+            context
+                .getSharedPreferences(prefsName, 0)
+                .edit()
+                .clear()
+                .commit()
+        }
+    }
+
+    @Test
     fun screenshotFixtureInstallsBundledProviderAndCanBeReusedWhileUntouched() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefsName = "screenshot-provider-test-${UUID.randomUUID()}"

@@ -19,6 +19,7 @@ internal data class ConfigKey(
     val publicKey: String = "",
     val privateKeyPkcs8: String? = null,
     val origin: String = KeyOrigin.LOCAL.name,
+    val hostBindings: List<KeyDestinationBinding>? = null,
 )
 
 internal data class ConfigWorkstation(
@@ -72,7 +73,22 @@ internal object EnrollmentConfigCodec {
                                     .put("hostKey", key.hostKey)
                                     .put("publicKey", key.publicKey)
                                     .put("privateKeyPkcs8", key.privateKeyPkcs8)
-                                    .put("origin", key.origin),
+                                    .put("origin", key.origin)
+                                    .put(
+                                        "hostBindings",
+                                        key.hostBindings?.let { bindings ->
+                                            JSONArray().apply {
+                                                bindings.forEach { binding ->
+                                                    put(
+                                                        JSONObject()
+                                                            .put("host", binding.host)
+                                                            .put("username", binding.username)
+                                                            .put("hostKey", binding.hostKey),
+                                                    )
+                                                }
+                                            }
+                                        },
+                                    ),
                             )
                         }
                     },
@@ -172,26 +188,48 @@ internal object EnrollmentConfigCodec {
         val keys =
             (0 until keysArray.length()).map { index ->
                 val item = keysArray.getJSONObject(index)
+                val hostBindings =
+                    if (item.has("hostBindings") && !item.isNull("hostBindings")) {
+                        val bindings =
+                            item.optJSONArray("hostBindings")
+                                ?: error("Key destination bindings must be a JSON array.")
+                        (0 until bindings.length()).map { bindingIndex ->
+                            bindings.getJSONObject(bindingIndex).let { binding ->
+                                KeyDestinationBinding(
+                                    binding.getString("host"),
+                                    binding.getString("username"),
+                                    binding.getString("hostKey"),
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    }
                 ConfigKey(
-                    item.getString("id"),
-                    item.getString("name"),
-                    item.getString("host"),
-                    item.getString("username"),
-                    item.getString("hostKey"),
-                    item.optString("publicKey"),
-                    item.optString("privateKeyPkcs8").takeIf(String::isNotBlank),
-                    item.optString("origin", KeyOrigin.CONFIG_IMPORT.name),
+                    id = item.getString("id"),
+                    name = item.getString("name"),
+                    host = item.optString("host"),
+                    username = item.optString("username"),
+                    hostKey = item.optString("hostKey"),
+                    publicKey = item.optString("publicKey"),
+                    privateKeyPkcs8 = item.optString("privateKeyPkcs8").takeIf(String::isNotBlank),
+                    origin = item.optString("origin", KeyOrigin.CONFIG_IMPORT.name),
+                    hostBindings = hostBindings,
                 ).also {
+                    val effectiveBindings = it.hostBindings ?: listOf(KeyDestinationBinding(it.host, it.username, it.hostKey))
                     require(
                         it.id.length <= 100 && it.name.isNotBlank() && it.name.length <= 120 &&
-                            !it.name.any(Char::isISOControl) &&
-                            it.host.isNotBlank() && it.host.length <= 253 && it.username.isNotBlank() &&
-                            it.username.length <= 120 && it.host.none { char -> char.isWhitespace() || char.isISOControl() } &&
-                            it.username.none { char -> char.isWhitespace() || char.isISOControl() },
+                            !it.name.any(Char::isISOControl) && effectiveBindings.size <= 100 &&
+                            effectiveBindings.distinct().size == effectiveBindings.size &&
+                            effectiveBindings.all { binding ->
+                                binding.host.length <= 253 && binding.username.length <= 120 &&
+                                    binding.host.none { char -> char.isWhitespace() || char.isISOControl() } &&
+                                    binding.username.none { char -> char.isWhitespace() || char.isISOControl() } &&
+                                    binding.hostKey.isNotBlank() && binding.hostKey.length <= 4096
+                            },
                     ) {
                         "Invalid SSH key profile."
                     }
-                    require(it.hostKey.length <= 4096) { "Invalid destination host pin." }
                     require(encrypted || it.privateKeyPkcs8 == null) {
                         "Software private keys must be password-protected in configuration files."
                     }
@@ -224,7 +262,7 @@ internal object EnrollmentConfigCodec {
                             it.username.isNotBlank() && it.username.length <= 120 &&
                             it.host.none { char -> char.isWhitespace() || char.isISOControl() } &&
                             it.username.none { char -> char.isWhitespace() || char.isISOControl() } &&
-                            it.socket.startsWith("/") && it.socket.toByteArray().size <= 100 &&
+                            (it.socket.isEmpty() || (it.socket.startsWith("/") && it.socket.toByteArray().size <= 100)) &&
                             !it.socket.any(Char::isISOControl) && it.hostKey.length <= 4096,
                     ) {
                         "Invalid workstation profile."
@@ -241,7 +279,29 @@ internal object EnrollmentConfigCodec {
     }
 
     fun previews(config: EnrollmentConfig): List<ConfigProfilePreview> =
-        config.keys.map { key -> preview("Signing key · ${key.name}", key.host, key.username, key.hostKey) } +
+        config.keys.flatMap { key ->
+            val bindings = key.hostBindings ?: listOf(KeyDestinationBinding(key.host, key.username, key.hostKey))
+            if (bindings.isEmpty()) {
+                listOf(
+                    ConfigProfilePreview(
+                        "Signing key · ${key.name}",
+                        "Any destination (unrestricted)",
+                        "",
+                        "No destination pin",
+                        "Signing key",
+                    ),
+                )
+            } else {
+                bindings.map { binding ->
+                    preview(
+                        "Signing key · ${key.name}",
+                        binding.host.ifBlank { "Any host" },
+                        binding.username.ifBlank { "Any username" },
+                        binding.hostKey,
+                    )
+                }
+            }
+        } +
             config.workstations.map { workstation ->
                 preview("Workstation · ${workstation.name}", workstation.host, workstation.username, workstation.hostKey)
             }

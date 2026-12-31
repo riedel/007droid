@@ -16,12 +16,67 @@ import java.security.spec.ECPoint
 import java.security.spec.ECPrivateKeySpec
 import java.security.spec.ECPublicKeySpec
 
-internal data class LabTarget(
-    val identity: VerifiedIdentity,
+internal data class LabDestination(
+    val host: String,
+    val username: String,
     val hostKey: ByteArray,
+)
+
+internal data class LabTarget(
+    val keyName: String,
+    val hostBindings: List<KeyDestinationBinding>,
+    val destinations: List<LabDestination>,
     val hopKey: ByteArray?,
     val hopFingerprint: String?,
-)
+) {
+    val identity: VerifiedIdentity
+        get() =
+            when {
+                destinations.isEmpty() -> {
+                    VerifiedIdentity("Any destination (unrestricted)", "", "", keyName = keyName)
+                }
+
+                destinations.size == 1 -> {
+                    destinations.single().let { destination ->
+                        VerifiedIdentity(
+                            destination.host.ifBlank { "Any host" },
+                            destination.username.ifBlank { "Any username" },
+                            labFingerprint(destination.hostKey),
+                            keyName = keyName,
+                        )
+                    }
+                }
+
+                else -> {
+                    val fingerprints = destinations.map { labFingerprint(it.hostKey) }.distinct()
+                    val labels = destinations.map { it.host.ifBlank { "Any host" } }.distinct().sorted()
+                    VerifiedIdentity(
+                        "Configured destinations: ${labels.joinToString(" / ")}",
+                        "Varies by binding",
+                        fingerprints.singleOrNull().orEmpty(),
+                        keyName = keyName,
+                    )
+                }
+            }
+    val hostKey: ByteArray get() = destinations.firstOrNull()?.hostKey ?: byteArrayOf()
+
+    constructor(identity: VerifiedIdentity, hostKey: ByteArray, hopKey: ByteArray?, hopFingerprint: String?) :
+        this(
+            identity.keyName.orEmpty(),
+            listOf(
+                KeyDestinationBinding(
+                    identity.host,
+                    identity.username,
+                    java.util.Base64
+                        .getEncoder()
+                        .encodeToString(hostKey),
+                ),
+            ),
+            listOf(LabDestination(identity.host, identity.username, hostKey)),
+            hopKey,
+            hopFingerprint,
+        )
+}
 
 /** Process-lifetime replay protection with a bounded, fail-closed memory budget. */
 internal class SessionReplayCache(
@@ -43,6 +98,7 @@ internal sealed interface AgentAction {
     data class Confirm(
         val payload: ByteArray,
         val forwarded: Boolean,
+        val identity: VerifiedIdentity,
     ) : AgentAction
 
     data class AddIdentity(
@@ -61,6 +117,7 @@ internal class LabAgent(
     private val signerBlob = Buffer.PlainBuffer().putPublicKey(signer.public).compactData
     private var boundSession: ByteArray? = null
     private var hopSession: ByteArray? = null
+    private var boundHostKey: ByteArray? = null
     private var requestedSignature = false
 
     fun accept(frame: ByteArray): AgentAction =
@@ -177,12 +234,14 @@ internal class LabAgent(
             }
             hopSession = session
         } else {
-            if (!host.contentEquals(target.hostKey) || hopSession?.contentEquals(session) == true ||
+            if ((target.destinations.isNotEmpty() && target.destinations.none { host.contentEquals(it.hostKey) }) ||
+                hopSession?.contentEquals(session) == true ||
                 !verifyHostSignature(host, session, signature) || !reserveSession(session)
             ) {
                 return refused
             }
             boundSession = session
+            boundHostKey = host
         }
         return byteArrayOf(6)
     }
@@ -194,16 +253,47 @@ internal class LabAgent(
         val payload = message.readStringAsBytes()
         if (message.readUInt32() != 0L || message.available() != 0) return refused
         val auth = Buffer.PlainBuffer(payload)
-        if (!auth.readStringAsBytes().contentEquals(session) || auth.readByte().toInt() != 50 ||
-            auth.readString() != target.identity.username || auth.readString() != "ssh-connection" ||
-            auth.readString() != "publickey-hostbound-v00@openssh.com" || !auth.readBoolean() ||
-            auth.readString() != P256 || !auth.readStringAsBytes().contentEquals(signerBlob) ||
-            !auth.readStringAsBytes().contentEquals(target.hostKey) || auth.available() != 0
+        val authSession = auth.readStringAsBytes()
+        val messageType = auth.readByte().toInt()
+        val username = auth.readString()
+        val service = auth.readString()
+        val method = auth.readString()
+        val hasSignature = auth.readBoolean()
+        val algorithm = auth.readString()
+        val authKey = auth.readStringAsBytes()
+        val hostKey = auth.readStringAsBytes()
+        if (!authSession.contentEquals(session) || messageType != 50 ||
+            service != "ssh-connection" || method != "publickey-hostbound-v00@openssh.com" || !hasSignature ||
+            algorithm != P256 || !authKey.contentEquals(signerBlob) ||
+            !hostKey.contentEquals(boundHostKey) || auth.available() != 0
         ) {
             return refused
         }
+        val identity = resolveDestination(username, hostKey) ?: return refused
         requestedSignature = true
-        return AgentAction.Confirm(payload, forwarded = hopSession != null)
+        return AgentAction.Confirm(payload, forwarded = hopSession != null, identity = identity)
+    }
+
+    private fun resolveDestination(
+        username: String,
+        hostKey: ByteArray,
+    ): VerifiedIdentity? {
+        val matches =
+            target.destinations.filter { destination ->
+                (destination.username.isBlank() || destination.username == username) &&
+                    destination.hostKey.contentEquals(hostKey)
+            }
+        if (matches.isEmpty()) {
+            if (target.destinations.isNotEmpty()) return null
+            return VerifiedIdentity("Any destination (unrestricted)", username, labFingerprint(hostKey), keyName = target.keyName)
+        }
+        val labels = matches.map { it.host.ifBlank { "Any host" } }.distinct().sorted()
+        return VerifiedIdentity(
+            labels.joinToString(" / "),
+            username,
+            labFingerprint(hostKey),
+            keyName = target.keyName,
+        )
     }
 
     private fun verifyHostSignature(
@@ -221,5 +311,16 @@ internal class LabAgent(
             }
         }.getOrDefault(false)
 }
+
+private fun labFingerprint(hostKey: ByteArray): String =
+    "SHA256:" +
+        java.util.Base64
+            .getEncoder()
+            .withoutPadding()
+            .encodeToString(
+                java.security.MessageDigest
+                    .getInstance("SHA-256")
+                    .digest(hostKey),
+            )
 
 private const val P256 = "ecdsa-sha2-nistp256"

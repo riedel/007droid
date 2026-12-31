@@ -26,7 +26,7 @@ class EnrollmentScreenTest {
         compose.onNodeWithText("Machines").performClick()
         compose.onNodeWithContentDescription("Add machine").assertIsDisplayed().performClick()
         compose.onNodeWithText("Hostname or IP:port").assertIsDisplayed()
-        compose.onNodeWithText("Remote agent socket path on workstation A").assertIsDisplayed()
+        compose.onNodeWithText("Remote agent socket path on workstation A (optional)").assertIsDisplayed()
         compose.onNodeWithText("Trusted workstation host public key").assertIsDisplayed()
     }
 
@@ -73,8 +73,10 @@ class EnrollmentScreenTest {
     @Test
     fun keyFormExplainsDestinationPinAndPublicKeySetup() {
         compose.onNodeWithContentDescription("Add SSH key").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Destination hostname").assertIsDisplayed()
-        compose.onNodeWithText("Trusted destination host public key").assertIsDisplayed()
+        compose.onNodeWithText("Destination host label (optional)").assertIsDisplayed()
+        compose.onNodeWithText("Destination SSH username (optional)").assertIsDisplayed()
+        compose.onNodeWithText("Trusted destination host public key pin").assertIsDisplayed()
+        compose.onNodeWithText("No destination bindings (unrestricted)").assertIsDisplayed().assertIsOff()
         compose.onNodeWithText("Generate key").assertIsDisplayed()
     }
 
