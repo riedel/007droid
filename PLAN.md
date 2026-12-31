@@ -16,7 +16,7 @@ This plan is the source of truth for the Android SSH agent. See the [restart han
 | G3 | Stock SSH reaches the loopback test target through the test agent socket | G2 | **Pass:** direct and forwarded login, destination rejection, and teardown verified |
 | G4 | Waydroid approves a real SSH login using a temporary key | G3 | **Pass:** direct/forwarded approval, failure cases, process rotation, isolation, normal-build checks, screenshot review, and independent code reviews verified |
 | G4A | Review a sign-in and manage the lab session at phone scale | G4 | **Pending:** usability and screenshot comparison |
-| G4B | Add and delete a real SSH key and connect a workstation from Home | G4A, MVP review | **Pending:** enrollment and a successful stock SSH login have been exercised; the rejection and accessibility matrix remains |
+| G4B | Add and delete a real SSH key and connect a workstation from Home | G4A, MVP review | **Pending:** Keystore-backed enrollment and a successful stock SSH login were exercised before the latest software-key and remote-`ssh-add` changes; final regression and accessibility checks remain |
 | G5 | Linux shim reports caller context to Waydroid | G4B | Pending |
 | G6 | Real UnifiedPush delivery triggers an approval in Waydroid | G5 | Pending |
 | G7 | Both modes recover after interruption in Waydroid | G6 | Pending |

@@ -16,7 +16,7 @@ Development is **Waydroid first**: finish the shell and HotSwan loop, then exerc
 | G3 | **PASS.** Pinned OpenSSH served both fixtures unprivileged; direct and forwarded logins, destination rejection, and teardown passed twice. | None. |
 | G4 | **PASS.** Final-code direct and forwarded approval, denial, cancellation, timeout, isolation, process key rotation, normal-build isolation, teardown, screenshot review, and independent code reviews completed. | Pause for MVP review before G5. |
 | G4A | **PENDING.** Phone-scale captures and UI regression checks are complete. | Observed usability walkthrough, accessibility inspection, remaining capture metadata/timings, final evidence and review. |
-| G4B | **PENDING.** Enrollment and a positive stock SSH login have been exercised. | Mismatched workstation/destination pins and username rejection, unselected-key rejection, deletion during a real pending request, TalkBack/enlarged-text inspection, and final regression review. |
+| G4B | **PENDING.** Keystore-backed enrollment and a positive stock SSH login were exercised at an earlier checkpoint. | Final-implementation real-socket regression, mismatched workstation/destination pins and username rejection, unselected-key rejection, deletion during a real pending request, TalkBack/enlarged-text inspection, and review. |
 | G5–G9 | None. | Pending. |
 
 ### Resume here
@@ -42,7 +42,7 @@ Original finding at `06374a8`: `screenshots/lab-direct-FoCiuQ.png` was 1080 × 1
 
 ## 2026-12-31 · G4B · enrollment and fixture configuration
 
-**PENDING — G4B.** The positive end-to-end use case is verified, but a full rejection and accessibility matrix remains before marking the gate PASS.
+**PENDING — G4B.** The Keystore-backed enrollment and positive SSH flow were verified at an earlier checkpoint. Later software-key, remote-`ssh-add`, and live-revocation changes still need full regression and real-socket verification, plus the rejection and accessibility matrix, before marking the gate PASS.
 
 - Added Home enrollment forms and a single opt-in live debug APK (`dev.droid007.enrollment`). The old `-PenableSshLab=true` switch aliases the same APK/output; the regular debug APK remains offline. The hidden legacy `LabActivity` is shell-only via `android.permission.DUMP`, so existing G3 regressions no longer require a second live APK.
 - Added versioned config JSON import/export. Plain JSON contains public profile metadata only; optional PBKDF2-HMAC-SHA256/AES-256-GCM protects metadata. Import validates format and allowlists, displays every host fingerprint for explicit confirmation, creates new local Keystore keypairs, and remaps key references. Keystore private keys and aliases are never included; an explicit option may include software private keys only in the password-protected bundle.
