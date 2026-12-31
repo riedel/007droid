@@ -24,7 +24,7 @@ class EnrollmentScreenTest {
     @Test
     fun workstationFormIncludesEndpointAndRemoteSocketPath() {
         compose.onNodeWithText("Machines").performClick()
-        compose.onNodeWithText("+ Add machine").performClick()
+        compose.onNodeWithContentDescription("Add machine").assertIsDisplayed().performClick()
         compose.onNodeWithText("Hostname or IP:port").assertIsDisplayed()
         compose.onNodeWithText("Remote agent socket path on workstation A").assertIsDisplayed()
         compose.onNodeWithText("Trusted workstation host public key").assertIsDisplayed()
@@ -72,7 +72,7 @@ class EnrollmentScreenTest {
 
     @Test
     fun keyFormExplainsDestinationPinAndPublicKeySetup() {
-        compose.onNodeWithText("+ Add key").performClick()
+        compose.onNodeWithContentDescription("Add SSH key").assertIsDisplayed().performClick()
         compose.onNodeWithText("Destination hostname").assertIsDisplayed()
         compose.onNodeWithText("Trusted destination host public key").assertIsDisplayed()
         compose.onNodeWithText("Generate key").assertIsDisplayed()
@@ -80,7 +80,7 @@ class EnrollmentScreenTest {
 
     @Test
     fun keyProtectionChoiceIsOneLabeledToggle() {
-        compose.onNodeWithText("+ Add key").performClick()
+        compose.onNodeWithContentDescription("Add SSH key").assertIsDisplayed().performClick()
         compose
             .onNodeWithText("Exportable software key (encrypted at rest)")
             .assertIsDisplayed()

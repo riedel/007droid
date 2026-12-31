@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -23,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -88,6 +88,11 @@ internal fun EnrollmentHome(
     var exportPrompt by remember { mutableStateOf(false) }
     var configError by remember { mutableStateOf<String?>(null) }
     var selectedPage by rememberSaveable { mutableStateOf("keys") }
+    val addActionLabel = when (selectedPage) {
+        "keys" -> "Add SSH key"
+        "machines" -> "Add machine"
+        else -> null
+    }
     var globalMenuExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -175,114 +180,120 @@ internal fun EnrollmentHome(
                 }
             }
         }
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            when (selectedPage) {
-                "machines" -> {
-                    PageIntro("Machines", "Manage trusted workstation tunnels and their allowed signing keys.")
-                    Panel {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(
+                        start = 14.dp,
+                        top = 12.dp,
+                        end = 14.dp,
+                        bottom = if (selectedPage == "activity") 12.dp else 88.dp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when (selectedPage) {
+                    "machines" -> {
+                        PageIntro("Machines", "Manage trusted workstation tunnels and their allowed signing keys.")
+                        Panel {
                             CardTitle(Mark.Laptop, "Workstations", MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.weight(1f))
-                            Button(
-                                onClick = { addWorkstation = true },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text("+ Add machine") }
+                            if (workstations.isEmpty()) {
+                                Text("Add server A and configure its remote agent socket path.")
+                            }
+                            workstations.forEach { workstation ->
+                                WorkstationRow(
+                                    workstation,
+                                    keys,
+                                    isConnected = controller.connectedWorkstationId == workstation.id,
+                                    isConnecting = controller.connectingWorkstationId == workstation.id,
+                                    status = controller.status,
+                                    onAllow = { keyId, allow ->
+                                        if (allow) {
+                                            workstation.allowedKeyIds.filter { it != keyId }
+                                                .forEach { controller.updateAllowed(workstation.id, it, false) }
+                                        }
+                                        controller.updateAllowed(workstation.id, keyId, allow)
+                                    },
+                                    onConnect = { controller.connect(workstation.id) },
+                                    onDisconnect = controller::disconnect,
+                                    onCopy = { clipboard.setText(AnnotatedString(workstation.publicLine)) },
+                                    onRemove = { removeWorkstation = workstation },
+                                )
+                            }
                         }
-                        if (workstations.isEmpty()) {
-                            Text("Add server A and configure its remote agent socket path.")
+                        Panel {
+                            Text(controller.status, style = MaterialTheme.typography.bodyMedium)
+                            if (controller.cleanupPending) {
+                                Button(
+                                    onClick = controller::retryKeyCleanup,
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) { Text("Retry Keystore cleanup") }
+                            }
                         }
-                        workstations.forEach { workstation ->
-                            WorkstationRow(
-                                workstation,
-                                keys,
-                                isConnected = controller.connectedWorkstationId == workstation.id,
-                                isConnecting = controller.connectingWorkstationId == workstation.id,
-                                status = controller.status,
-                                onAllow = { keyId, allow ->
-                                    if (allow) {
-                                        workstation.allowedKeyIds.filter { it != keyId }
-                                            .forEach { controller.updateAllowed(workstation.id, it, false) }
+                    }
+                    "activity" -> {
+                        PageIntro("Activity", "Recent enrollment, setup, and connection events.")
+                        Panel {
+                            CardTitle(Mark.Clock, "Recent activity", MaterialTheme.colorScheme.primary)
+                            if (controller.activityLog.isEmpty()) {
+                                Text("No activity yet. Key and machine changes will appear here.")
+                            } else {
+                                controller.activityLog.forEach { event ->
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Text(
+                                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                                                .format(Date(event.timestampMillis)),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Text(event.message, style = MaterialTheme.typography.bodyMedium)
                                     }
-                                    controller.updateAllowed(workstation.id, keyId, allow)
-                                },
-                                onConnect = { controller.connect(workstation.id) },
-                                onDisconnect = controller::disconnect,
-                                onCopy = { clipboard.setText(AnnotatedString(workstation.publicLine)) },
-                                onRemove = { removeWorkstation = workstation },
-                            )
-                        }
-                    }
-                    Panel {
-                        Text(controller.status, style = MaterialTheme.typography.bodyMedium)
-                        if (controller.cleanupPending) {
-                            Button(
-                                onClick = controller::retryKeyCleanup,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text("Retry Keystore cleanup") }
-                        }
-                    }
-                }
-                "activity" -> {
-                    PageIntro("Activity", "Recent enrollment, setup, and connection events.")
-                    Panel {
-                        CardTitle(Mark.Clock, "Recent activity", MaterialTheme.colorScheme.primary)
-                        if (controller.activityLog.isEmpty()) {
-                            Text("No activity yet. Key and machine changes will appear here.")
-                        } else {
-                            controller.activityLog.forEach { event ->
-                                Column(
-                                    Modifier.fillMaxWidth().padding(vertical = 7.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    Text(
-                                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-                                            .format(Date(event.timestampMillis)),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(event.message, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         }
                     }
-                }
-                else -> {
-                    PageIntro("SSH keys", "Your signing identities and the destinations they are pinned to.")
-                    Panel {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    else -> {
+                        PageIntro("SSH keys", "Your signing identities and the destinations they are pinned to.")
+                        Panel {
                             CardTitle(Mark.Key, "Signing keys", MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.weight(1f))
-                            Button(onClick = { addKey = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text("+ Add key")
+                            Text(
+                                "Keystore keys are non-exportable. Software keys are encrypted at rest; including them in a config requires a password.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            if (keys.isEmpty()) Text("No signing keys enrolled yet.")
+                            keys.forEach { key ->
+                                KeyRow(
+                                    key,
+                                    onCopy = { clipboard.setText(AnnotatedString(key.publicLine)) },
+                                    onDelete = { deleteKey = key },
+                                )
                             }
                         }
-                        Text(
-                            "Keystore keys are non-exportable. Software keys are encrypted at rest; including them in a config requires a password.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        if (keys.isEmpty()) Text("No signing keys enrolled yet.")
-                        keys.forEach { key ->
-                            KeyRow(
-                                key,
-                                onCopy = { clipboard.setText(AnnotatedString(key.publicLine)) },
-                                onDelete = { deleteKey = key },
-                            )
+                        if (controller.cleanupPending) {
+                            Panel {
+                                Text("A deleted Keystore key still needs cleanup.")
+                                Button(
+                                    onClick = controller::retryKeyCleanup,
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) { Text("Retry Keystore cleanup") }
+                            }
                         }
                     }
-                    if (controller.cleanupPending) {
-                        Panel {
-                            Text("A deleted Keystore key still needs cleanup.")
-                            Button(
-                                onClick = controller::retryKeyCleanup,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text("Retry Keystore cleanup") }
-                        }
-                    }
+                }
+            }
+            if (addActionLabel != null) {
+                FloatingActionButton(
+                    onClick = {
+                        if (selectedPage == "keys") addKey = true
+                        else addWorkstation = true
+                    },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                        .semantics { contentDescription = addActionLabel },
+                ) {
+                    Text("+", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.headlineMedium)
                 }
             }
         }
