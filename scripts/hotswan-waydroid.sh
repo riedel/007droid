@@ -21,7 +21,7 @@ unset ADB_SERVER_SOCKET ANDROID_ADB_SERVER_ADDRESS ANDROID_ADB_SERVER_PORT
 serial=$(007droid-waydroid check)
 export ANDROID_SERIAL="$serial"
 
-app=dev.droid007.hotswan
+app=de.tillr.droid007.hotswan
 gradle_property=-PenableHotSwan=true
 # Keep the instrumented build's task history separate from the normal APK.
 gradle_cache="--project-cache-dir=$DEVENV_ROOT/.gradle/hotswan"

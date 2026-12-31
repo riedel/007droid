@@ -36,7 +36,7 @@ android {
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "dev.droid007"
+        applicationId = "de.tillr.droid007"
         minSdk = 23
         targetSdk = 35
         versionCode = 1

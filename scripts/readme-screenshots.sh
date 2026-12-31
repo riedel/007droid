@@ -5,7 +5,7 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 
 apk="app/build-enrollment/outputs/apk/debug/app-debug.apk"
-package="dev.droid007.enrollment"
+package="de.tillr.droid007.enrollment"
 activity="$package/dev.droid007.lab.EnrollmentActivity"
 
 if [[ "${1:-}" != capture ]]; then

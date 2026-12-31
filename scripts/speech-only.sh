@@ -77,7 +77,7 @@ for action in "$@"; do
     fi
     case "$action" in
         demo|enrollment)
-            package=dev.droid007
+            package=de.tillr.droid007
             if [[ $action == enrollment ]]; then package+=.enrollment; fi
             component=$(android cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$package" | tail -1)
             [[ $component == "$package/"* && $component =~ ^[a-zA-Z0-9._/]+$ ]] || exit 1
