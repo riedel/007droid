@@ -1,12 +1,33 @@
-1798699038.049 [enrollment]
+1798700982.418 [enrollment]
+  SSH keys
   007droid
+1798700991.653 [listen]
+  (no fresh speech captured)
+Participant: I hear SSH keys. I’ll look for A11yDisposable.
+1798701006.032 [tab]
   Global menu. ⋮. Button
   Double-tap to activate
-Participant: I hear Global menu. I expect to find key management there.
-1798699059.911 [enter]
+Participant: I’ll move past the global menu to find the key list.
+1798701013.473 [tab]
+  + Add key. Button
+  Double-tap to activate
+Participant: I’m looking for an existing key.
+1798701021.022 [tab]
+  A11yDisposable. tester@localhost. Keystore · non-exportable. Install this public key on the destination server:. Add it to the destination account’s ~/.ssh/authorized_keys (restrict is recommended).. ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBNBpSYE7AOzrOzRfIr91CUPojgC+XU+bzTiN/jBBPSDCRdkXc0LuQyd9tiIpDcPmlv2DEId7Ism01jVhM5G6pMk=
+Participant: I found A11yDisposable. The long public key made the installation instructions hard to follow.
+1798701027.705 [tab]
+  Actions for A11yDisposable. ⋮. Button
+Participant: I expect this menu to list options for A11yDisposable.
+[additional speech since previous observation]
+  Double-tap to activate
+1798701033.825 [withheld enter: review new speech first]
+Participant: I heard the activation hint for the actions menu.
+1798701036.723 [enter]
+  Pop-Up Window
+  Copy public key
+  Double-tap to activate
+Participant: I’ll skip Copy public key and hear the next option.
+1798701045.421 [tab]
   (no fresh speech captured)
-Participant: I have not heard a menu yet. I am listening for its announcement.
-1798699065.587 [listen]
-  (no fresh speech captured)
-Participant: I could not find the removal information. Global menu gave no spoken response, so I cannot tell where I am. I left everything unchanged.
-1798699071.509 [stop]
+Participant: I stopped without changing anything. After Copy public key, Tab went silent and I lost my place before hearing what removal means.
+1798701051.684 [stop]

@@ -1,20 +1,20 @@
 # TalkBack and keyboard walkthrough
 
-Use the [task sessions and full transcripts](usability-sessions.md) for the stop-on-confusion assessment. The [exploratory speech report](speech-only-results.md) and [earlier assisted notes](accessibility-results.md) are separate; the assisted run used nonspoken information and cannot establish blind usability. A button can be reachable while the information needed to use it safely remains inaccessible.
+Use the [task sessions and full transcripts](usability-sessions.md) for the stop-on-confusion assessment. The baseline and exploratory reports are archived in `db6b3c5`. A button can be reachable while the information needed to use it safely remains inaccessible.
 
 ## Test conditions
 
-On 2026-12-31, `devenv --no-tui --profile waydroid shell -- waydroid-check` verified Android 13 at `192.168.240.112:5555`. At `3617ae0`, SHA-256 of each installed `base.apk` matched the local debug artifact:
+On 2026-12-31, `devenv --no-tui --profile waydroid shell -- waydroid-check` verified Android 13 at `192.168.240.112:5555`. The rerun used the `db6b3c5` checkout with local `EnrollmentScreen.kt` blob `51af686fc6c89c8af42b0c438dbf33972b58fedb` and recorder `8660d3b` with cursor follow-up `6d09192`. SHA-256 of each installed `base.apk` matched the local debug artifact:
 
 | Launcher | Artifact | SHA-256 |
 |---|---|---|
-| `dev.droid007` | `app/build/outputs/apk/debug/app-debug.apk` | `f60a92e86100728f16aef2cf92ca7f1561367c42981ed9a8b6df60d61a3aecbc` |
-| `dev.droid007.enrollment` | `app/build-enrollment/outputs/apk/debug/app-debug.apk` | `38d59ba0d3d2914493aefd5ccc14544c60033746c3f9a0605fc8e2d857e82ed7` |
+| `dev.droid007` | `app/build/outputs/apk/debug/app-debug.apk` | `75ae264fcb5834d9d10e66af80c75c4cad2b5fde185282a9d5438e5b3a314e4f` |
+| `dev.droid007.enrollment` | `app/build-enrollment/outputs/apk/debug/app-debug.apk` | `06bc2f2d17c667ef3ad1726dd24e01197b67e5f4fa2c25b51618695a7e54b967` |
 
 1. Follow [Mobium setup](../README.md#waydroid-keyboard-and-speech). Restrict verbose speech logs to disposable data. Keep display settings unchanged. Start each app at its launcher. Record any system prompt separately.
-2. The facilitator runs `bash scripts/speech-only.sh SERIAL demo` or `enrollment`, verifies the foreground package with `app_current` and hands over only the launch speech and task goals. Start each test **after** the correct app is open. Withhold this matrix, past results, source, UI trees, screenshots and expected labels until the tester has submitted the transcript. The tester runs `bash scripts/speech-only.sh SERIAL` with `tab`, `reverse`, `up`, `down`, `left`, `right`, `enter`, `space`, `back` or `listen`. The script returns new TalkBack speech fragments for each action. It cannot certify audio playback or capture utterances between invocations. Treat a capture gap as inconclusive.
-3. Use only spoken words to identify the pane, selected item, status, available actions and consequences. Do not use `app_map`, `app_text`, `app_press` focus feedback, speech-tool element annotations, direct focus, gestures, internal launches or test injection. If a keypress is silent, do not infer focus or activate an unknown control. Try a bounded alternate keyboard route, then Back. Never confirm an ambiguous action. Report where independent progress stopped. On Waydroid, Tab can miss static content; findings describe this keyboard path.
-4. Recheck a failure with a bounded alternative keyboard route. Record **error** for reproducible blocked navigation, misleading or missing speech on this route, or an unexpected side effect. Distinguish **blocked** prerequisites, **untested** cases and **passed** observations. If a parent fails, identify its dependent tasks instead of counting each as a separate defect.
+2. The facilitator runs `SESSION=trial1 bash scripts/speech-only.sh SERIAL demo` or `enrollment` with a fresh session name, verifies the foreground package with `app_current` and hands over only the launch speech and task goals. Start each test **after** the correct app is open. Withhold this matrix, past results, source, UI trees, screenshots and expected labels. The tester runs `SESSION=trial1 COMMENT='Participant feedback' bash scripts/speech-only.sh SERIAL tab` with one action per call: `tab`, `reverse`, `up`, `down`, `left`, `right`, `enter`, `space`, `back`, `listen` or `stop`. A withheld key did not run. Review the additional speech before acting.
+3. Use only spoken words to identify the pane, selected item, status, available actions and consequences. Do not use `app_map`, `app_text`, `app_press` focus feedback, speech-tool element annotations, direct focus, gestures, internal launches or test injection. Stop at confusion or uncertainty. Never confirm an ambiguous action. On Waydroid, Tab can miss static content; findings describe this keyboard path.
+4. Record the first obstacle, leaving any diagnostic retries to a separate run. Distinguish **blocked** prerequisites, **untested** cases and **passed** observations. If a parent fails, identify its dependent tasks instead of counting each as a separate defect.
 5. Restore the original theme, remove only records created for this run, restore TalkBack logging to ERROR and end the session. Record cleanup exceptions. Keep private keys, passwords, user data and raw device logs out of the report.
 
 ## Decision criteria

@@ -1,43 +1,42 @@
-1798698959.400 [demo]
+1798701066.608 [demo]
   SSH keys
-[additional speech since previous observation]
   007droid
-1798698969.503 [listen]
-  Use light theme. Button. Out of list
+  Use light theme. Button
   Double-tap to activate
-Participant: I heard SSH keys and a theme button. I will move on to find practice.
-1798698986.912 [tab]
+Participant: I hear the theme button. I’m looking for a practice request.
+1798701093.284 [tab]
   Work Git. git@github.com. Button
 [additional speech since previous observation]
   Double-tap to Preview sign-in
-Participant: I heard Work Git at github.com. I am looking for a practice request.
-1798698992.758 [tab]
+1798701256.174 [listen]
+  (no fresh speech captured)
+Participant: I heard a Preview sign-in control. I will look for a practice request.
+1798701263.436 [tab]
   Lab server. till@lab.example.org. Button
+Participant: I heard a Lab server entry for till@lab.example.org. I will keep exploring before acting.
 [additional speech since previous observation]
   Double-tap to Preview sign-in
-Participant: I heard Preview sign-in and then Lab server. I will listen for the Lab server action.
-1798698998.568 [listen]
+1798701272.955 [withheld tab: review new speech first]
+1798701277.003 [listen]
   (no fresh speech captured)
-Participant: I expect Preview sign-in to show a practice sign-in for till at lab.example.org.
-1798699004.685 [enter]
+Participant: The lab server entry offers a preview sign-in action. I will open it to inspect the request.
+1798701288.749 [enter]
   Review request 1 for till at lab.example.org. SSH sign-in
+Participant: I am reviewing request 1 for till at lab.example.org. I will look for the denial action.
 [additional speech since previous observation]
   Use light theme. Button
-Participant: I heard request 1 for till at lab.example.org. I will look for the option to turn it down.
-1798699010.469 [tab]
+1798701295.066 [withheld tab: review new speech first]
+Participant: I unexpectedly heard the theme button after opening the request. I will try one more tab to see where I am.
+[additional speech since previous observation]
+  Double-tap to activate
+1798701300.040 [withheld tab: review new speech first]
+1798701304.773 [tab]
   Approve once. Button
   Double-tap to activate
-Participant: I heard Approve once. I will move past it to find the refusal option.
-1798699018.118 [tab]
-  Deny. Button
-  Double-tap to activate
-[additional speech since previous observation]
   SSH keys
-Participant: I expect Deny to turn down this request.
-1798699025.293 [enter]
   Request expired. Recent activity · Lab server
+Participant: The request expired before I could find and activate a denial. I did not approve anything, so I cannot confirm that it was turned down.
 [additional speech since previous observation]
   Use light theme. Button
-  Use dark theme
-Participant: I could not confirm denial. I heard SSH keys and Request expired as I tried Deny, so I lost the live request.
-1798699031.331 [stop]
+  Double-tap to activate
+1798701329.992 [stop]

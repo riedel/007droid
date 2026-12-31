@@ -160,7 +160,9 @@ These are component-level results from the earlier development session, not pass
 
 ### 2026-12-31 · Speech-only usability sessions
 
-**BLOCKED — independent task completion** at `3617ae0`. See the [tasks, commands, full transcripts and limitations](docs/usability-sessions.md) and [coverage matrix](docs/accessibility-walkthrough.md). The demo announced expiry instead of confirmed denial. In enrollment the participant lost context after Enter on the spoken Global menu and stopped before reaching removal. Timing and the distinction between keyboard and accessibility focus require follow-up. Logging restored to ERROR, TalkBack off. G4A/G4B human accessibility review remains **PENDING**.
+**BLOCKED — independent task completion** at `3617ae0`. See the baseline report in `db6b3c5` and the [current rerun report](docs/usability-sessions.md) with [coverage matrix](docs/accessibility-walkthrough.md). The demo announced expiry instead of confirmed denial. In enrollment the participant lost context after Enter on the spoken Global menu and stopped before reaching removal. Timing and the distinction between keyboard and accessibility focus require follow-up. Logging restored to ERROR, TalkBack off. G4A/G4B human accessibility review remains **PENDING**.
+
+**Rerun at `6d09192` with local `EnrollmentScreen.kt` blob `51af686fc6c89c8af42b0c438dbf33972b58fedb` — still BLOCKED.** See the [rerun findings, full transcripts and limitations](docs/usability-sessions.md). The fresh enrollment build announced “SSH keys” and reached A11yDisposable's actions popup; Tab after “Copy public key” was silent, so the participant stopped without learning removal effects. The demo participant identified `till@lab.example.org` but the request expired before a denial control could be heard or confirmed; the participant did not approve. The recorder now withholds keys when delayed speech arrives and preserves the cursor on write failure. Logging restored to ERROR, TalkBack off and accessibility services `null` verified. G4A/G4B human accessibility review remains **PENDING**.
 
 ### G1 · Repeatable Waydroid debug loop
 

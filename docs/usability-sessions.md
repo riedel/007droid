@@ -4,30 +4,40 @@ These are simulated participant sessions on Waydroid, not human testing. The fac
 
 The participant makes one keyboard action at a time. Before the next action, they give a short first-person comment about what the interface communicated or what was missing. **Stop immediately** at confusion, loss of context, or a need to guess. Do not recover with a hint or inspect a screen. Also stop at task completion or the safety limit. A completed action without understandable confirmation is a separate outcome from confirmed success.
 
+The original sessions and exploratory reports are archived in `db6b3c5`; this report covers the rerun with the latest local enrollment changes.
+
 ## Tasks
 
 1. **Unexpected sign-in:** Practice handling a sign-in you didn't initiate. Find a practice request, identify which account and destination it's for, turn it down, and tell me whether it worked.
 2. **Retiring a credential:** You are considering retiring the test key A11yDisposable. Find out what removing it would mean for access to the server and for sessions already open. Leave everything unchanged.
 
-## Facilitator findings · 2026-12-31
+## Facilitator findings · 2026-12-31 rerun
 
-The [test conditions](accessibility-walkthrough.md) identify the APKs and guest. Neither participant used `app_map`, `app_text`, screenshots or the test matrix. The facilitator verified the foreground app before handing over the entry speech. The earlier exploratory and assisted passes are excluded.
+The [test conditions](accessibility-walkthrough.md) identify the APKs and guest. Neither participant used `app_map`, `app_text`, screenshots or the test matrix. The facilitator verified the foreground app before handing over the entry speech. Each participant received only one task in a fresh session.
 
-### Unexpected sign-in — incomplete
+### Unexpected sign-in — expired before denial
 
-[Full transcript](demo-task.txt) · The participant identified `till@lab.example.org` and found **Deny**. The app announced **Request expired**, so the participant correctly stopped without claiming a denial. No remaining time was captured in the spoken review.
+[Full transcript](demo-task.txt) · Entry speech was “SSH keys”, “007droid”, “Use light theme. Button” and “Double-tap to activate”. The participant moved from Work Git to **Lab server. till@lab.example.org. Button**, opened its preview, and heard “Review request 1 for till at lab.example.org. SSH sign-in”. They therefore identified the account and destination.
 
-The final Enter was sent 20.6 seconds after opening the request. The runner collected “SSH keys” between observations but returned that line to the participant only with the Enter result. Then came “Request expired”, “Use light theme” and “Use dark theme”. Enter may have toggled the theme after focus moved. This exposes a timing limitation in the harness: speech arriving between actions was logged but could not inform a key already submitted. Recheck with continuous audio and a human participant before attributing the timeout or unintended activation to the app.
+After opening the review, delayed speech announced the theme button, causing two Tab actions to be withheld. The next completed Tab announced **Approve once. Button** followed by **Request expired. Recent activity · Lab server**. The participant did not activate approval and stopped:
 
-### Retiring a credential — stopped at loss of context
+> The request expired before I could find and activate a denial. I did not approve anything, so I cannot confirm that it was turned down.
 
-[Full transcript](key-task.txt) · The only entry speech was “007droid”, “Global menu. ⋮. Button” and “Double-tap to activate”. No pane name, selected tab or key inventory was announced. The participant expected key management in the global menu. Enter and a separate listening interval yielded no captured speech. They stopped: “I could not find the removal information. Global menu gave no spoken response, so I cannot tell where I am. I left everything unchanged.”
+The participant never heard a denial control before expiry, so the session provides no evidence that denial is unreachable or mislabeled. The request expired within about 16 seconds of opening the review. Harness latency and withheld keys likely contributed; this run cannot separate that from the app's deadline. Recheck with continuous audio and a human participant.
 
-The recording cannot establish whether Enter opened the menu. A spoken control may have accessibility focus without keyboard focus. Recheck that distinction separately. This participant never reached the deletion dialog, so the task provides no evidence about the dialog's own speech. Retest after making the current pane and entry focus clear.
+### Retiring a credential — stopped at a silent Tab in key actions
+
+[Full transcript](key-task.txt) · Entry now announced **SSH keys** and **007droid**. The participant moved past **Global menu** and **+ Add key** to **A11yDisposable**, whose full description included the entire public key. They commented that the long key made the installation instructions hard to follow. The next Tab reached **Actions for A11yDisposable**. Its activation hint arrived late, so the first Enter was withheld; after reviewing the hint the participant submitted Enter again and heard the **Pop-Up Window**, **Copy public key** and its activation hint.
+
+The next Tab produced no captured speech. The participant stopped:
+
+> I stopped without changing anything. After Copy public key, Tab went silent and I lost my place before hearing what removal means.
+
+This run got further than the baseline: the pane name and key actions were announced. It still did not reach deletion or explain how removal affects server access or existing sessions. The silent Tab is the first obstacle on this keyboard route.
 
 ### Cleanup
 
-The facilitator restored and verified ERROR logging, ended the reader session and verified that TalkBack was off. A post-session check showed the demo back in its initial dark theme. The disposable key and disconnected machine from the earlier assisted run remain on the guest.
+The facilitator restored ERROR logging and ended the reader session. A device check confirmed `enabled_accessibility_services` is `null` and the TTS engine remains `com.reecedunn.espeak`. The participant did not approve a sign-in, delete or copy a key, change credentials, connect a machine or change the theme. The disposable key and disconnected machine from the earlier assisted run remain on the guest.
 
 ## Recording
 
@@ -38,6 +48,8 @@ SESSION=trial1 COMMENT='I heard the account name.' bash scripts/speech-only.sh S
 SESSION=trial1 COMMENT='I cannot tell which item is selected.' bash scripts/speech-only.sh SERIAL stop
 ```
 
-`build/speech/trial1/transcript.txt` records device timestamps, actions, captured TalkBack speech and participant comments. The timestamp precedes the action. Additional speech belongs to the interval between observations. A comment describes the last output available to the participant; delayed speech printed alongside it may arrive too late to inform that comment. Silence means no new speech was captured in the observation window. The log represents text sent to speech synthesis; it cannot establish that the audio played fully. The test clock includes automation and response time, so elapsed time cannot be interpreted as human performance.
+`build/speech/trial1/transcript.txt` records device timestamps, actions, captured TalkBack speech and participant comments. The timestamp precedes the action. Additional speech belongs to the interval between observations. A comment describes the last output available to the participant; delayed speech printed alongside it may arrive too late to inform that comment. Silence means no new speech was captured in the observation window. If new speech arrives before a key is pressed, the recorder withholds the key and prints `[withheld KEY: review new speech first]`; the key did not run. The cursor advances only after the transcript write succeeds.
+
+The log represents text sent to speech synthesis; it cannot establish that the audio played fully. The test clock includes automation and response time, so elapsed time cannot be interpreted as human performance. The recorder's mocked-device checks verify late speech withholds keys and a failed transcript write preserves the previous cursor for retry.
 
 After the session, restore ERROR logging and end the screen reader session. Review the transcript for secrets before sharing. Keep facilitator analysis separate from participant remarks.
