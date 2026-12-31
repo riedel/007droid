@@ -19,7 +19,7 @@ The [test conditions](accessibility-walkthrough.md) identify the APKs and guest.
 
 [Full transcript](demo-task.txt) · Entry speech was “SSH keys”, “007droid”, “Use light theme. Button” and “Double-tap to activate”. The participant moved from Work Git to **Lab server. till@lab.example.org. Button**, opened its preview, and heard “Review request 1 for till at lab.example.org. SSH sign-in”. They therefore identified the account and destination.
 
-After opening the review, delayed speech announced the theme button, causing two Tab actions to be withheld. The next completed Tab announced **Approve once. Button** followed by **Request expired. Recent activity · Lab server**. The participant did not activate approval and stopped:
+After opening the review, delayed speech announced the theme button and then its activation hint, each causing a Tab action to be withheld. The next completed Tab announced **Approve once. Button**, then **SSH keys** and **Request expired. Recent activity · Lab server**. The participant did not activate approval and stopped:
 
 > The request expired before I could find and activate a denial. I did not approve anything, so I cannot confirm that it was turned down.
 

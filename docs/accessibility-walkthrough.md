@@ -4,7 +4,7 @@ Use the [task sessions and full transcripts](usability-sessions.md) for the stop
 
 ## Test conditions
 
-On 2026-12-31, `devenv --no-tui --profile waydroid shell -- waydroid-check` verified Android 13 at `192.168.240.112:5555`. The rerun used the `db6b3c5` checkout with local `EnrollmentScreen.kt` blob `51af686fc6c89c8af42b0c438dbf33972b58fedb` and recorder `8660d3b` with cursor follow-up `6d09192`. SHA-256 of each installed `base.apk` matched the local debug artifact:
+On 2026-12-31, `devenv --no-tui --profile waydroid shell -- waydroid-check` verified Android 13 at `192.168.240.112:5555`. The rerun used `db6b3c5` with local `EnrollmentScreen.kt` blob `51af686fc6c89c8af42b0c438dbf33972b58fedb` and recorder changes now recorded in `8660d3b` and `6d09192`. SHA-256 of each installed `base.apk` matched the local debug artifact:
 
 | Launcher | Artifact | SHA-256 |
 |---|---|---|
