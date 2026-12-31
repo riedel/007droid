@@ -8,6 +8,7 @@ import net.schmizz.sshj.connection.Connection
 import net.schmizz.sshj.connection.channel.OpenFailException
 import net.schmizz.sshj.connection.channel.forwarded.AbstractForwardedChannel
 import net.schmizz.sshj.connection.channel.forwarded.ForwardedChannelOpener
+import net.schmizz.sshj.transport.verification.HostKeyVerifier
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import java.io.Closeable
 import java.security.KeyPair
@@ -63,6 +64,47 @@ internal class LabTransport : Closeable {
 
     override fun close() {
         if (ssh.isInitialized()) client.close()
+    }
+}
+
+/** Fetches the negotiated SSH host key without authenticating or trusting it for a session. */
+internal object HostKeyDiscovery {
+    fun discover(
+        host: String,
+        port: Int,
+    ): String {
+        require(host.isNotBlank()) { "Enter a destination hostname first." }
+        require(port in 1..65535) { "SSH port must be between 1 and 65535." }
+        initializeLabCryptoProvider()
+        var discovered: java.security.PublicKey? = null
+        val probe = SSHClient()
+        try {
+            probe.connectTimeout = 5_000
+            probe.timeout = 5_000
+            probe.addHostKeyVerifier(
+                object : HostKeyVerifier {
+                    override fun findExistingAlgorithms(
+                        hostname: String,
+                        port: Int,
+                    ): MutableList<String>? = null
+
+                    override fun verify(
+                        hostname: String,
+                        port: Int,
+                        key: java.security.PublicKey,
+                    ): Boolean {
+                        discovered = key
+                        return true
+                    }
+                },
+            )
+            probe.connect(host.trim(), port)
+            return EnrollmentStore.publicKeyLine(
+                checkNotNull(discovered) { "The server did not present a host key." },
+            )
+        } finally {
+            probe.close()
+        }
     }
 }
 
