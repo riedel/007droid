@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -90,17 +91,30 @@ class EnrollmentScreenTest {
     @Test
     fun keyFormExplainsDestinationPinAndPublicKeySetup() {
         compose.onNodeWithContentDescription("Add SSH key").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Destination host label (optional)").assertIsDisplayed()
-        compose.onNodeWithText("Destination SSH username (optional)").assertIsDisplayed()
-        compose.onNodeWithText("Trusted destination host public key pin").assertIsDisplayed()
-        compose.onNodeWithText("No destination bindings (unrestricted)").assertIsDisplayed().assertIsOff()
+        compose.onNodeWithText("Destination host label (optional)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Destination SSH username (optional)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Trusted destination host public key pin").performScrollTo().assertIsDisplayed()
+        compose
+            .onNodeWithText("No destination bindings (unrestricted)")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsOff()
         compose.onNodeWithText("Generate key").assertIsDisplayed()
+        compose.onNodeWithText("No destination bindings (unrestricted)").performClick()
+        compose
+            .onNodeWithText(
+                "No host or username restriction is stored. Approvals show the SSH session's fingerprint and username; the hostname is unverified.",
+            ).assertIsDisplayed()
     }
 
     @Test
     fun keyFormActionsCanBeReachedWhileEditingWithKeyboard() {
         compose.onNodeWithContentDescription("Add SSH key").performClick()
+        val initialHeight = dialogContentHeight()
         compose.onNodeWithText("Key name").performClick().performTextInput("work key")
+        compose.waitUntil(5_000) {
+            dialogContentHeight() < initialHeight
+        }
         compose.onNodeWithText("Generate key").assertIsDisplayed()
         compose.onNodeWithText("Cancel").assertIsDisplayed()
     }
@@ -109,7 +123,11 @@ class EnrollmentScreenTest {
     fun workstationFormActionsCanBeReachedWhileEditingWithKeyboard() {
         compose.onNodeWithText("Machines").performClick()
         compose.onNodeWithContentDescription("Add machine").performClick()
+        val initialHeight = dialogContentHeight()
         compose.onNodeWithText("Workstation name").performClick().performTextInput("build host")
+        compose.waitUntil(5_000) {
+            dialogContentHeight() < initialHeight
+        }
         compose.onNodeWithText("Save workstation").assertIsDisplayed()
         compose.onNodeWithText("Cancel").assertIsDisplayed()
     }
@@ -259,11 +277,17 @@ class EnrollmentScreenTest {
         compose.onNodeWithContentDescription("Add SSH key").assertIsDisplayed().performClick()
         compose
             .onNodeWithText("Exportable software key (encrypted at rest)")
+            .performScrollTo()
             .assertIsDisplayed()
             .assertIsOff()
             .performClick()
             .assertIsOn()
     }
+
+    private fun dialogContentHeight() =
+        compose.onNodeWithTag("enrollment-form-content").getBoundsInRoot().let {
+            it.bottom - it.top
+        }
 }
 
 private fun testHostKey(): String {

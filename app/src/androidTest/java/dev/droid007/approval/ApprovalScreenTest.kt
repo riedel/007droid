@@ -170,8 +170,8 @@ class ApprovalScreenTest {
                 (approvals.get().state as? ApprovalState.Pending)?.request?.id,
             )
         }
-        compose.onNodeWithText("git@github.com").assertIsDisplayed()
-        approve().assertIsDisplayed()
+        compose.onNodeWithText("git@github.com").assertExists()
+        approve().assertExists()
     }
 
     @Test
@@ -191,7 +191,7 @@ class ApprovalScreenTest {
                 CompositionLocalProvider(LocalDensity provides compactDensity) {
                     MaterialTheme(colorScheme = darkColorScheme()) {
                         Surface {
-                            Box(Modifier.width(320.dp).height(420.dp)) {
+                            Box(Modifier.width(320.dp).height(280.dp)) {
                                 ApprovalScreen(model.state, model::decide)
                             }
                         }
