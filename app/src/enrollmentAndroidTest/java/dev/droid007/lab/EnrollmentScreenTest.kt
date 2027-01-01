@@ -1,5 +1,9 @@
 package dev.droid007.lab
 
+import android.accessibilityservice.AccessibilityService
+import androidx.activity.compose.setContent
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -15,9 +19,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.security.KeyPairGenerator
 
 @RunWith(AndroidJUnit4::class)
 class EnrollmentScreenTest {
@@ -29,7 +35,7 @@ class EnrollmentScreenTest {
         compose.onNodeWithContentDescription("Add machine").assertIsDisplayed().performClick()
         compose.onNodeWithText("Hostname or IP:port").assertIsDisplayed()
         compose.onNodeWithText("Remote agent socket path on workstation A (optional)").assertIsDisplayed()
-        compose.onNodeWithText("Trusted workstation host public key").assertIsDisplayed()
+        compose.onNodeWithText("Paste public key").assertIsDisplayed()
     }
 
     @Test
@@ -79,15 +85,15 @@ class EnrollmentScreenTest {
         compose.onNodeWithText("Destination SSH username (optional)").assertIsDisplayed()
         compose.onNodeWithText("Trusted destination host public key pin").assertIsDisplayed()
         compose.onNodeWithText("No destination bindings (unrestricted)").assertIsDisplayed().assertIsOff()
-        compose.onNodeWithText("Generate key").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Generate key").assertIsDisplayed()
     }
 
     @Test
     fun keyFormActionsCanBeReachedWhileEditingWithKeyboard() {
         compose.onNodeWithContentDescription("Add SSH key").performClick()
         compose.onNodeWithText("Key name").performClick().performTextInput("work key")
-        compose.onNodeWithText("Generate key").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Cancel").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Generate key").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").assertIsDisplayed()
     }
 
     @Test
@@ -95,8 +101,82 @@ class EnrollmentScreenTest {
         compose.onNodeWithText("Machines").performClick()
         compose.onNodeWithContentDescription("Add machine").performClick()
         compose.onNodeWithText("Workstation name").performClick().performTextInput("build host")
-        compose.onNodeWithText("Save workstation").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Cancel").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Save workstation").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").assertIsDisplayed()
+    }
+
+    @Test
+    fun workstationDiscoveryConfirmationBackClosesNestedDialogBeforeForm() {
+        val formOpen = mutableStateOf(true)
+        compose.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                MaterialTheme {
+                    if (formOpen.value) {
+                        AddWorkstationDialog(
+                            onDismiss = { formOpen.value = false },
+                            onSave = { _, _, _, _, _ -> },
+                            discoverHostKey = { _, _ -> testHostKey() },
+                        )
+                    }
+                }
+            }
+        }
+
+        compose.onNodeWithText("Hostname or IP:port").performClick().performTextInput("workstation.example:2222")
+        pressSystemBack()
+        compose.onNodeWithContentDescription("Retrieve workstation host key").performScrollTo().performClick()
+        compose.onNodeWithText("Verify discovered host key").assertIsDisplayed()
+        compose.onNodeWithText("I independently verified this fingerprint").performClick()
+        compose.onNodeWithText("Trust and save pin").performClick()
+        compose.onNodeWithText("I verified this workstation fingerprint").assertIsOn()
+
+        pressSystemBack()
+        compose.waitForIdle()
+        compose.onNodeWithText("Add remote connection").assertDoesNotExist()
+        compose.runOnIdle { assert(!formOpen.value) }
+    }
+
+    @Test
+    fun systemBackDismissesNestedHostKeyPromptBeforeWorkstationForm() {
+        var dismissCount = 0
+        compose.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                MaterialTheme {
+                    AddWorkstationDialog(
+                        onDismiss = { dismissCount += 1 },
+                        onSave = { _, _, _, _, _ -> },
+                        discoverHostKey = { _, _ -> testHostKey() },
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Hostname or IP:port").performTextInput("workstation.example:2222")
+        compose.onNodeWithContentDescription("Retrieve workstation host key").performScrollTo().performClick()
+        compose.onNodeWithText("Verify discovered host key").assertIsDisplayed()
+
+        pressSystemBack()
+        compose.waitForIdle()
+        val nestedPromptStillOpen =
+            runCatching { compose.onNodeWithText("Verify discovered host key").assertIsDisplayed() }.isSuccess
+        if (nestedPromptStillOpen) {
+            // The first Back hid the IME; the next one should dismiss the nested prompt.
+            compose.onNodeWithText("Add remote connection").assertIsDisplayed()
+            pressSystemBack()
+            compose.waitForIdle()
+        }
+        compose.onNodeWithText("Verify discovered host key").assertDoesNotExist()
+        compose.onNodeWithText("Add remote connection").assertIsDisplayed()
+        compose.runOnIdle { assert(dismissCount == 0) }
+
+        repeat(3) {
+            val parentStillOpen = compose.runOnIdle { dismissCount == 0 }
+            if (parentStillOpen) {
+                pressSystemBack()
+                compose.waitForIdle()
+            }
+        }
+        compose.runOnIdle { assert(dismissCount == 1) }
     }
 
     @Test
@@ -109,4 +189,18 @@ class EnrollmentScreenTest {
             .performClick()
             .assertIsOn()
     }
+}
+
+private fun testHostKey(): String {
+    initializeLabCryptoProvider()
+    return EnrollmentStore.publicKeyLine(
+        KeyPairGenerator.getInstance("Ed25519", "BC").generateKeyPair().public,
+    )
+}
+
+private fun pressSystemBack() {
+    InstrumentationRegistry
+        .getInstrumentation()
+        .uiAutomation
+        .performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
 }

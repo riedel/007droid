@@ -36,6 +36,30 @@ import java.util.concurrent.atomic.AtomicLong
 private const val ENROLLMENT_APPROVAL_MILLIS = 30_000L
 private const val REMOTE_KEY_ADD_MILLIS = 60_000L
 
+internal fun parseSshEndpoint(value: String): Pair<String, Int> {
+    val input = value.trim()
+    require(input.isNotEmpty()) { "Enter a workstation hostname or IP address." }
+    val parsed =
+        if (input.startsWith("[")) {
+            val close = input.indexOf(']')
+            require(close > 1) { "Use [IPv6-address]:port for an IPv6 address with a port." }
+            val host = input.substring(1, close)
+            val suffix = input.substring(close + 1)
+            require(suffix.isEmpty() || suffix.startsWith(":")) { "Invalid host:port value." }
+            host to (suffix.removePrefix(":").takeIf(String::isNotEmpty)?.toInt() ?: 22)
+        } else {
+            val first = input.indexOf(':')
+            val last = input.lastIndexOf(':')
+            if (first >= 0 && first == last) {
+                input.substring(0, first) to input.substring(first + 1).toInt()
+            } else {
+                input to 22
+            }
+        }
+    require(parsed.first.isNotBlank() && parsed.second in 1..65535) { "Invalid SSH endpoint or port." }
+    return parsed
+}
+
 internal data class PendingRemoteKeyImport(
     val id: Long,
     val comment: String,
@@ -609,29 +633,7 @@ internal class EnrollmentController(
         }
     }
 
-    private fun parseEndpoint(value: String): Pair<String, Int> {
-        val input = value.trim()
-        require(input.isNotEmpty()) { "Enter a workstation hostname or IP address." }
-        val parsed =
-            if (input.startsWith("[")) {
-                val close = input.indexOf(']')
-                require(close > 1) { "Use [IPv6-address]:port for an IPv6 address with a port." }
-                val host = input.substring(1, close)
-                val suffix = input.substring(close + 1)
-                require(suffix.isEmpty() || suffix.startsWith(":")) { "Invalid host:port value." }
-                host to (suffix.removePrefix(":").takeIf(String::isNotEmpty)?.toInt() ?: 22)
-            } else {
-                val first = input.indexOf(':')
-                val last = input.lastIndexOf(':')
-                if (first >= 0 && first == last) {
-                    input.substring(0, first) to input.substring(first + 1).toInt()
-                } else {
-                    input to 22
-                }
-            }
-        require(parsed.first.isNotBlank() && parsed.second in 1..65535) { "Invalid SSH endpoint or port." }
-        return parsed
-    }
+    private fun parseEndpoint(value: String): Pair<String, Int> = parseSshEndpoint(value)
 
     private fun fingerprint(blob: ByteArray): String =
         "SHA256:" +

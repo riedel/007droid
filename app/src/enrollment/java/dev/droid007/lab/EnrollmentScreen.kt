@@ -1,5 +1,6 @@
 package dev.droid007.lab
 
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.combinedClickable
@@ -34,7 +35,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +45,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,6 +64,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogWindowProvider
 import dev.droid007.approval.CardTitle
 import dev.droid007.approval.AppThemeMode
 import dev.droid007.approval.Glyph
@@ -856,15 +862,23 @@ private fun AddKeyDialog(
     var candidateEndpoint by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var candidateConfirmed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(decorFitsSystemWindows = false),
-        title = { Text("Add SSH key") },
-        text = {
-            Column(
-                Modifier.imePadding().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+    FullScreenFormDialog(
+        title = "Add SSH key",
+        onDismiss = { if (candidateKey == null) onDismiss() },
+        actions = {
+            FormActionRow(
+                cancelLabel = "Cancel",
+                onCancel = onDismiss,
+                primaryLabel = "Generate key",
+                primaryEnabled = unbound || (pin != null && confirmed),
+                onPrimary = {
+                    runCatching { onSave(name, host, username, hostKey, exportable, unbound) }
+                        .onFailure { error = it.message ?: "Invalid key details." }
+                },
+            )
+        },
+    ) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Key name", name, { name = it })
                 LabeledCheckboxRow(
                     "No destination bindings (unrestricted)",
@@ -932,26 +946,14 @@ private fun AddKeyDialog(
                     )
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                FormActionRow(
-                    cancelLabel = "Cancel",
-                    onCancel = onDismiss,
-                    primaryLabel = "Generate key",
-                    primaryEnabled = unbound || (pin != null && confirmed),
-                    onPrimary = {
-                        runCatching { onSave(name, host, username, hostKey, exportable, unbound) }
-                            .onFailure { error = it.message ?: "Invalid key details." }
-                    },
-                )
                 if (unbound) {
                     Text("No destination pin or name restriction will be stored. Approval will show the actual host-key fingerprint and SSH username received from the SSH session, without claiming a hostname.")
                 } else {
                     Text("Blank host or username means wildcard. Host text is a label; the app enforces the pin and any specified username. Paste a trusted host key or discover it below. Discovery does not authenticate the server; verify its fingerprint independently.")
                     Text("The destination must use Ed25519.")
                 }
-            }
-        },
-        confirmButton = {},
-    )
+        }
+    }
     candidateKey?.let { candidate ->
         val candidatePin = remember(candidate) {
             runCatching { EnrollmentStore.parseHostKey(candidate) }.getOrNull()
@@ -1084,29 +1086,91 @@ private fun KeyBindingsDialog(
 }
 
 @Composable
-private fun AddWorkstationDialog(onDismiss: () -> Unit, onSave: (String, String, String, String, String) -> Unit) {
+internal fun AddWorkstationDialog(
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, String, String) -> Unit,
+    discoverHostKey: suspend (String, Int) -> String = { host, port ->
+        withContext(Dispatchers.IO) { HostKeyDiscovery.discover(host, port) }
+    },
+) {
     var name by rememberSaveable { mutableStateOf("") }
     var endpoint by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("") }
     var socket by rememberSaveable { mutableStateOf("") }
     var hostKey by rememberSaveable { mutableStateOf("") }
     val pin = remember(hostKey) { runCatching { EnrollmentStore.parseHostKey(hostKey) }.getOrNull() }
-    var confirmed by rememberSaveable(hostKey) { mutableStateOf(false) }
+    var confirmed by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(decorFitsSystemWindows = false),
-        title = { Text("Add remote connection") },
-        text = {
-            Column(
-                Modifier.imePadding().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+    var discovering by remember { mutableStateOf(false) }
+    var candidateKey by remember { mutableStateOf<String?>(null) }
+    var candidateEndpoint by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    var candidateConfirmed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    FullScreenFormDialog(
+        title = "Add remote connection",
+        onDismiss = { if (candidateKey == null) onDismiss() },
+        actions = {
+            FormActionRow(
+                cancelLabel = "Cancel",
+                onCancel = onDismiss,
+                primaryLabel = "Save workstation",
+                primaryEnabled = pin != null && confirmed,
+                onPrimary = {
+                    runCatching { onSave(name, endpoint, username, socket, hostKey) }
+                        .onFailure { error = it.message ?: "Invalid workstation details." }
+                },
+            )
+        },
+    ) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Workstation name", name, { name = it })
-                Field("Hostname or IP:port", endpoint, { endpoint = it })
-                Field("Workstation SSH username", username, { username = it })
+                Field("Hostname or IP:port", endpoint, {
+                    if (it != endpoint) confirmed = false
+                    endpoint = it
+                    error = null
+                })
+                Field("Username", username, { username = it })
                 Field("Remote agent socket path on workstation A (optional)", socket, { socket = it })
-                Field("Trusted workstation host public key", hostKey, { hostKey = it }, minLines = 2)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Host key", style = MaterialTheme.typography.labelLarge)
+                    OutlinedButton(
+                        modifier = Modifier.semantics {
+                            contentDescription = "Retrieve workstation host key"
+                        },
+                        enabled = !discovering && endpoint.isNotBlank(),
+                        onClick = {
+                            val parsed = runCatching { parseSshEndpoint(endpoint) }
+                            if (parsed.isFailure) {
+                                error = parsed.exceptionOrNull()?.message ?: "Invalid SSH endpoint."
+                            } else {
+                                val (probeHost, probePort) = parsed.getOrThrow()
+                                discovering = true
+                                error = null
+                                scope.launch {
+                                    try {
+                                        candidateKey = discoverHostKey(probeHost, probePort)
+                                        candidateEndpoint = probeHost to probePort
+                                        candidateConfirmed = false
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        error = failure.message ?: "Could not discover the workstation host key."
+                                    } finally {
+                                        discovering = false
+                                    }
+                                }
+                            }
+                        },
+                    ) { Text(if (discovering) "Retrieving…" else "Retrieve") }
+                }
+                Field("Paste public key", hostKey, {
+                    if (it != hostKey) confirmed = false
+                    hostKey = it
+                }, minLines = 2)
                 pin?.let {
                     Text("Verify this fingerprint out of band: ${it.fingerprint}",
                         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -1117,23 +1181,89 @@ private fun AddWorkstationDialog(onDismiss: () -> Unit, onSave: (String, String,
                     )
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                FormActionRow(
-                    cancelLabel = "Cancel",
-                    onCancel = onDismiss,
-                    primaryLabel = "Save workstation",
-                    primaryEnabled = pin != null && confirmed,
-                    onPrimary = {
-                        runCatching { onSave(name, endpoint, username, socket, hostKey) }
-                            .onFailure { error = it.message ?: "Invalid workstation details." }
-                    },
-                )
                 Text("Leave blank to use a unique socket under /home/<username>/.ssh/agent, following OpenSSH 10.1+’s default agent directory. Adjust it for nonstandard home directories. The parent directory must be private.")
                 Text("The remote socket path must be absolute and available to the account that runs ssh from server A. Verify the SHA-256 host fingerprint out of band before connecting.")
                 Text("On A, create a private parent directory (mode 0700), authorize the transport key with restrict,port-forwarding, and enable AllowStreamLocalForwarding remote. Keep 007droid running while the socket is in use; there is no background tunnel service yet. A stale socket is never removed by the app; clear only this profile’s socket after confirming no tunnel owns it. StreamLocalBindUnlink yes is an optional server policy for reconnecting at the reserved path.")
+        }
+    }
+    candidateKey?.let { candidate ->
+        val candidatePin = remember(candidate) {
+            runCatching { EnrollmentStore.parseHostKey(candidate) }.getOrNull()
+        }
+        AlertDialog(
+            onDismissRequest = { candidateKey = null },
+            title = { Text("Verify discovered host key") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("The key was received from the network and is not authenticated. Compare this fingerprint with a trusted source before accepting it:")
+                    Text(candidatePin?.fingerprint ?: "Unsupported or invalid host key", fontWeight = FontWeight.Bold)
+                    LabeledCheckboxRow(
+                        "I independently verified this fingerprint",
+                        candidateConfirmed,
+                        { candidateConfirmed = it },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = candidatePin != null && candidateConfirmed,
+                    onClick = {
+                        val currentEndpoint = runCatching { parseSshEndpoint(endpoint) }.getOrNull()
+                        if (currentEndpoint == candidateEndpoint) {
+                            hostKey = candidate
+                            confirmed = true
+                        } else {
+                            error = "The hostname or SSH port changed. Retrieve the key again."
+                        }
+                        candidateKey = null
+                    },
+                ) { Text("Trust and save pin") }
+            },
+            dismissButton = { TextButton(onClick = { candidateKey = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun FullScreenFormDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    actions: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Column(Modifier.fillMaxSize().imePadding()) {
+                Text(
+                    title,
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp)
+                        .semantics { heading() },
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
+                    content()
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                ) {
+                    Column {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            actions()
+                        }
+                    }
+                }
             }
-        },
-        confirmButton = {},
-    )
+        }
+    }
 }
 
 @Composable
