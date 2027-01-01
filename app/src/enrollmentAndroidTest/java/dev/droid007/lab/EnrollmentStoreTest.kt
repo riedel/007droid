@@ -51,22 +51,25 @@ class EnrollmentStoreTest {
         val prefsName = "malformed-binding-migration-${UUID.randomUUID()}"
         val store = EnrollmentStore(context, prefsName)
         try {
-            val hostPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
-            val pin = EnrollmentStore.parseHostKey(EnrollmentStore.publicKeyLine(hostPair.public))
-            val key = store.createKey("Recoverable", "git.example", "git", pin)
+            store.initializeDebugScreenshotProfiles()
+            val key = store.keys.first()
+            val expectedBindings = key.hostBindings
             val preferences = context.getSharedPreferences(prefsName, 0)
             val savedKeys = JSONArray(preferences.getString("keys", "[]"))
-            savedKeys.getJSONObject(0).put("hostBindings", "malformed")
+            val index = (0 until savedKeys.length()).first { savedKeys.getJSONObject(it).getString("id") == key.id }
+            savedKeys.getJSONObject(index).put("hostBindings", "malformed")
             preferences.edit().putString("keys", savedKeys.toString()).commit()
 
             val reopened = EnrollmentStore(context, prefsName)
-            assertEquals(key.id, reopened.keys.single().id)
+            assertEquals(3, reopened.keys.size)
+            val recovered = reopened.keys.single { it.id == key.id }
             assertEquals(
-                listOf(KeyDestinationBinding("git.example", "git", key.hostKey)),
-                reopened.keys.single().hostBindings,
+                expectedBindings,
+                recovered.hostBindings,
             )
         } finally {
             store.keys.toList().forEach { store.removeKey(it.id) }
+            store.workstations.toList().forEach { store.removeWorkstation(it.id) }
             context
                 .getSharedPreferences(prefsName, 0)
                 .edit()
