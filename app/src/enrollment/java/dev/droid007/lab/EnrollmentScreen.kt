@@ -59,6 +59,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import dev.droid007.approval.CardTitle
 import dev.droid007.approval.AppThemeMode
 import dev.droid007.approval.Glyph
@@ -857,6 +858,7 @@ private fun AddKeyDialog(
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text("Add SSH key") },
         text = {
             Column(
@@ -1093,6 +1095,7 @@ private fun AddWorkstationDialog(onDismiss: () -> Unit, onSave: (String, String,
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text("Add remote connection") },
         text = {
             Column(

@@ -81,6 +81,20 @@ devenv --no-tui shell -- ./gradlew :app:testDebugUnitTest :app:assembleDebug
 
 The normal debug pins are JDK 17, Gradle 9.3.1, Android Gradle Plugin 9.1.1, Compose compiler 2.3.21, Compose BOM 2025.05.00, and Android API 36 with build tools 36.0.0. Gradle plugin and library versions live in `gradle/libs.versions.toml`. For an APK without tests, run `devenv shell -- build-debug`; it writes `app/build/outputs/apk/debug/app-debug.apk`. Neither command needs a running Android target. The legacy emulator and system image are available via `devenv --profile avd shell -- avd-start` and aren't part of the Waydroid workflow.
 
+The Android Nix module keeps `ANDROID_USER_HOME` in each worktree, so its default debug keystore can differ between checkouts. For stable app updates across worktrees, create `~/.android/007droid-debug.keystore` once; Gradle uses it when present and otherwise keeps the default behavior. This is a local debug-only signing key and must not be committed:
+
+```sh
+install -d -m 700 "$HOME/.android"
+(
+  umask 077
+  keytool -genkeypair -noprompt -storetype JKS \
+    -keystore "$HOME/.android/007droid-debug.keystore" \
+    -storepass android -alias AndroidDebugKey -keypass android \
+    -keyalg RSA -keysize 2048 -validity 10000 \
+    -dname "CN=Android Debug,O=Android,C=US"
+)
+```
+
 ### Waydroid and HotSwan
 
 The opt-in profile supplies the pinned Waydroid CLI and a headless Weston compositor. Entering the profile does not start either one. Follow the [NixOS Waydroid setup](https://wiki.nixos.org/wiki/Waydroid#Installation) to enable `virtualisation.waydroid.enable`, initialize a vanilla image, and start `waydroid-container.service` on the host. On a VM without a usable GPU, Waydroid itself also needs [software rendering](https://docs.waydro.id/faq/get-waydroid-to-work-through-a-vm). Weston’s Pixman renderer covers only the host compositor.
