@@ -15,6 +15,7 @@ plugins {
 }
 
 val hotSwanEnabled = providers.gradleProperty("enableHotSwan").orNull == "true"
+val stableLocalDebugKeystore = file("${System.getProperty("user.home")}/.android/007droid-debug.keystore")
 if (hotSwanEnabled) {
     layout.buildDirectory.set(layout.projectDirectory.dir("build-hotswan"))
     apply(plugin = "com.github.skydoves.compose.hotswan.compiler")
@@ -23,6 +24,12 @@ android {
     namespace = "dev.droid007"
     compileSdk = 36
     buildToolsVersion = "36.0.0"
+
+    signingConfigs.getByName("debug") {
+        if (stableLocalDebugKeystore.isFile) {
+            storeFile = stableLocalDebugKeystore
+        }
+    }
 
     defaultConfig {
         applicationId = "de.tillr.droid007"
