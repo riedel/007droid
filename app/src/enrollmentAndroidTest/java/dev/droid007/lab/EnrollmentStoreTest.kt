@@ -2,6 +2,7 @@ package dev.droid007.lab
 
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -46,7 +47,7 @@ class EnrollmentStoreTest {
     }
 
     @Test
-    fun malformedHostBindingsPreserveKeyProfileUsingLegacyPinFields() {
+    fun malformedHostBindingsRejectProfileWithoutDowngradingOrDeletingRecord() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefsName = "malformed-binding-migration-${UUID.randomUUID()}"
         val store = EnrollmentStore(context, prefsName)
@@ -59,16 +60,69 @@ class EnrollmentStoreTest {
             val preferences = context.getSharedPreferences(prefsName, 0)
             val savedKeys = JSONArray(preferences.getString("keys", "[]"))
             val index = (0 until savedKeys.length()).first { savedKeys.getJSONObject(it).getString("id") == key.id }
-            savedKeys.getJSONObject(index).put("hostBindings", "malformed")
+            val first =
+                JSONObject()
+                    .put("host", key.host)
+                    .put("username", key.username)
+                    .put("hostKey", key.hostKey)
+            savedKeys.getJSONObject(index).put(
+                "hostBindings",
+                JSONArray()
+                    .put(first)
+                    .put(JSONObject().put("host", "second.example").put("username", "other").put("hostKey", key.hostKey))
+                    .put("malformed"),
+            )
             preferences.edit().putString("keys", savedKeys.toString()).commit()
 
             val reopened = EnrollmentStore(context, prefsName)
-            assertEquals(3, reopened.keys.size)
-            val recovered = reopened.keys.single { it.id == key.id }
-            assertEquals(
-                listOf(KeyDestinationBinding(key.host, key.username, key.hostKey)),
-                recovered.hostBindings,
-            )
+            assertEquals(2, reopened.keys.size)
+            assertFalse(reopened.keys.any { it.id == key.id })
+            assertTrue(reopened.hasUnavailableKeyProfiles)
+            val preserved =
+                JSONArray(preferences.getString("keys", "[]"))
+                    .let { array -> (0 until array.length()).map(array::getJSONObject) }
+                    .single { it.getString("id") == key.id }
+            assertEquals(3, preserved.getJSONArray("hostBindings").length())
+        } finally {
+            try {
+                store.keys.toList().forEach { store.removeKey(it.id) }
+                store.workstations.toList().forEach { store.removeWorkstation(it.id) }
+                context
+                    .getSharedPreferences(prefsName, 0)
+                    .edit()
+                    .clear()
+                    .commit()
+            } finally {
+                Security.removeProvider("BC")
+                previousBcProvider?.let { Security.insertProviderAt(it, previousBcPosition) }
+            }
+        }
+    }
+
+    @Test
+    fun blankLegacyBindingRejectsProfileInsteadOfMakingItUnrestricted() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "blank-legacy-binding-${UUID.randomUUID()}"
+        val store = EnrollmentStore(context, prefsName)
+        val previousProviders = Security.getProviders()
+        val previousBcProvider = previousProviders.firstOrNull { it.name == "BC" }
+        val previousBcPosition = previousProviders.indexOfFirst { it.name == "BC" } + 1
+        try {
+            store.initializeDebugScreenshotProfiles()
+            val key = store.keys.first()
+            val preferences = context.getSharedPreferences(prefsName, 0)
+            val savedKeys = JSONArray(preferences.getString("keys", "[]"))
+            val index = (0 until savedKeys.length()).first { savedKeys.getJSONObject(it).getString("id") == key.id }
+            savedKeys.getJSONObject(index).remove("hostBindings")
+            savedKeys.getJSONObject(index).put("host", "")
+            savedKeys.getJSONObject(index).put("username", "")
+            savedKeys.getJSONObject(index).put("hostKey", "")
+            preferences.edit().putString("keys", savedKeys.toString()).commit()
+
+            val reopened = EnrollmentStore(context, prefsName)
+            assertFalse(reopened.keys.any { it.id == key.id })
+            assertTrue(reopened.hasUnavailableKeyProfiles)
+            assertEquals(3, JSONArray(preferences.getString("keys", "[]")).length())
         } finally {
             try {
                 store.keys.toList().forEach { store.removeKey(it.id) }

@@ -103,6 +103,7 @@ internal class EnrollmentStore(
     var activityLog: List<EnrollmentActivityEvent> = readActivityLog()
         private set
     private val unavailableKeyIds: Set<String> = readStoredKeyIds() - keys.map { it.id }.toSet()
+    private val unavailableKeyRecords: List<Any?> = readUnavailableKeyRecords()
     val hasUnavailableKeyProfiles: Boolean get() = unavailableKeyIds.isNotEmpty()
     val hasPendingCleanup: Boolean get() = cleanupAliases.isNotEmpty()
 
@@ -842,6 +843,7 @@ internal class EnrollmentStore(
                                     ),
                             )
                         }
+                        unavailableKeyRecords.forEach(::put)
                     }.toString(),
             ).putString(
                 "workstations",
@@ -892,7 +894,7 @@ internal class EnrollmentStore(
                                             )
                                         }
                                     }
-                                }.getOrElse { legacyBindings(item) }
+                                }.getOrElse { throw IllegalArgumentException("Malformed host bindings") }
                             } else {
                                 legacyBindings(item)
                             }
@@ -923,16 +925,23 @@ internal class EnrollmentStore(
                 }.filter { it.publicLine.isNotBlank() }
         }.getOrDefault(emptyList())
 
-    private fun legacyBindings(item: JSONObject): List<KeyDestinationBinding> {
-        val host = item.optString("host")
-        val username = item.optString("username")
-        val hostKey = item.optString("hostKey")
-        return if (host.isBlank() && username.isBlank() && hostKey.isBlank()) {
-            emptyList()
-        } else {
-            listOf(KeyDestinationBinding(host, username, hostKey))
-        }
-    }
+    private fun legacyBindings(item: JSONObject): List<KeyDestinationBinding> =
+        listOf(
+            KeyDestinationBinding(
+                item.optString("host"),
+                item.optString("username"),
+                item.optString("hostKey"),
+            ),
+        )
+
+    private fun readUnavailableKeyRecords(): List<Any?> =
+        runCatching {
+            val array = JSONArray(preferences.getString("keys", "[]"))
+            val availableIds = keys.map { it.id }.toSet()
+            (0 until array.length())
+                .filter { index -> array.optJSONObject(index)?.optString("id") !in availableIds }
+                .map(array::get)
+        }.getOrDefault(emptyList())
 
     private fun readStoredKeyIds(): Set<String> =
         runCatching {
