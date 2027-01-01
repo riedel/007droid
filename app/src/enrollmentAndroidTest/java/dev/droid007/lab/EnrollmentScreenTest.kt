@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.awaitCancellation
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -177,6 +178,40 @@ class EnrollmentScreenTest {
             }
         }
         compose.runOnIdle { assert(dismissCount == 1) }
+    }
+
+    @Test
+    fun cancelWorkstationFormCancelsHostKeyDiscovery() {
+        val formOpen = mutableStateOf(true)
+        val discoveryStarted = mutableStateOf(false)
+        val discoveryCancelled = mutableStateOf(false)
+        compose.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                MaterialTheme {
+                    if (formOpen.value) {
+                        AddWorkstationDialog(
+                            onDismiss = { formOpen.value = false },
+                            onSave = { _, _, _, _, _ -> },
+                            discoverHostKey = { _, _ ->
+                                discoveryStarted.value = true
+                                try {
+                                    awaitCancellation()
+                                } finally {
+                                    discoveryCancelled.value = true
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        compose.onNodeWithText("Hostname or IP:port").performTextInput("workstation.example:2222")
+        compose.onNodeWithContentDescription("Retrieve workstation host key").performScrollTo().performClick()
+        compose.waitUntil(5_000) { discoveryStarted.value }
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitUntil(5_000) { discoveryCancelled.value && !formOpen.value }
+        compose.onNodeWithText("Add remote connection").assertDoesNotExist()
     }
 
     @Test

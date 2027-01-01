@@ -76,6 +76,7 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.bouncycastle.util.encoders.Base64
@@ -862,13 +863,25 @@ private fun AddKeyDialog(
     var candidateEndpoint by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var candidateConfirmed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var discoveryGeneration by remember { mutableStateOf(0) }
+    var discoveryJob by remember { mutableStateOf<Job?>(null) }
+    fun cancelDiscovery() {
+        discoveryGeneration += 1
+        discoveryJob?.cancel()
+        discoveryJob = null
+        discovering = false
+    }
+    val dismissForm = {
+        cancelDiscovery()
+        onDismiss()
+    }
     FullScreenFormDialog(
         title = "Add SSH key",
-        onDismiss = { if (candidateKey == null) onDismiss() },
+        onDismiss = { if (candidateKey == null) dismissForm() },
         actions = {
             FormActionRow(
                 cancelLabel = "Cancel",
-                onCancel = onDismiss,
+                onCancel = dismissForm,
                 primaryLabel = "Generate key",
                 primaryEnabled = unbound || (pin != null && confirmed),
                 onPrimary = {
@@ -911,20 +924,29 @@ private fun AddKeyDialog(
                             } else {
                                 discovering = true
                                 error = null
-                                scope.launch {
+                                val request = ++discoveryGeneration
+                                discoveryJob = scope.launch {
                                     val probedHost = host.trim()
                                     try {
-                                        candidateKey = withContext(Dispatchers.IO) {
+                                        val discovered = withContext(Dispatchers.IO) {
                                             HostKeyDiscovery.discover(probedHost, sshPort)
                                         }
-                                        candidateEndpoint = probedHost to sshPort
-                                        candidateConfirmed = false
+                                        if (request == discoveryGeneration) {
+                                            candidateKey = discovered
+                                            candidateEndpoint = probedHost to sshPort
+                                            candidateConfirmed = false
+                                        }
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (failure: Exception) {
-                                        error = failure.message ?: "Could not discover the SSH host key."
+                                        if (request == discoveryGeneration) {
+                                            error = failure.message ?: "Could not discover the SSH host key."
+                                        }
                                     } finally {
-                                        discovering = false
+                                        if (request == discoveryGeneration) {
+                                            discovering = false
+                                            discoveryJob = null
+                                        }
                                     }
                                 }
                             }
@@ -1106,13 +1128,25 @@ internal fun AddWorkstationDialog(
     var candidateEndpoint by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var candidateConfirmed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var discoveryGeneration by remember { mutableStateOf(0) }
+    var discoveryJob by remember { mutableStateOf<Job?>(null) }
+    fun cancelDiscovery() {
+        discoveryGeneration += 1
+        discoveryJob?.cancel()
+        discoveryJob = null
+        discovering = false
+    }
+    val dismissForm = {
+        cancelDiscovery()
+        onDismiss()
+    }
     FullScreenFormDialog(
         title = "Add remote connection",
-        onDismiss = { if (candidateKey == null) onDismiss() },
+        onDismiss = { if (candidateKey == null) dismissForm() },
         actions = {
             FormActionRow(
                 cancelLabel = "Cancel",
-                onCancel = onDismiss,
+                onCancel = dismissForm,
                 primaryLabel = "Save workstation",
                 primaryEnabled = pin != null && confirmed,
                 onPrimary = {
@@ -1150,17 +1184,26 @@ internal fun AddWorkstationDialog(
                                 val (probeHost, probePort) = parsed.getOrThrow()
                                 discovering = true
                                 error = null
-                                scope.launch {
+                                val request = ++discoveryGeneration
+                                discoveryJob = scope.launch {
                                     try {
-                                        candidateKey = discoverHostKey(probeHost, probePort)
-                                        candidateEndpoint = probeHost to probePort
-                                        candidateConfirmed = false
+                                        val discovered = discoverHostKey(probeHost, probePort)
+                                        if (request == discoveryGeneration) {
+                                            candidateKey = discovered
+                                            candidateEndpoint = probeHost to probePort
+                                            candidateConfirmed = false
+                                        }
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (failure: Exception) {
-                                        error = failure.message ?: "Could not discover the workstation host key."
+                                        if (request == discoveryGeneration) {
+                                            error = failure.message ?: "Could not discover the workstation host key."
+                                        }
                                     } finally {
-                                        discovering = false
+                                        if (request == discoveryGeneration) {
+                                            discovering = false
+                                            discoveryJob = null
+                                        }
                                     }
                                 }
                             }
