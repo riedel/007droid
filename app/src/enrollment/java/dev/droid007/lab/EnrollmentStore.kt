@@ -880,18 +880,20 @@ internal class EnrollmentStore(
                             .getOrDefault(KeyOrigin.LOCAL)
                     val hostBindings =
                         if (item.has("hostBindings")) {
-                            val bindings = item.getJSONArray("hostBindings")
-                            (0 until bindings.length()).map { index ->
-                                bindings.getJSONObject(index).let { binding ->
-                                    KeyDestinationBinding(
-                                        binding.getString("host"),
-                                        binding.getString("username"),
-                                        binding.getString("hostKey"),
-                                    )
+                            runCatching {
+                                val bindings = item.getJSONArray("hostBindings")
+                                (0 until bindings.length()).map { index ->
+                                    bindings.getJSONObject(index).let { binding ->
+                                        KeyDestinationBinding(
+                                            binding.getString("host"),
+                                            binding.getString("username"),
+                                            binding.getString("hostKey"),
+                                        )
+                                    }
                                 }
-                            }
+                            }.getOrElse { legacyBindings(item) }
                         } else {
-                            listOf(KeyDestinationBinding(item.getString("host"), item.getString("username"), item.getString("hostKey")))
+                            legacyBindings(item)
                         }
                     EnrolledKey(
                         id = item.getString("id"),
@@ -918,6 +920,17 @@ internal class EnrollmentStore(
                     }
                 }.filter { it.publicLine.isNotBlank() }
         }.getOrDefault(emptyList())
+
+    private fun legacyBindings(item: JSONObject): List<KeyDestinationBinding> {
+        val host = item.optString("host")
+        val username = item.optString("username")
+        val hostKey = item.optString("hostKey")
+        return if (host.isBlank() && username.isBlank() && hostKey.isBlank()) {
+            emptyList()
+        } else {
+            listOf(KeyDestinationBinding(host, username, hostKey))
+        }
+    }
 
     private fun readStoredKeyIds(): Set<String> =
         runCatching {

@@ -390,7 +390,10 @@ internal fun EnrollmentHome(
         )
     }
     if (addKey) AddKeyDialog(
-        onDismiss = { addKey = false },
+        onDismiss = {
+            addKey = false
+            addKeyForWorkstationId = null
+        },
         onSave = { name, host, user, pin, exportable, unbound ->
             val created =
                 if (unbound) {
