@@ -50,10 +50,12 @@ class EnrollmentStoreTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefsName = "malformed-binding-migration-${UUID.randomUUID()}"
         val store = EnrollmentStore(context, prefsName)
+        val previousProviders = Security.getProviders()
+        val previousBcProvider = previousProviders.firstOrNull { it.name == "BC" }
+        val previousBcPosition = previousProviders.indexOfFirst { it.name == "BC" } + 1
         try {
             store.initializeDebugScreenshotProfiles()
             val key = store.keys.first()
-            val expectedBindings = key.hostBindings
             val preferences = context.getSharedPreferences(prefsName, 0)
             val savedKeys = JSONArray(preferences.getString("keys", "[]"))
             val index = (0 until savedKeys.length()).first { savedKeys.getJSONObject(it).getString("id") == key.id }
@@ -64,17 +66,22 @@ class EnrollmentStoreTest {
             assertEquals(3, reopened.keys.size)
             val recovered = reopened.keys.single { it.id == key.id }
             assertEquals(
-                expectedBindings,
+                listOf(KeyDestinationBinding(key.host, key.username, key.hostKey)),
                 recovered.hostBindings,
             )
         } finally {
-            store.keys.toList().forEach { store.removeKey(it.id) }
-            store.workstations.toList().forEach { store.removeWorkstation(it.id) }
-            context
-                .getSharedPreferences(prefsName, 0)
-                .edit()
-                .clear()
-                .commit()
+            try {
+                store.keys.toList().forEach { store.removeKey(it.id) }
+                store.workstations.toList().forEach { store.removeWorkstation(it.id) }
+                context
+                    .getSharedPreferences(prefsName, 0)
+                    .edit()
+                    .clear()
+                    .commit()
+            } finally {
+                Security.removeProvider("BC")
+                previousBcProvider?.let { Security.insertProviderAt(it, previousBcPosition) }
+            }
         }
     }
 
