@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -858,7 +859,10 @@ private fun AddKeyDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add SSH key") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.imePadding().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Field("Key name", name, { name = it })
                 LabeledCheckboxRow(
                     "No destination bindings (unrestricted)",
@@ -882,7 +886,6 @@ private fun AddKeyDialog(
                         hostKey = it
                         confirmed = false
                     }, minLines = 2)
-                    Text("Blank host or username means wildcard. Host text is a label; the app enforces the pin and any specified username. Paste a trusted host key or discover it below. Discovery does not authenticate the server; verify its fingerprint independently.")
                     OutlinedButton(
                         enabled = !discovering && host.isNotBlank(),
                         onClick = {
@@ -911,9 +914,6 @@ private fun AddKeyDialog(
                             }
                         },
                     ) { Text(if (discovering) "Discovering…" else "Discover host key") }
-                    Text("The destination must use Ed25519.")
-                } else {
-                    Text("No destination pin or name restriction will be stored. Approval will show the actual host-key fingerprint and SSH username received from the SSH session, without claiming a hostname.")
                 }
                 LabeledCheckboxRow(
                     "Exportable software key (encrypted at rest)",
@@ -930,15 +930,25 @@ private fun AddKeyDialog(
                     )
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                FormActionRow(
+                    cancelLabel = "Cancel",
+                    onCancel = onDismiss,
+                    primaryLabel = "Generate key",
+                    primaryEnabled = unbound || (pin != null && confirmed),
+                    onPrimary = {
+                        runCatching { onSave(name, host, username, hostKey, exportable, unbound) }
+                            .onFailure { error = it.message ?: "Invalid key details." }
+                    },
+                )
+                if (unbound) {
+                    Text("No destination pin or name restriction will be stored. Approval will show the actual host-key fingerprint and SSH username received from the SSH session, without claiming a hostname.")
+                } else {
+                    Text("Blank host or username means wildcard. Host text is a label; the app enforces the pin and any specified username. Paste a trusted host key or discover it below. Discovery does not authenticate the server; verify its fingerprint independently.")
+                    Text("The destination must use Ed25519.")
+                }
             }
         },
-        confirmButton = {
-            TextButton(enabled = unbound || (pin != null && confirmed), onClick = {
-                runCatching { onSave(name, host, username, hostKey, exportable, unbound) }
-                    .onFailure { error = it.message ?: "Invalid key details." }
-            }) { Text("Generate key") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = {},
     )
     candidateKey?.let { candidate ->
         val candidatePin = remember(candidate) {
@@ -1085,15 +1095,15 @@ private fun AddWorkstationDialog(onDismiss: () -> Unit, onSave: (String, String,
         onDismissRequest = onDismiss,
         title = { Text("Add remote connection") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.imePadding().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Field("Workstation name", name, { name = it })
                 Field("Hostname or IP:port", endpoint, { endpoint = it })
                 Field("Workstation SSH username", username, { username = it })
                 Field("Remote agent socket path on workstation A (optional)", socket, { socket = it })
-                Text("Leave blank to use a unique socket under /home/<username>/.ssh/agent, following OpenSSH 10.1+’s default agent directory. Adjust it for nonstandard home directories. The parent directory must be private.")
                 Field("Trusted workstation host public key", hostKey, { hostKey = it }, minLines = 2)
-                Text("The remote socket path must be absolute and available to the account that runs ssh from server A. Verify the SHA-256 host fingerprint out of band before connecting.")
-                Text("On A, create a private parent directory (mode 0700), authorize the transport key with restrict,port-forwarding, and enable AllowStreamLocalForwarding remote. Keep 007droid running while the socket is in use; there is no background tunnel service yet. A stale socket is never removed by the app; clear only this profile’s socket after confirming no tunnel owns it. StreamLocalBindUnlink yes is an optional server policy for reconnecting at the reserved path.")
                 pin?.let {
                     Text("Verify this fingerprint out of band: ${it.fingerprint}",
                         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -1104,16 +1114,37 @@ private fun AddWorkstationDialog(onDismiss: () -> Unit, onSave: (String, String,
                     )
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                FormActionRow(
+                    cancelLabel = "Cancel",
+                    onCancel = onDismiss,
+                    primaryLabel = "Save workstation",
+                    primaryEnabled = pin != null && confirmed,
+                    onPrimary = {
+                        runCatching { onSave(name, endpoint, username, socket, hostKey) }
+                            .onFailure { error = it.message ?: "Invalid workstation details." }
+                    },
+                )
+                Text("Leave blank to use a unique socket under /home/<username>/.ssh/agent, following OpenSSH 10.1+’s default agent directory. Adjust it for nonstandard home directories. The parent directory must be private.")
+                Text("The remote socket path must be absolute and available to the account that runs ssh from server A. Verify the SHA-256 host fingerprint out of band before connecting.")
+                Text("On A, create a private parent directory (mode 0700), authorize the transport key with restrict,port-forwarding, and enable AllowStreamLocalForwarding remote. Keep 007droid running while the socket is in use; there is no background tunnel service yet. A stale socket is never removed by the app; clear only this profile’s socket after confirming no tunnel owns it. StreamLocalBindUnlink yes is an optional server policy for reconnecting at the reserved path.")
             }
         },
-        confirmButton = {
-            TextButton(enabled = pin != null && confirmed, onClick = {
-                runCatching { onSave(name, endpoint, username, socket, hostKey) }
-                    .onFailure { error = it.message ?: "Invalid workstation details." }
-            }) { Text("Save workstation") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = {},
     )
+}
+
+@Composable
+private fun FormActionRow(
+    cancelLabel: String,
+    onCancel: () -> Unit,
+    primaryLabel: String,
+    primaryEnabled: Boolean,
+    onPrimary: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = onCancel) { Text(cancelLabel) }
+        TextButton(enabled = primaryEnabled, onClick = onPrimary) { Text(primaryLabel) }
+    }
 }
 
 @Composable

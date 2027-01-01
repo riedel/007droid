@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -77,7 +79,24 @@ class EnrollmentScreenTest {
         compose.onNodeWithText("Destination SSH username (optional)").assertIsDisplayed()
         compose.onNodeWithText("Trusted destination host public key pin").assertIsDisplayed()
         compose.onNodeWithText("No destination bindings (unrestricted)").assertIsDisplayed().assertIsOff()
-        compose.onNodeWithText("Generate key").assertIsDisplayed()
+        compose.onNodeWithText("Generate key").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun keyFormActionsCanBeReachedWhileEditingWithKeyboard() {
+        compose.onNodeWithContentDescription("Add SSH key").performClick()
+        compose.onNodeWithText("Key name").performClick().performTextInput("work key")
+        compose.onNodeWithText("Generate key").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun workstationFormActionsCanBeReachedWhileEditingWithKeyboard() {
+        compose.onNodeWithText("Machines").performClick()
+        compose.onNodeWithContentDescription("Add machine").performClick()
+        compose.onNodeWithText("Workstation name").performClick().performTextInput("build host")
+        compose.onNodeWithText("Save workstation").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performScrollTo().assertIsDisplayed()
     }
 
     @Test
