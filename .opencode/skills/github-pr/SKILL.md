@@ -125,31 +125,47 @@ git push
 - Do not amend or force-push unless rewriting the PR branch was requested or required by a rebase. Use `--force-with-lease`, never plain `--force`.
 - Follow `AGENTS.md`: have an independent reviewer check each commit and address actionable findings before declaring it complete.
 
-## 6. Wait for CI and request another Copilot review
+## 6. Efficient asynchronous review–fix loop
 
-Check the current PR head and checks after pushing:
+Use this loop when the user asks to keep iterating until the PR is clear. Track the exact PR head SHA at every stage; never treat an old review or old CI run as evidence about a newer commit.
 
-```sh
-gh pr view <PR> --repo riedel/007droid --json headRefOid,statusCheckRollup
-gh pr checks <PR> --repo riedel/007droid
-gh run list --repo riedel/007droid --branch <branch> --limit 5
-```
+1. **Arm an event listener instead of polling.** In a background terminal, run:
 
-Wait on the matching run rather than repeatedly polling:
+   ```sh
+   gh event listen \
+     --resource https://github.com/riedel/007droid/pull/<PR> \
+     --event com.github.pull_request.review.submitted.v1
+   ```
 
-```sh
-gh run watch <RUN_ID> --repo riedel/007droid --exit-status
-```
+   This listener exits after its first matching event, and the event has no review details. It can miss events submitted before it starts. Immediately re-read the PR and reviews after starting it; after each event, fetch the PR/reviews/comments and arm it again before the next wait.
 
-- If CI fails, inspect the failing job and logs (`gh run view <RUN_ID> --job <JOB_ID> --log-failed`), reproduce the failure locally when possible, fix it, verify, then push.
-- If CI passes and the user requested another Copilot review, request it:
+2. **Inspect the review on the current head.** Read all review records and inline comments, and inspect unresolved review threads (for example with the GraphQL `reviewThreads` connection). The overview is only a summary: match each inline finding to its commit, current code, replies, and resolution state. Ignore neither a stale comment nor a newly reopened one without checking it.
 
-```sh
-gh pr edit <PR> --repo riedel/007droid --add-reviewer @copilot
-```
+3. **Classify and fix findings independently.** Reproduce or trace actionable findings, make the smallest safe change, and add focused regression coverage. Reply to each actionable inline thread only after its fix is pushed. For false positives, reply with specific code/workflow evidence; resolve or downvote only when appropriate. If a security, product, or scope choice needs a human, stop and ask instead of guessing.
 
-The Copilot request may not appear in the ordinary `reviewRequests` list. A direct request to `POST /repos/riedel/007droid/pulls/<PR>/copilot-code-review` returning HTTP 409 means a request is already pending; do not issue repeated requests.
-- After Copilot responds, inspect the new review and inline threads against the exact head SHA. Continue with the classification and reply workflow above.
+4. **Verify before pushing.** Run the pinned local gates from section 4 and relevant connected tests. If a test fails, reproduce and inspect it; distinguish a real failure from an unrelated or environment-specific blocker. Do not call hosted CI green based only on local results.
+
+5. **Commit, independently review, and push.** Use a focused Conventional Commit, have a separate reviewer inspect the commit, address actionable review findings, then push. After pushing, confirm the PR head SHA changed to the commit you tested.
+
+6. **Watch that head’s pipeline once.** Prefer:
+
+   ```sh
+   gh pr checks <PR> --repo riedel/007droid --watch
+   ```
+
+   Or use `gh run watch <RUN_ID> --repo riedel/007droid --exit-status` for the run associated with the exact pushed head. Do not repeatedly poll. If checks fail, inspect the failed job (`gh run view <RUN_ID> --job <JOB_ID> --log-failed`), reproduce locally when possible, fix, verify, and push before continuing.
+
+7. **Request the next review only after CI passes.** Start/re-arm the event listener, then request the effort level the user asked for. For Lite:
+
+   ```sh
+   gh api --method POST \
+     repos/riedel/007droid/pulls/<PR>/copilot-code-review \
+     -f review_effort=lite
+   ```
+
+   A `409` means a review is already pending; do not send duplicates. The review request may not appear in ordinary `reviewRequests`. After the event, fetch fresh reviews/comments and loop from step 2.
+
+8. **Stop only when resolved.** Confirm the latest review is for the latest pushed head, has no active actionable findings, all relevant threads are addressed, and checks for that head pass. If the user asked for asynchronous work, keep the watcher/task active with event listeners and completion notifications rather than sleeping or polling.
 
 ## 7. Screenshot workflow and permissions
 
