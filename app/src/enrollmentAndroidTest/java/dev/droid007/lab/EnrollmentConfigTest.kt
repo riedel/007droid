@@ -91,6 +91,20 @@ class EnrollmentConfigTest {
     }
 
     @Test
+    fun presentNullDestinationBindingsAreRejectedRatherThanTreatedAsLegacy() {
+        val envelope = JSONObject(EnrollmentConfigCodec.encode(config).toString(Charsets.UTF_8))
+        envelope
+            .getJSONObject("payload")
+            .getJSONArray("keys")
+            .getJSONObject(0)
+            .put("hostBindings", JSONObject.NULL)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            EnrollmentConfigCodec.decode(envelope.toString().toByteArray(Charsets.UTF_8))
+        }
+    }
+
+    @Test
     fun legacyKeyWithBlankHostOrUsernameIsRejectedEvenWhenPinExists() {
         val envelope = JSONObject(EnrollmentConfigCodec.encode(config).toString(Charsets.UTF_8))
         val key = envelope.getJSONObject("payload").getJSONArray("keys").getJSONObject(0)
