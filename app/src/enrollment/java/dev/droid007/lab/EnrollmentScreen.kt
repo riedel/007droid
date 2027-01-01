@@ -877,16 +877,25 @@ private fun AddKeyDialog(
         title = "Add SSH key",
         onDismiss = { if (candidateKey == null) dismissForm() },
         actions = {
-            FormActionRow(
-                cancelLabel = "Cancel",
-                onCancel = dismissForm,
-                primaryLabel = "Generate key",
-                primaryEnabled = unbound || (pin != null && confirmed),
-                onPrimary = {
-                    runCatching { onSave(name, host, username, hostKey, exportable, unbound) }
-                        .onFailure { error = it.message ?: "Invalid key details." }
-                },
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (unbound) {
+                    Text(
+                        "No host or username restriction is stored. Approvals show the SSH session's fingerprint and username; the hostname is unverified.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                FormActionRow(
+                    cancelLabel = "Cancel",
+                    onCancel = dismissForm,
+                    primaryLabel = "Generate key",
+                    primaryEnabled = unbound || (pin != null && confirmed),
+                    onPrimary = {
+                        runCatching { onSave(name, host, username, hostKey, exportable, unbound) }
+                            .onFailure { error = it.message ?: "Invalid key details." }
+                    },
+                )
+            }
         },
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -964,9 +973,7 @@ private fun AddKeyDialog(
                     )
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (unbound) {
-                    Text("No destination pin or name restriction will be stored. Approval will show the actual host-key fingerprint and SSH username received from the SSH session, without claiming a hostname.")
-                } else {
+                if (!unbound) {
                     Text("Blank host or username means wildcard. Host text is a label; the app enforces the pin and any specified username. Paste a trusted host key or discover it below. Discovery does not authenticate the server; verify its fingerprint independently.")
                     Text("The destination must use Ed25519.")
                 }
@@ -1280,23 +1287,25 @@ private fun FullScreenFormDialog(
         }
         Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
             Column(Modifier.fillMaxSize().imePadding()) {
-                Text(
-                    title,
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp)
-                        .semantics { heading() },
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
-                    content()
-                }
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                ) {
-                    Column {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            actions()
+                Column(Modifier.fillMaxSize().testTag("enrollment-form-content")) {
+                    Text(
+                        title,
+                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp)
+                            .semantics { heading() },
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)) {
+                        content()
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        Column {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                                actions()
+                            }
                         }
                     }
                 }

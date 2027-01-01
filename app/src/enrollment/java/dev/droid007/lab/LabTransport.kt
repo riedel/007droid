@@ -22,6 +22,7 @@ import java.io.Closeable
 import java.security.KeyPair
 import java.security.Security
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class LabEndpoint(
     val host: String,
@@ -90,12 +91,16 @@ internal object HostKeyDiscovery {
             val config = DefaultConfig()
             config.setKeyAlgorithms(listOf(KeyAlgorithms.EdDSA25519()))
             val probe = SSHClient(config)
+            val cancellationRequested = AtomicBoolean(false)
             val cancellationHandle =
                 currentCoroutineContext()[Job]?.invokeOnCompletion(
                     onCancelling = true,
                     invokeImmediately = true,
                 ) { cause ->
-                    if (cause is CancellationException) runCatching { probe.close() }
+                    if (cause is CancellationException) {
+                        cancellationRequested.set(true)
+                        runCatching { probe.close() }
+                    }
                 }
             try {
                 probe.connectTimeout = 5_000
@@ -122,7 +127,7 @@ internal object HostKeyDiscovery {
                     checkNotNull(discovered) { "The server did not present a host key." },
                 )
             } catch (failure: Exception) {
-                if (currentCoroutineContext()[Job]?.isCancelled == true) {
+                if (cancellationRequested.get() || currentCoroutineContext()[Job]?.isCancelled == true) {
                     throw CancellationException("Host-key discovery was cancelled").also {
                         it.initCause(failure)
                     }
