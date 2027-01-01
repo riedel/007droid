@@ -74,11 +74,9 @@ import dev.droid007.approval.Panel
 import java.io.ByteArrayOutputStream
 import java.text.DateFormat
 import java.util.Date
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.bouncycastle.util.encoders.Base64
 
 @Composable
@@ -928,9 +926,7 @@ private fun AddKeyDialog(
                                 discoveryJob = scope.launch {
                                     val probedHost = host.trim()
                                     try {
-                                        val discovered = withContext(Dispatchers.IO) {
-                                            HostKeyDiscovery.discover(probedHost, sshPort)
-                                        }
+                                        val discovered = HostKeyDiscovery.discover(probedHost, sshPort)
                                         if (request == discoveryGeneration) {
                                             candidateKey = discovered
                                             candidateEndpoint = probedHost to sshPort
@@ -1112,7 +1108,7 @@ internal fun AddWorkstationDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, String, String, String) -> Unit,
     discoverHostKey: suspend (String, Int) -> String = { host, port ->
-        withContext(Dispatchers.IO) { HostKeyDiscovery.discover(host, port) }
+        HostKeyDiscovery.discover(host, port)
     },
 ) {
     var name by rememberSaveable { mutableStateOf("") }

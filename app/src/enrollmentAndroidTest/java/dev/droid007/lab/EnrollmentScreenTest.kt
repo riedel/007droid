@@ -20,11 +20,19 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.net.ServerSocket
 import java.security.KeyPairGenerator
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class EnrollmentScreenTest {
@@ -213,6 +221,38 @@ class EnrollmentScreenTest {
         compose.waitUntil(5_000) { discoveryCancelled.value && !formOpen.value }
         compose.onNodeWithText("Add remote connection").assertDoesNotExist()
     }
+
+    @Test
+    fun cancellingHostKeyDiscoveryClosesStalledSocket() =
+        runBlocking {
+            ServerSocket(0).use { server ->
+                val connectionAccepted = CountDownLatch(1)
+                val socketClosed = CountDownLatch(1)
+                val serverThread =
+                    Thread {
+                        server.accept().use { client ->
+                            connectionAccepted.countDown()
+                            client.soTimeout = 5_000
+                            runCatching { client.getInputStream().read() }
+                            socketClosed.countDown()
+                        }
+                    }.apply { start() }
+                val discovery: Job =
+                    launch(Dispatchers.IO) {
+                        HostKeyDiscovery.discover("127.0.0.1", server.localPort)
+                    }
+
+                try {
+                    assert(connectionAccepted.await(5, TimeUnit.SECONDS))
+                    discovery.cancelAndJoin()
+                    assert(socketClosed.await(2, TimeUnit.SECONDS))
+                } finally {
+                    discovery.cancel()
+                    server.close()
+                    serverThread.join(2_000)
+                }
+            }
+        }
 
     @Test
     fun keyProtectionChoiceIsOneLabeledToggle() {

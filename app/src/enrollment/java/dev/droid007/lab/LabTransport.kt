@@ -1,6 +1,12 @@
 package dev.droid007.lab
 
 import com.hierynomus.sshj.key.KeyAlgorithms
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
 import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.common.Buffer
@@ -71,45 +77,62 @@ internal class LabTransport : Closeable {
 
 /** Fetches the negotiated SSH host key without authenticating or trusting it for a session. */
 internal object HostKeyDiscovery {
-    fun discover(
+    @OptIn(InternalCoroutinesApi::class)
+    suspend fun discover(
         host: String,
         port: Int,
-    ): String {
-        require(host.isNotBlank()) { "Enter a destination hostname first." }
-        require(port in 1..65535) { "SSH port must be between 1 and 65535." }
-        initializeLabCryptoProvider()
-        var discovered: java.security.PublicKey? = null
-        val config = DefaultConfig()
-        config.setKeyAlgorithms(listOf(KeyAlgorithms.EdDSA25519()))
-        val probe = SSHClient(config)
-        try {
-            probe.connectTimeout = 5_000
-            probe.timeout = 5_000
-            probe.addHostKeyVerifier(
-                object : HostKeyVerifier {
-                    override fun findExistingAlgorithms(
-                        hostname: String,
-                        port: Int,
-                    ): MutableList<String>? = null
+    ): String =
+        withContext(Dispatchers.IO) {
+            require(host.isNotBlank()) { "Enter a destination hostname first." }
+            require(port in 1..65535) { "SSH port must be between 1 and 65535." }
+            initializeLabCryptoProvider()
+            var discovered: java.security.PublicKey? = null
+            val config = DefaultConfig()
+            config.setKeyAlgorithms(listOf(KeyAlgorithms.EdDSA25519()))
+            val probe = SSHClient(config)
+            val cancellationHandle =
+                currentCoroutineContext()[Job]?.invokeOnCompletion(
+                    onCancelling = true,
+                    invokeImmediately = true,
+                ) { cause ->
+                    if (cause is CancellationException) runCatching { probe.close() }
+                }
+            try {
+                probe.connectTimeout = 5_000
+                probe.timeout = 5_000
+                probe.addHostKeyVerifier(
+                    object : HostKeyVerifier {
+                        override fun findExistingAlgorithms(
+                            hostname: String,
+                            port: Int,
+                        ): MutableList<String>? = null
 
-                    override fun verify(
-                        hostname: String,
-                        port: Int,
-                        key: java.security.PublicKey,
-                    ): Boolean {
-                        discovered = key
-                        return true
+                        override fun verify(
+                            hostname: String,
+                            port: Int,
+                            key: java.security.PublicKey,
+                        ): Boolean {
+                            discovered = key
+                            return true
+                        }
+                    },
+                )
+                probe.connect(host.trim(), port)
+                EnrollmentStore.publicKeyLine(
+                    checkNotNull(discovered) { "The server did not present a host key." },
+                )
+            } catch (failure: Exception) {
+                if (currentCoroutineContext()[Job]?.isCancelled == true) {
+                    throw CancellationException("Host-key discovery was cancelled").also {
+                        it.initCause(failure)
                     }
-                },
-            )
-            probe.connect(host.trim(), port)
-            return EnrollmentStore.publicKeyLine(
-                checkNotNull(discovered) { "The server did not present a host key." },
-            )
-        } finally {
-            probe.close()
+                }
+                throw failure
+            } finally {
+                cancellationHandle?.dispose()
+                probe.close()
+            }
         }
-    }
 }
 
 // API 33's platform provider named BC does not supply X25519. Keep the bundled provider installed.
