@@ -549,7 +549,7 @@ internal class EnrollmentController(
                 requestId,
                 action.comment.ifBlank { "Remote key ${fingerprint.takeLast(8)}" },
                 fingerprint,
-                target.identity.copy(fingerprint = action.destinationFingerprint),
+                target.identity.copy(fingerprint = fingerprint(action.destinationHostKey)),
                 workstation.name,
             )
         val installed =
@@ -587,7 +587,11 @@ internal class EnrollmentController(
                         .trim()
                         .take(120)
                         .ifBlank { "Remote key ${fingerprint.takeLast(8)}" }
-                store.createRemoteAddedKey(cleanName, target.hostBindings, action.pair)
+                store.createRemoteAddedKey(
+                    cleanName,
+                    target.bindingsForLiveHost(action.destinationHostKey),
+                    action.pair,
+                )
                 withContext(Dispatchers.Main.immediate) {
                     keys = store.keys
                     updateStatus(
