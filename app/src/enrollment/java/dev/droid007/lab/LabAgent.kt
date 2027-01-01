@@ -61,6 +61,15 @@ internal data class LabTarget(
             }
     val hostKey: ByteArray get() = destinations.firstOrNull()?.hostKey ?: byteArrayOf()
 
+    fun bindingsForLiveHost(hostKey: ByteArray): List<KeyDestinationBinding> =
+        if (hostBindings.isEmpty()) {
+            listOf(KeyDestinationBinding("", "", Base64.toBase64String(hostKey)))
+        } else {
+            hostBindings
+                .filter { Base64.decode(it.hostKey).contentEquals(hostKey) }
+                .also { require(it.isNotEmpty()) { "The live host key is not enrolled for this profile." } }
+        }
+
     constructor(identity: VerifiedIdentity, hostKey: ByteArray, hopKey: ByteArray?, hopFingerprint: String?) :
         this(
             identity.keyName.orEmpty(),
@@ -103,7 +112,7 @@ internal sealed interface AgentAction {
     data class AddIdentity(
         val pair: KeyPair,
         val comment: String,
-        val destinationFingerprint: String,
+        val destinationHostKey: ByteArray,
     ) : AgentAction
 }
 
@@ -166,7 +175,7 @@ internal class LabAgent(
                 )
             val private = KeyFactory.getInstance("EC").generatePrivate(ECPrivateKeySpec(scalar, parameters))
             check(KeyType.fromKey(public) == KeyType.ECDSA256 && matches(public, private))
-            AgentAction.AddIdentity(KeyPair(public, private), comment, labFingerprint(destinationHostKey))
+            AgentAction.AddIdentity(KeyPair(public, private), comment, destinationHostKey)
         }.getOrElse { AgentAction.Reply(agentFailure) }
 
     private fun matches(

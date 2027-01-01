@@ -194,7 +194,12 @@ class LabAgentTest {
                     .withoutPadding()
                     .encodeToString(it)
             },
-            added.destinationFingerprint,
+            hostFingerprint(added.destinationHostKey) {
+                java.util.Base64
+                    .getEncoder()
+                    .withoutPadding()
+                    .encodeToString(it)
+            },
         )
         assertReply(5, agent.accept(byteArrayOf(25)))
     }
@@ -214,7 +219,66 @@ class LabAgentTest {
                     .withoutPadding()
                     .encodeToString(it)
             },
-            added.destinationFingerprint,
+            hostFingerprint(added.destinationHostKey) {
+                java.util.Base64
+                    .getEncoder()
+                    .withoutPadding()
+                    .encodeToString(it)
+            },
+        )
+    }
+
+    @Test
+    fun importedRemoteKeyRetainsOnlyBindingsForLiveHostKey() {
+        val otherHost = hostKey()
+        val bindings =
+            listOf(
+                KeyDestinationBinding(
+                    "alpha.example",
+                    "alice",
+                    java.util.Base64
+                        .getEncoder()
+                        .encodeToString(blob(host)),
+                ),
+                KeyDestinationBinding(
+                    "alias.example",
+                    "carol",
+                    java.util.Base64
+                        .getEncoder()
+                        .encodeToString(blob(host)),
+                ),
+                KeyDestinationBinding(
+                    "beta.example",
+                    "bob",
+                    java.util.Base64
+                        .getEncoder()
+                        .encodeToString(blob(otherHost)),
+                ),
+            )
+        val multiTarget = LabTarget("multi", bindings, emptyList(), null, null)
+
+        assertEquals(bindings.take(2), multiTarget.bindingsForLiveHost(blob(host)))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            multiTarget.bindingsForLiveHost(blob(hostKey()))
+        }
+    }
+
+    @Test
+    fun unrestrictedRemoteKeyImportPinsTheLiveHostKey() {
+        val unrestricted = LabTarget("any", emptyList(), emptyList(), null, null)
+        val liveHostBlob = blob(host)
+
+        assertEquals(
+            listOf(
+                KeyDestinationBinding(
+                    "",
+                    "",
+                    java.util.Base64
+                        .getEncoder()
+                        .encodeToString(liveHostBlob),
+                ),
+            ),
+            unrestricted.bindingsForLiveHost(liveHostBlob),
         )
     }
 
