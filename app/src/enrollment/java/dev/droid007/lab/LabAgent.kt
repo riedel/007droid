@@ -303,7 +303,16 @@ internal class LabAgent(
         signature: ByteArray,
     ): Boolean =
         runCatching {
-            val key = Buffer.PlainBuffer(host).readPublicKey()
+            val hostBuffer = Buffer.PlainBuffer(host)
+            val key = hostBuffer.readPublicKey()
+            check(hostBuffer.available() == 0)
+            check(
+                Buffer
+                    .PlainBuffer()
+                    .putPublicKey(key)
+                    .compactData
+                    .contentEquals(host),
+            )
             check(KeyType.fromKey(key) == KeyType.ED25519)
             SignatureEdDSA.Factory().create().run {
                 initVerify(key)
