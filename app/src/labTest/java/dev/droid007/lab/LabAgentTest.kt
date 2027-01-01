@@ -139,6 +139,13 @@ class LabAgentTest {
     }
 
     @Test
+    fun unrestrictedBindRejectsNonCanonicalHostKeyBlob() {
+        val anyAgent = LabAgent(signer, LabTarget("Unbound key", emptyList(), emptyList(), null, null), reserveSession = { true })
+        val liveHost = hostKey()
+        assertReply(28, anyAgent.accept(bind(liveHost, session, hostBlob = blob(liveHost) + byteArrayOf(0))))
+    }
+
+    @Test
     fun blankRemoteSocketUsesAUniqueOpenSshAgentDirectoryPath() {
         val workstation =
             EnrolledWorkstation(
@@ -357,6 +364,7 @@ class LabAgentTest {
         id: ByteArray,
         forwarding: Boolean = false,
         signedBy: KeyPair = key,
+        hostBlob: ByteArray = blob(key),
     ): ByteArray {
         val signature = SignatureEdDSA.Factory().create()
         signature.initSign(signedBy.private)
@@ -365,7 +373,7 @@ class LabAgentTest {
             .PlainBuffer()
             .putByte(27)
             .putString("session-bind@openssh.com")
-            .putString(blob(key))
+            .putString(hostBlob)
             .putString(id)
             .putSignature("ssh-ed25519", signature.encode(signature.sign()))
             .putBoolean(forwarding)
