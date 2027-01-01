@@ -86,6 +86,49 @@ class EnrollmentStoreTest {
     }
 
     @Test
+    fun invalidPersistedHostKeyBindingRejectsOnlyItsProfile() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "invalid-binding-profile-${UUID.randomUUID()}"
+        val store = EnrollmentStore(context, prefsName)
+        val previousProviders = Security.getProviders()
+        val previousBcProvider = previousProviders.firstOrNull { it.name == "BC" }
+        val previousBcPosition = previousProviders.indexOfFirst { it.name == "BC" } + 1
+        try {
+            store.initializeDebugScreenshotProfiles()
+            val savedKeys = JSONArray(context.getSharedPreferences(prefsName, 0).getString("keys", "[]"))
+            val rejectedId = savedKeys.getJSONObject(0).getString("id")
+            savedKeys
+                .getJSONObject(0)
+                .getJSONArray("hostBindings")
+                .getJSONObject(0)
+                .put("hostKey", "not-base64!")
+            context
+                .getSharedPreferences(prefsName, 0)
+                .edit()
+                .putString("keys", savedKeys.toString())
+                .commit()
+
+            val reopened = EnrollmentStore(context, prefsName)
+            assertEquals(2, reopened.keys.size)
+            assertFalse(reopened.keys.any { it.id == rejectedId })
+            assertTrue(reopened.hasUnavailableKeyProfiles)
+        } finally {
+            try {
+                store.keys.toList().forEach { store.removeKey(it.id) }
+                store.workstations.toList().forEach { store.removeWorkstation(it.id) }
+                context
+                    .getSharedPreferences(prefsName, 0)
+                    .edit()
+                    .clear()
+                    .commit()
+            } finally {
+                Security.removeProvider("BC")
+                previousBcProvider?.let { Security.insertProviderAt(it, previousBcPosition) }
+            }
+        }
+    }
+
+    @Test
     fun screenshotFixtureInstallsBundledProviderAndCanBeReusedWhileUntouched() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefsName = "screenshot-provider-test-${UUID.randomUUID()}"
@@ -133,7 +176,10 @@ class EnrollmentStoreTest {
             store.initializeDebugScreenshotProfiles()
             val preferences = context.getSharedPreferences(prefsName, 0)
             val keys = JSONArray(preferences.getString("keys", "[]"))
-            keys.getJSONObject(0).put("hostKey", "changed-host-key-pin")
+            keys.getJSONObject(0).apply {
+                put("hostKey", "changed-host-key-pin")
+                getJSONArray("hostBindings").getJSONObject(0).put("hostKey", "changed-host-key-pin")
+            }
             preferences.edit().putString("keys", keys.toString()).commit()
             val changedStore = EnrollmentStore(context, prefsName)
 
@@ -141,7 +187,8 @@ class EnrollmentStoreTest {
                 changedStore.initializeDebugScreenshotProfiles()
                 fail("Expected modified fixture key material to be rejected.")
             } catch (_: IllegalArgumentException) {
-                assertEquals(3, changedStore.keys.size)
+                assertEquals(2, changedStore.keys.size)
+                assertTrue(changedStore.hasUnavailableKeyProfiles)
             }
         } finally {
             store.keys.toList().forEach { store.removeKey(it.id) }
