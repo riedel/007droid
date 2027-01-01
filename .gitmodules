@@ -1,0 +1,3 @@
+[submodule ".agents/skills/android-dev-kit"]
+	path = .agents/skills/android-dev-kit
+	url = https://github.com/riedel/devenv-android.git

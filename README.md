@@ -70,7 +70,15 @@ The project is licensed under the [MIT License](LICENSE). Contributors make no c
 
 ## Development environment
 
-Run these commands from the repository root on x86_64 Linux with Nix and devenv. The pinned `android-nixpkgs` SDK avoids the default backend’s 32-bit Nix build dependency. The shell puts `adb`, `aapt`, and the other pinned build tools on `PATH`. Nix supplies the license files with the read-only SDK; to add components, update `devenv.nix` rather than running `sdkmanager` against the store. Gradle writes to `.gradle-user-home/` in the checkout.
+The shared Android environment and portable agent skills are pinned as the [`devenv-android` submodule](https://github.com/riedel/devenv-android) at `.agents/skills/android-dev-kit`. **After a fresh clone, pull it before using the build/deploy commands**:
+
+```sh
+git clone --recurse-submodules https://github.com/riedel/007droid.git
+# For an existing clone:
+git submodule update --init --recursive
+```
+
+Run commands from the repository root on x86_64 Linux with Nix and devenv. The consumer's `devenv.yaml` and `devenv.lock` pin the SDK/toolchain inputs. The shell puts `adb`, `aapt`, and other pinned tools on `PATH`; Gradle writes to `.gradle-user-home/` in the checkout. App-specific package, launcher activity, build task, and APK path live in `config/android-app.env`; the reusable module and scripts live in the submodule.
 
 Entering the devenv shell installs the configured pre-commit hook. Kotlin changes are checked with Spotless/ktlint before commit; apply fixes with `devenv --no-tui shell -- ./gradlew spotlessApply`.
 
@@ -126,12 +134,14 @@ waydroid-shot
 For a native phone-sized screenshot of the foreground debug app, run this inside that shell:
 
 ```sh
-bash scripts/waydroid-phone.sh primary waydroid-shot
+bash .agents/skills/android-dev-kit/scripts/waydroid-phone.sh primary waydroid-shot
 ```
 
 `primary` uses 1080 × 2400 at 440 dpi. `short`, `large` and `largest` use 1080 × 2100 at 480 dpi with 1×, 1.5× and 2× text respectively. The wrapper temporarily changes the entire guest display for the duration of the command. It requires a guest without display overrides or an explicit font scale, then restores and checks those settings on exit. Use it exclusively, with permission, and avoid interrupting ADB.
 
 `waydroid-check` requires authorized ADB and a booted guest. `waydroid-shot` prints a local PNG path under `screenshots/`. If you started a disposable session for this loop, stop it with `waydroid session stop` before closing Weston.
+
+The shared Waydroid workflow reads app-specific package, launcher activity, display name, and APK path from `config/android-app.env`. Override individual values with `ANDROID_APP_*` environment variables, or set `ANDROID_APP_CONFIG` to another trusted env file.
 
 To regenerate the screenshots used in this README, with the primary phone profile and Light color scheme:
 
@@ -139,7 +149,7 @@ To regenerate the screenshots used in this README, with the primary phone profil
 devenv --no-tui --profile waydroid shell -- bash scripts/readme-screenshots.sh
 ```
 
-The script builds and installs the regular debug APK, initializes synthetic software-key profiles through a debug-only action, selects Light in the app’s overflow menu, and captures Keys, Machines, and Activity to `docs/screenshots/readme-{keys,machines,activity}.png`. Demo credentials are generated for each run and never enter source control or the release APK. It uses `scripts/waydroid-phone.sh primary`, which restores and verifies the guest display settings afterward.
+The script builds and installs the regular debug APK, initializes synthetic software-key profiles through a debug-only action, selects Light in the app’s overflow menu, and captures Keys, Machines, and Activity to `docs/screenshots/readme-{keys,machines,activity}.png`. Demo credentials are generated for each run and never enter source control or the release APK. It uses the submodule's `waydroid-phone.sh primary`, which restores and verifies the guest display settings afterward.
 
 For live Compose edits, reuse the running guest from the opt-in HotSwan shell:
 
@@ -159,7 +169,7 @@ hotswan-waydroid watch
 For the optional Mobium MCP server, build the patched v0.2.0 binary from the repository root with Go 1.25+ and Git:
 
 ```sh
-nix develop 'https://nixomatic.com/?p=go,git' --accept-flake-config --command bash scripts/build-mobium-waydroid.sh
+nix develop 'https://nixomatic.com/?p=go,git' --accept-flake-config --command bash .agents/skills/android-dev-kit/scripts/build-mobium-waydroid.sh
 ```
 
 Or build with Docker:
@@ -167,7 +177,7 @@ Or build with Docker:
 ```sh
 docker run --rm -v nix-store:/nix -v "$PWD:/workspace" -w /workspace nixos/nix nix \
   --extra-experimental-features 'nix-command flakes' develop 'https://nixomatic.com/?p=go,git' \
-  --accept-flake-config --command bash scripts/build-mobium-waydroid.sh
+  --accept-flake-config --command bash .agents/skills/android-dev-kit/scripts/build-mobium-waydroid.sh
 ```
 
 Use `./build/mobium mcp --device SERIAL` with the serial from `waydroid-check`. Focus an editable field before `app_keyboard`. For `app_speech`:
@@ -196,7 +206,7 @@ The debug APK is the same app used for ordinary enrollment and disposable lab re
 devenv --no-tui shell -- ./gradlew :app:assembleDebug
 ```
 
-The APK is `app/build/outputs/apk/debug/app-debug.apk` (`de.tillr.droid007`). Install it with `adb install -r` and launch **007droid**. This build requires network access. The Android target (for example Waydroid) must be able to SSH to server A. The fixture-only `LabActivity` and screenshot-profile initializer are debug-only; the lab activity is not a launcher and requires Android's `DUMP` permission.
+The normal debug APK is `app/build/outputs/apk/debug/app-debug.apk`; its app-specific deployment settings are in `config/android-app.env`. This build requires network access. The Android target (for example Waydroid) must be able to SSH to server A. The fixture-only `LabActivity` and screenshot-profile initializer are debug-only; the lab activity is not a launcher and requires Android's `DUMP` permission.
 
 The fixed bottom bar separates **Keys**, **Machines**, and **Activity**. Import and export are global actions in the top-right three-dot menu. **Export config** writes version-1 JSON with labels, endpoints, host pins, and allowlists. Password protection uses PBKDF2-HMAC-SHA256 and AES-256-GCM. **Import config** asks you to verify every host fingerprint, creates fresh Android Keystore keys, restores software keys only from a password-protected bundle, and remaps allowlists. Keystore aliases and private keys never leave the device. Software private keys are encrypted at rest with an Android Keystore wrapping key; password-protected export is an explicit choice.
 

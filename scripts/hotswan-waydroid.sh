@@ -18,7 +18,7 @@ esac
 shift
 
 unset ADB_SERVER_SOCKET ANDROID_ADB_SERVER_ADDRESS ANDROID_ADB_SERVER_PORT
-serial=$(007droid-waydroid check)
+serial=$(android-waydroid check)
 export ANDROID_SERIAL="$serial"
 
 app=de.tillr.droid007.hotswan
