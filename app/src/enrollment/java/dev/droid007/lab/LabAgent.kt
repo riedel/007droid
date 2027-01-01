@@ -103,6 +103,7 @@ internal sealed interface AgentAction {
     data class AddIdentity(
         val pair: KeyPair,
         val comment: String,
+        val destinationFingerprint: String,
     ) : AgentAction
 }
 
@@ -135,6 +136,7 @@ internal class LabAgent(
 
     private fun addIdentity(message: Buffer.PlainBuffer): AgentAction =
         runCatching {
+            val destinationHostKey = checkNotNull(boundHostKey) { "SSH agent session is not bound to a destination." }
             require(message.readString() == P256 && message.readString() == "nistp256") {
                 "Only ECDSA P-256 remote key additions are supported."
             }
@@ -164,7 +166,7 @@ internal class LabAgent(
                 )
             val private = KeyFactory.getInstance("EC").generatePrivate(ECPrivateKeySpec(scalar, parameters))
             check(KeyType.fromKey(public) == KeyType.ECDSA256 && matches(public, private))
-            AgentAction.AddIdentity(KeyPair(public, private), comment)
+            AgentAction.AddIdentity(KeyPair(public, private), comment, labFingerprint(destinationHostKey))
         }.getOrElse { AgentAction.Reply(agentFailure) }
 
     private fun matches(

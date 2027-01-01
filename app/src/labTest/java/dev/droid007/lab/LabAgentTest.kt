@@ -174,23 +174,56 @@ class LabAgentTest {
 
     @Test
     fun acceptsOnlyValidUnconstrainedP256RemoteSshAddRequests() {
+        assertReply(5, agent.accept(addIdentityRequest()))
+        assertReply(6, agent.accept(bind(host, session)))
+
+        val added = agent.accept(addIdentityRequest()) as AgentAction.AddIdentity
+        assertArrayEquals(blob(signer), blob(added.pair))
+        assertEquals("fixture remote key", added.comment)
+        assertEquals(
+            hostFingerprint(target.hostKey) {
+                java.util.Base64
+                    .getEncoder()
+                    .withoutPadding()
+                    .encodeToString(it)
+            },
+            added.destinationFingerprint,
+        )
+        assertReply(5, agent.accept(byteArrayOf(25)))
+    }
+
+    @Test
+    fun sshAddCarriesTheLiveFingerprintForAnUnrestrictedProfile() {
+        val anyAgent = LabAgent(signer, LabTarget("Unbound key", emptyList(), emptyList(), null, null), reserveSession = { true })
+        val liveHost = hostKey()
+        val liveHostBlob = blob(liveHost)
+        assertReply(6, anyAgent.accept(bind(liveHost, session)))
+
+        val added = anyAgent.accept(addIdentityRequest()) as AgentAction.AddIdentity
+        assertEquals(
+            hostFingerprint(liveHostBlob) {
+                java.util.Base64
+                    .getEncoder()
+                    .withoutPadding()
+                    .encodeToString(it)
+            },
+            added.destinationFingerprint,
+        )
+    }
+
+    private fun addIdentityRequest(comment: String = "fixture remote key"): ByteArray {
         val public = signer.public as ECPublicKey
         val private = signer.private as ECPrivateKey
         val point = byteArrayOf(4) + fixed(public.w.affineX) + fixed(public.w.affineY)
-        val request =
-            Buffer
-                .PlainBuffer()
-                .putByte(17)
-                .putString("ecdsa-sha2-nistp256")
-                .putString("nistp256")
-                .putString(point)
-                .putMPInt(private.s)
-                .putString("fixture remote key")
-                .compactData
-        val added = agent.accept(request) as AgentAction.AddIdentity
-        assertArrayEquals(blob(signer), blob(added.pair))
-        assertEquals("fixture remote key", added.comment)
-        assertReply(5, agent.accept(byteArrayOf(25)))
+        return Buffer
+            .PlainBuffer()
+            .putByte(17)
+            .putString("ecdsa-sha2-nistp256")
+            .putString("nistp256")
+            .putString(point)
+            .putMPInt(private.s)
+            .putString(comment)
+            .compactData
     }
 
     @Test
