@@ -81,7 +81,7 @@ devenv --no-tui shell -- ./gradlew :app:testDebugUnitTest :app:assembleDebug
 
 The normal debug pins are JDK 17, Gradle 9.3.1, Android Gradle Plugin 9.1.1, Compose compiler 2.3.21, Compose BOM 2025.05.00, and Android API 36 with build tools 36.0.0. Gradle plugin and library versions live in `gradle/libs.versions.toml`. For an APK without tests, run `devenv shell -- build-debug`; it writes `app/build/outputs/apk/debug/app-debug.apk`. Neither command needs a running Android target. The legacy emulator and system image are available via `devenv --profile avd shell -- avd-start` and aren't part of the Waydroid workflow.
 
-The Android Nix module keeps `ANDROID_USER_HOME` in each worktree, so its default debug keystore can differ between checkouts. For stable app updates across worktrees, create `~/.android/007droid-debug.keystore` once; Gradle uses it when present and otherwise keeps the default behavior. This is a local debug-only signing key and must not be committed:
+If `~/.android/007droid-debug.keystore` exists, Gradle uses it for debug signing; otherwise, Gradle uses the Android Gradle Plugin's default debug keystore, whose location follows Android user-home configuration. For stable app updates across worktrees, create `~/.android/007droid-debug.keystore` once. This is a local debug-only signing key and must not be committed:
 
 ```sh
 install -d -m 700 "$HOME/.android"
@@ -94,6 +94,8 @@ install -d -m 700 "$HOME/.android"
     -dname "CN=Android Debug,O=Android,C=US"
 )
 ```
+
+If you already have a debug build installed and want to keep updating it, copy the exact debug keystore that signed that build to `~/.android/007droid-debug.keystore` before building; do not generate a different key for that install. Find the keystore used by the original checkout rather than assuming it is under `$ANDROID_USER_HOME`. Android rejects an update signed with a different key. Alternatively, uninstall the existing app before switching keys, but uninstalling removes the app's local data.
 
 ### Waydroid and HotSwan
 
