@@ -45,11 +45,11 @@ The facilitator restored ERROR logging and ended the reader session. A device ch
 
 ## Recording
 
-Use the [setup instructions](accessibility-walkthrough.md). On a disposable guest with TalkBack verbose logging temporarily enabled, the facilitator runs `SESSION=trial1 bash scripts/speech-only.sh SERIAL demo` (or `enrollment`) and verifies `app_current`. Use a new session name for each task. The participant runs the following once per action, replacing the comment and key:
+Use the [setup instructions](accessibility-walkthrough.md). On a disposable guest with TalkBack verbose logging temporarily enabled, the facilitator runs `SESSION=trial1 bash .agents/skills/android-dev-kit/scripts/speech-only.sh SERIAL launch` (set `ANDROID_APP_PACKAGE` for a different configured variant) and verifies `app_current`. Use a new session name for each task. The participant runs the following once per action, replacing the comment and key:
 
 ```sh
-SESSION=trial1 COMMENT='I heard the account name.' bash scripts/speech-only.sh SERIAL tab
-SESSION=trial1 COMMENT='I cannot tell which item is selected.' bash scripts/speech-only.sh SERIAL stop
+SESSION=trial1 COMMENT='I heard the account name.' bash .agents/skills/android-dev-kit/scripts/speech-only.sh SERIAL tab
+SESSION=trial1 COMMENT='I cannot tell which item is selected.' bash .agents/skills/android-dev-kit/scripts/speech-only.sh SERIAL stop
 ```
 
 `build/speech/trial1/transcript.txt` records device timestamps, actions, captured TalkBack speech and participant comments. The timestamp precedes the action. Additional speech belongs to the interval between observations. A comment describes the last output available to the participant; delayed speech printed alongside it may arrive too late to inform that comment. Silence means no new speech was captured in the observation window. If new speech arrives before a key is pressed, the recorder withholds the key and prints `[withheld KEY: review new speech first]`; the key did not run. The cursor advances only after the transcript write succeeds.

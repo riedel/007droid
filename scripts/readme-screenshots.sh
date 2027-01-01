@@ -11,7 +11,7 @@ fixture_activity="$package/dev.droid007.DebugFixtureInitializer"
 
 if [[ "${1:-}" != capture ]]; then
     ./gradlew :app:assembleDebug
-    bash scripts/waydroid-phone.sh primary bash scripts/readme-screenshots.sh capture
+    bash .agents/skills/android-dev-kit/scripts/waydroid-phone.sh primary bash scripts/readme-screenshots.sh capture
     exit
 fi
 
