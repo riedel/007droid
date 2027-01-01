@@ -870,45 +870,47 @@ internal class EnrollmentStore(
         runCatching {
             val array = JSONArray(preferences.getString("keys", "[]"))
             (0 until array.length())
-                .map { i ->
-                    val item = array.getJSONObject(i)
-                    val storage =
-                        runCatching { KeyStorage.valueOf(item.optString("storage", KeyStorage.KEYSTORE.name)) }
-                            .getOrDefault(KeyStorage.KEYSTORE)
-                    val origin =
-                        runCatching { KeyOrigin.valueOf(item.optString("origin", KeyOrigin.LOCAL.name)) }
-                            .getOrDefault(KeyOrigin.LOCAL)
-                    val hostBindings =
-                        if (item.has("hostBindings")) {
-                            runCatching {
-                                val bindings = item.getJSONArray("hostBindings")
-                                (0 until bindings.length()).map { index ->
-                                    bindings.getJSONObject(index).let { binding ->
-                                        KeyDestinationBinding(
-                                            binding.getString("host"),
-                                            binding.getString("username"),
-                                            binding.getString("hostKey"),
-                                        )
+                .mapNotNull { i ->
+                    runCatching {
+                        val item = array.getJSONObject(i)
+                        val storage =
+                            runCatching { KeyStorage.valueOf(item.optString("storage", KeyStorage.KEYSTORE.name)) }
+                                .getOrDefault(KeyStorage.KEYSTORE)
+                        val origin =
+                            runCatching { KeyOrigin.valueOf(item.optString("origin", KeyOrigin.LOCAL.name)) }
+                                .getOrDefault(KeyOrigin.LOCAL)
+                        val hostBindings =
+                            if (item.has("hostBindings")) {
+                                runCatching {
+                                    val bindings = item.getJSONArray("hostBindings")
+                                    (0 until bindings.length()).map { index ->
+                                        bindings.getJSONObject(index).let { binding ->
+                                            KeyDestinationBinding(
+                                                binding.getString("host"),
+                                                binding.getString("username"),
+                                                binding.getString("hostKey"),
+                                            )
+                                        }
                                     }
-                                }
-                            }.getOrElse { legacyBindings(item) }
-                        } else {
-                            legacyBindings(item)
-                        }
-                    EnrolledKey(
-                        id = item.getString("id"),
-                        name = item.getString("name"),
-                        host = hostBindings.firstOrNull()?.host.orEmpty(),
-                        username = hostBindings.firstOrNull()?.username.orEmpty(),
-                        hostKey = hostBindings.firstOrNull()?.hostKey.orEmpty(),
-                        alias = item.optString("alias").takeIf(String::isNotBlank),
-                        publicLine = item.optString("publicLine"),
-                        storage = storage,
-                        origin = origin,
-                        wrappedPrivateKey = item.optString("wrappedPrivateKey").takeIf(String::isNotBlank),
-                        wrapIv = item.optString("wrapIv").takeIf(String::isNotBlank),
-                        hostBindings = hostBindings,
-                    )
+                                }.getOrElse { legacyBindings(item) }
+                            } else {
+                                legacyBindings(item)
+                            }
+                        EnrolledKey(
+                            id = item.getString("id"),
+                            name = item.getString("name"),
+                            host = hostBindings.firstOrNull()?.host.orEmpty(),
+                            username = hostBindings.firstOrNull()?.username.orEmpty(),
+                            hostKey = hostBindings.firstOrNull()?.hostKey.orEmpty(),
+                            alias = item.optString("alias").takeIf(String::isNotBlank),
+                            publicLine = item.optString("publicLine"),
+                            storage = storage,
+                            origin = origin,
+                            wrappedPrivateKey = item.optString("wrappedPrivateKey").takeIf(String::isNotBlank),
+                            wrapIv = item.optString("wrapIv").takeIf(String::isNotBlank),
+                            hostBindings = hostBindings,
+                        ).also { key -> validateKeyBindings(key.name, key.hostBindings) }
+                    }.getOrNull()
                 }.map { key ->
                     if (key.storage == KeyStorage.KEYSTORE) {
                         key.alias?.let { alias ->

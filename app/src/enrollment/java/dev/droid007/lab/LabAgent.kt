@@ -5,6 +5,7 @@ import dev.droid007.approval.VerifiedIdentity
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.KeyType
 import net.schmizz.sshj.signature.SignatureECDSA
+import org.bouncycastle.util.encoders.Base64
 import java.math.BigInteger
 import java.security.AlgorithmParameters
 import java.security.KeyFactory
@@ -67,9 +68,7 @@ internal data class LabTarget(
                 KeyDestinationBinding(
                     identity.host,
                     identity.username,
-                    java.util.Base64
-                        .getEncoder()
-                        .encodeToString(hostKey),
+                    Base64.toBase64String(hostKey),
                 ),
             ),
             listOf(LabDestination(identity.host, identity.username, hostKey)),
@@ -314,13 +313,11 @@ internal class LabAgent(
 
 private fun labFingerprint(hostKey: ByteArray): String =
     "SHA256:" +
-        java.util.Base64
-            .getEncoder()
-            .withoutPadding()
-            .encodeToString(
+        Base64
+            .toBase64String(
                 java.security.MessageDigest
                     .getInstance("SHA-256")
                     .digest(hostKey),
-            )
+            ).trimEnd('=')
 
 private const val P256 = "ecdsa-sha2-nistp256"

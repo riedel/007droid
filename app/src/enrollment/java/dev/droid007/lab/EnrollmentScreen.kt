@@ -70,7 +70,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Base64
+import org.bouncycastle.util.encoders.Base64
 
 @Composable
 internal fun EnrollmentHome(
@@ -1058,7 +1058,7 @@ private fun KeyBindingsDialog(
             TextButton(
                 enabled = adding && pin != null && confirmed,
                 onClick = {
-                    val binding = KeyDestinationBinding(host.trim(), username.trim(), Base64.getEncoder().encodeToString(pin!!.blob))
+                    val binding = KeyDestinationBinding(host.trim(), username.trim(), Base64.toBase64String(pin!!.blob))
                     runCatching { onUpdate(key.hostBindings + binding) }
                         .onSuccess { onDismiss() }
                         .onFailure { error = it.message ?: "Invalid destination binding." }
