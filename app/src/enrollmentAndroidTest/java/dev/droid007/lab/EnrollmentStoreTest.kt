@@ -46,6 +46,36 @@ class EnrollmentStoreTest {
     }
 
     @Test
+    fun malformedHostBindingsPreserveKeyProfileUsingLegacyPinFields() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "malformed-binding-migration-${UUID.randomUUID()}"
+        val store = EnrollmentStore(context, prefsName)
+        try {
+            val hostPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+            val pin = EnrollmentStore.parseHostKey(EnrollmentStore.publicKeyLine(hostPair.public))
+            val key = store.createKey("Recoverable", "git.example", "git", pin)
+            val preferences = context.getSharedPreferences(prefsName, 0)
+            val savedKeys = JSONArray(preferences.getString("keys", "[]"))
+            savedKeys.getJSONObject(0).put("hostBindings", "malformed")
+            preferences.edit().putString("keys", savedKeys.toString()).commit()
+
+            val reopened = EnrollmentStore(context, prefsName)
+            assertEquals(key.id, reopened.keys.single().id)
+            assertEquals(
+                listOf(KeyDestinationBinding("git.example", "git", key.hostKey)),
+                reopened.keys.single().hostBindings,
+            )
+        } finally {
+            store.keys.toList().forEach { store.removeKey(it.id) }
+            context
+                .getSharedPreferences(prefsName, 0)
+                .edit()
+                .clear()
+                .commit()
+        }
+    }
+
+    @Test
     fun screenshotFixtureInstallsBundledProviderAndCanBeReusedWhileUntouched() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefsName = "screenshot-provider-test-${UUID.randomUUID()}"
