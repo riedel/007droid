@@ -189,7 +189,10 @@ internal object EnrollmentConfigCodec {
             (0 until keysArray.length()).map { index ->
                 val item = keysArray.getJSONObject(index)
                 val hostBindings =
-                    if (item.has("hostBindings") && !item.isNull("hostBindings")) {
+                    if (item.has("hostBindings")) {
+                        require(!item.isNull("hostBindings")) {
+                            "Key destination bindings must be a JSON array."
+                        }
                         val bindings =
                             item.optJSONArray("hostBindings")
                                 ?: error("Key destination bindings must be a JSON array.")
