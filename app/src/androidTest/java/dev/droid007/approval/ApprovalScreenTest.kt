@@ -172,7 +172,9 @@ class ApprovalScreenTest {
         }
         compose.onNodeWithText("SSH sign-in").assertIsDisplayed()
         val destination = compose.onNodeWithText("git@github.com")
-        destination.assertExists()
+        destination.performScrollTo()
+        compose.waitForIdle()
+        destination.assertIsDisplayed()
         runCatching { approve().performScrollTo() }
         compose.waitForIdle()
         approve().assertIsDisplayed()
