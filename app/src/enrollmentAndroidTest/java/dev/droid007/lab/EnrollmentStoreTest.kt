@@ -116,7 +116,6 @@ class EnrollmentStoreTest {
             savedKeys.getJSONObject(index).remove("hostBindings")
             savedKeys.getJSONObject(index).put("host", "")
             savedKeys.getJSONObject(index).put("username", "")
-            savedKeys.getJSONObject(index).put("hostKey", "")
             preferences.edit().putString("keys", savedKeys.toString()).commit()
 
             val reopened = EnrollmentStore(context, prefsName)

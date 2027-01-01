@@ -216,6 +216,11 @@ internal object EnrollmentConfigCodec {
                     origin = item.optString("origin", KeyOrigin.CONFIG_IMPORT.name),
                     hostBindings = hostBindings,
                 ).also {
+                    if (it.hostBindings == null) {
+                        require(it.host.isNotBlank() && it.username.isNotBlank()) {
+                            "Legacy SSH key profiles must include a host and username."
+                        }
+                    }
                     val effectiveBindings = it.hostBindings ?: listOf(KeyDestinationBinding(it.host, it.username, it.hostKey))
                     require(
                         it.id.length <= 100 && it.name.isNotBlank() && it.name.length <= 120 &&

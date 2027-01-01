@@ -91,6 +91,19 @@ class EnrollmentConfigTest {
     }
 
     @Test
+    fun legacyKeyWithBlankHostOrUsernameIsRejectedEvenWhenPinExists() {
+        val envelope = JSONObject(EnrollmentConfigCodec.encode(config).toString(Charsets.UTF_8))
+        val key = envelope.getJSONObject("payload").getJSONArray("keys").getJSONObject(0)
+        key.remove("hostBindings")
+        key.put("host", "")
+        key.put("username", "")
+
+        assertThrows(IllegalArgumentException::class.java) {
+            EnrollmentConfigCodec.decode(envelope.toString().toByteArray(Charsets.UTF_8))
+        }
+    }
+
+    @Test
     fun encryptedJsonRoundTripsAndRejectsWrongPassword() {
         val password = "test-passphrase".toCharArray()
         val encoded = EnrollmentConfigCodec.encode(config, password)
