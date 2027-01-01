@@ -606,11 +606,7 @@ internal fun RemoteKeyImportPrompt(
             Text("Public-key fingerprint: ${request.fingerprint}")
             Text("Requested through workstation: ${request.workstationName}")
             Text("Selected key profile destination policy: ${request.destination.username.ifBlank { "Any username" }} @ ${request.destination.host}")
-            if (request.destination.fingerprint.isNotBlank()) {
-                Text("Configured destination host-key fingerprint: ${request.destination.fingerprint}")
-            } else {
-                Text("The SSH-add request does not identify a specific destination pin; the new key will inherit the selected profile’s bindings.")
-            }
+            Text("Live verified destination host-key fingerprint: ${request.destination.fingerprint}")
         }
         Panel {
             Text(

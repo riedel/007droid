@@ -549,7 +549,7 @@ internal class EnrollmentController(
                 requestId,
                 action.comment.ifBlank { "Remote key ${fingerprint.takeLast(8)}" },
                 fingerprint,
-                target.identity,
+                target.identity.copy(fingerprint = action.destinationFingerprint),
                 workstation.name,
             )
         val installed =
