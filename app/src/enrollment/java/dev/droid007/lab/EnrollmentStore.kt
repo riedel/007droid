@@ -925,14 +925,15 @@ internal class EnrollmentStore(
                 }.filter { it.publicLine.isNotBlank() }
         }.getOrDefault(emptyList())
 
-    private fun legacyBindings(item: JSONObject): List<KeyDestinationBinding> =
-        listOf(
-            KeyDestinationBinding(
-                item.optString("host"),
-                item.optString("username"),
-                item.optString("hostKey"),
-            ),
-        )
+    private fun legacyBindings(item: JSONObject): List<KeyDestinationBinding> {
+        val host = item.optString("host")
+        val username = item.optString("username")
+        val hostKey = item.optString("hostKey")
+        require(host.isNotBlank() && username.isNotBlank() && hostKey.isNotBlank()) {
+            "Legacy key profiles must include a host, username, and host-key pin."
+        }
+        return listOf(KeyDestinationBinding(host, username, hostKey))
+    }
 
     private fun readUnavailableKeyRecords(): List<Any?> =
         runCatching {
