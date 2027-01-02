@@ -43,6 +43,9 @@ dokka {
         suppressInheritedMembers.set(true)
     }
     dokkaSourceSets.configureEach {
+        // The compact API reference is for the Android release publication; opt out of every other
+        // variant so adding a source set cannot silently change the generated reference.
+        suppress.set(name != "release")
         documentedVisibilities(
             org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier.Public,
             org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier.Internal,
