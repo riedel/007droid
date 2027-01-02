@@ -157,6 +157,45 @@ class LabAgentTest {
     }
 
     @Test
+    fun p256AndP521HostboundSessionSignaturesMatchExactDestinationPins() {
+        initializeLabCryptoProvider()
+        listOf("P-256" to "secp256r1", "P-521" to "secp521r1").forEachIndexed { index, (name, curve) ->
+            val hostGenerator =
+                KeyPairGenerator.getInstance("EC", "BC").apply {
+                    initialize(ECGenParameterSpec(curve))
+                }
+            val boundHost = hostGenerator.generateKeyPair()
+            val boundBlob = blob(boundHost)
+            val target =
+                LabTarget(
+                    keyName = "$name-bound key",
+                    hostBindings =
+                        listOf(
+                            KeyDestinationBinding(
+                                "git.example",
+                                "git",
+                                java.util.Base64
+                                    .getEncoder()
+                                    .encodeToString(boundBlob),
+                            ),
+                        ),
+                    destinations = listOf(LabDestination("git.example", "git", boundBlob)),
+                    hopKey = null,
+                    hopFingerprint = null,
+                )
+            val boundAgent = LabAgent(signer, target, reserveSession = { true })
+            val sessionId = ByteArray(32) { (index + 10).toByte() }
+
+            assertReply(6, boundAgent.accept(bind(boundHost, sessionId)))
+            val approved =
+                boundAgent.accept(
+                    signRequest(username = "git", sessionId = sessionId, hostBlob = boundBlob),
+                ) as AgentAction.Confirm
+            assertEquals("git.example", approved.identity.host)
+        }
+    }
+
+    @Test
     fun rsaHostboundSessionAcceptsSmallerKeysButRequiresSha2Signature() {
         val rsaHost =
             KeyPairGenerator
