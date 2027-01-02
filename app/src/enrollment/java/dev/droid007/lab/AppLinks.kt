@@ -25,3 +25,11 @@ internal fun openExternalUri(
 ) {
     context.startActivity(Intent(Intent.ACTION_VIEW, uri))
 }
+
+internal fun launchExternalUri(
+    context: Context,
+    uri: Uri,
+    onFailure: () -> Unit,
+) {
+    runCatching { openExternalUri(context, uri) }.onFailure { onFailure() }
+}

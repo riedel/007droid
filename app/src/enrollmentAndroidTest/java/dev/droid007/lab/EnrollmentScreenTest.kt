@@ -1,6 +1,9 @@
 package dev.droid007.lab
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ActivityNotFoundException
+import android.content.ContextWrapper
+import android.content.Intent
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -131,6 +135,36 @@ class EnrollmentScreenTest {
                 substring = true,
             ).assertIsDisplayed()
         compose.onNodeWithText("Continue to GitHub").assertIsDisplayed()
+    }
+
+    @Test
+    fun failedExternalLinkLaunchShowsDismissableLinkError() {
+        val failingContext =
+            object : ContextWrapper(compose.activity) {
+                override fun startActivity(intent: Intent): Unit = throw ActivityNotFoundException("No browser available")
+            }
+        val errorMessage = "Could not open the 007droid documentation."
+        val currentError = mutableStateOf<String?>(null)
+        launchExternalUri(failingContext, documentationUri()) {
+            currentError.value = errorMessage
+        }
+        assertEquals(errorMessage, currentError.value)
+
+        compose.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                MaterialTheme {
+                    ExternalLinkErrorDialog(
+                        error = currentError.value,
+                        onDismiss = { currentError.value = null },
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Could not open link").assertIsDisplayed()
+        compose.onNodeWithText(errorMessage).assertIsDisplayed()
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText("Could not open link").assertDoesNotExist()
     }
 
     @Test

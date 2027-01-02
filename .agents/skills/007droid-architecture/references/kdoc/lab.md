@@ -618,6 +618,11 @@ fun setKeyBindings(keyId: String, bindings: List<KeyDestinationBinding>)
 
 var workstations: List<EnrolledWorkstation>
 
+## ExternalLinkErrorDialog
+
+@[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)
+internal fun ExternalLinkErrorDialog(error: String?, onDismiss: () -> Unit)
+
 ## FacilitatorA11yTraceFactory
 
 internal object FacilitatorA11yTraceFactory
@@ -1018,6 +1023,10 @@ internal fun initializeLabCryptoProvider()
 
 internal fun isExpectedSocketOpen(packet: Buffer<*>, expectedPath: String): Boolean
 The open packet's remaining fields are the socket path and OpenSSH's reserved string, which must be empty.
+
+## launchExternalUri
+
+internal fun launchExternalUri(context: [Context](https://developer.android.com/reference/kotlin/android/content/Context.html), uri: [Uri](https://developer.android.com/reference/kotlin/android/net/Uri.html), onFailure: () -> Unit)
 
 ## loadThirdPartyLicenseNotices
 

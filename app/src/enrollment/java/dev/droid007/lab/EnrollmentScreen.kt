@@ -113,6 +113,7 @@ internal fun EnrollmentHome(
     var exportPassword by remember { mutableStateOf("") }
     var exportPrompt by remember { mutableStateOf(false) }
     var configError by remember { mutableStateOf<String?>(null) }
+    var externalLinkError by remember { mutableStateOf<String?>(null) }
     var selectedPage by rememberSaveable { mutableStateOf("keys") }
     val traceScreen =
         when (selectedPage) {
@@ -425,8 +426,9 @@ internal fun EnrollmentHome(
                     TextButton(
                         onClick = {
                             globalMenuExpanded = false
-                            runCatching { openExternalUri(context, documentationUri()) }
-                                .onFailure { configError = "Could not open the 007droid documentation." }
+                            launchExternalUri(context, documentationUri()) {
+                                externalLinkError = "Could not open the 007droid documentation."
+                            }
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) { Text("Documentation") }
@@ -490,9 +492,9 @@ internal fun EnrollmentHome(
                 TextButton(
                     onClick = {
                         showFeedbackNotice = false
-                        runCatching {
-                            openExternalUri(context, feedbackIssueUri(BuildConfig.VERSION_NAME))
-                        }.onFailure { configError = "Could not open the GitHub feedback form." }
+                        launchExternalUri(context, feedbackIssueUri(BuildConfig.VERSION_NAME)) {
+                            externalLinkError = "Could not open the GitHub feedback form."
+                        }
                     },
                 ) { Text("Continue to GitHub") }
             },
@@ -753,6 +755,25 @@ internal fun EnrollmentHome(
                 confirmButton = { TextButton(onClick = { configError = null }) { Text("OK") } },
             )
         }
+    }
+    ExternalLinkErrorDialog(
+        error = externalLinkError,
+        onDismiss = { externalLinkError = null },
+    )
+}
+
+@Composable
+internal fun ExternalLinkErrorDialog(
+    error: String?,
+    onDismiss: () -> Unit,
+) {
+    if (error != null) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("Could not open link") },
+            text = { Text(error) },
+            confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
+        )
     }
 }
 
