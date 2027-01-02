@@ -14,7 +14,7 @@
 
 ## Pull requests
 
-- Load the [github-pr skill](.agents/skills/android-dev-kit/skills/github-pr/SKILL.md) when opening, updating, or reviewing a PR, including when resuming from a Paseo change-request update. Use the update to trigger a fresh GitHub check of the PR head, CI, and unresolved review threads.
+- Load the [github-pr skill](.agents/skills/android-dev-kit/skills/github-pr/SKILL.md) when working on a PR or resuming from a Paseo change-request update. After opening a PR, start the skill’s event-driven watch. Use incoming updates to trigger a fresh GitHub check of the PR head, CI, and unresolved review threads.
 - During a review loop, request Copilot only after Android checks pass on the current PR head. Preserve the requested review effort (for example, Lite). Reply to each actionable inline finding after pushing its fix; resolve the thread once the fix is verified. Record environment-blocked verification separately from what passed and link the follow-up issue if one exists.
 
 ## Build and verify
