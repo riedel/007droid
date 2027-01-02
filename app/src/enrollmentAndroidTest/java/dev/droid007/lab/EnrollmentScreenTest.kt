@@ -350,6 +350,11 @@ class EnrollmentScreenTest {
             pressHardwareKey(KeyEvent.KEYCODE_BACK)
             compose.onNodeWithText("Delete A11yDisposable?").assertDoesNotExist()
             compose.onNodeWithText("A11yDisposable").assertIsDisplayed()
+            check(
+                trace.readText().contains(
+                    "\"screen\":\"KEY_DELETE_DIALOG\",\"event\":\"KEY_BACK\"",
+                ),
+            ) { "Trace did not record Back input inside the delete confirmation dialog" }
         } finally {
             enabled.delete()
             trace.delete()

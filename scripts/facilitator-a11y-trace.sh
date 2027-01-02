@@ -47,9 +47,15 @@ if [[ $command == start ]]; then
     mkdir "$dir"
     chmod 700 "$dir"
     (umask 077; printf '%s\n' "$serial" > "$dir/device")
+    android shell run-as "$package" rm -f "files/debug-screenshot-fixture-result"
     result=$(android shell am start -W -n "$component" -a "$start_action" 2>&1)
     grep -q '^Status: ok' <<<"$result" || {
         printf 'Could not start debug trace action: %s\n' "$result" >&2
+        exit 1
+    }
+    initialized=$(android shell run-as "$package" cat "files/debug-screenshot-fixture-result" 2>/dev/null || true)
+    [[ $initialized == initialized ]] || {
+        printf 'Trace initialization failed; app result was: %s\n' "${initialized:-missing}" >&2
         exit 1
     }
     echo "Facilitator trace enabled for this fresh session; keep this tool and its output facilitator-only."
@@ -60,18 +66,28 @@ fi
     echo 'No matching facilitator session; use a fresh session name and device.' >&2
     exit 1
 }
+tmp="$dir/trace.ndjson.tmp"
+cleanup() {
+    status=$?
+    trap - EXIT
+    if android shell am start -W -n "$component" -a "$clear_action" >/dev/null 2>&1; then
+        rm -f "$dir/device"
+    else
+        echo 'Could not clear trace data on the device; session marker retained for retry.' >&2
+        [[ $status != 0 ]] || status=1
+    fi
+    rm -f "$tmp"
+    exit "$status"
+}
+trap cleanup EXIT
 result=$(android shell am start -W -n "$component" -a "$export_action" 2>&1)
 grep -q '^Status: ok' <<<"$result" || {
     printf 'Could not export debug trace: %s\n' "$result" >&2
     exit 1
 }
-tmp="$dir/trace.ndjson.tmp"
-trap 'rm -f "$tmp"' EXIT
 android pull "$device_trace" "$tmp" >/dev/null
 chmod 600 "$tmp"
 mv "$tmp" "$dir/trace.ndjson"
-android shell am start -W -n "$component" -a "$clear_action" >/dev/null 2>&1
-rm -f "$dir/device"
 if [[ -s "$dir/trace.ndjson" ]]; then
     echo "Facilitator trace saved privately at $dir/trace.ndjson"
 else
