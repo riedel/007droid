@@ -51,6 +51,14 @@ returns to the controller, which completes the waiting request, signs with
 `LabAgent` on approval, or returns a failure reply on denial or timeout.
 Disconnect cancels the waiter and closes the tunnel.
 
+`LabTransport` uses SSHJ's default security profile for SSH key exchange and
+host-key authentication. SSHJ 0.50.0 offers `mlkem768x25519-sha256` first when
+the configured provider supports ML-KEM, while retaining classical key-exchange
+options for interoperability. The server chooses from the mutually supported
+algorithms, so this client offer is not evidence that a live session negotiated
+hybrid key exchange. Key exchange is distinct from the host key checked against
+an enrolled pin and the user's key used to sign an authentication request.
+
 ### Source-set boundaries
 
 The project has one Gradle module, `:app`. The source directory names alone do
@@ -139,6 +147,7 @@ Keystore-key generation when an imported key lacks software private material.
 | Approval is scoped to one live request ID and deadline; signing consumes one accepted request. | `ApprovalModel`; controller decision coordination; `LabAgent.sign` | `ApprovalModelTest` covers replacement, terminal decisions, and deadline behavior; `LabAgentTest.signsTheExactHostBoundPayloadOnlyOnce` verifies one signature. There is no end-to-end UI-approval-to-SSH-signing test. |
 | Losing a connection denies pending decisions; reconnection needs a new request. | `EnrollmentController.disconnect` and `confirm` | Code path is implemented; model and protocol tests cover adjacent lifecycle rules, but do not simulate a live tunnel loss end-to-end. |
 | Workstation transport and destination signing identities are distinct; workstation connection uses the saved host-key pin. | `EnrollmentStore` profiles and `LabTransport.connect` | `LabTransportTest.workstationHostKeyPinAcceptsOnlyTheMatchingKey` checks the same verifier used by `connect`; no live SSH handshake or workstation deployment test exists. |
+| SSHJ's default transport profile prefers hybrid ML-KEM/X25519 when the configured provider supports it, with classical key-exchange options retained. | `LabTransport`'s default `SSHClient` configuration | `LabTransportCompatibilityTest.bundledProviderSupportsHybridKeyExchangeAndDefaultConfigPrefersIt` checks Android provider support and the offered algorithm order; it does not prove a live server negotiated hybrid key exchange. Host-key verification and user signing algorithms are separate. |
 | Android Keystore signing keys are non-exportable through the app and do not require per-signature user authentication. | `EnrollmentStore.generateKeystoreKey` and export paths | `EnrollmentStoreTest.keystoreProfilesPersistAndDeletionRevokesAndRemovesAliases` checks both absent encoded private-key bytes and `KeyInfo.isUserAuthenticationRequired == false`. StrongBox selection and physical hardware behavior are not guaranteed. |
 | Software private material is portable only in a password-protected bundle and is wrapped at rest with Android Keystore. | `EnrollmentConfigCodec` / `EnrollmentStore` | `EnrollmentConfigTest.softwarePrivateMaterialCanOnlyTravelInsideAnEncryptedBundle` and `EnrollmentStoreTest.exportableSoftwareKeyIsWrappedAndOnlyPortableInPasswordProtectedConfig`. |
 | Caller context cannot replace host-key/session verification. | `LabAgent` and `VerifiedIdentity` construction | Protocol tests cover destination binding. No optional helper context path is implemented here. |

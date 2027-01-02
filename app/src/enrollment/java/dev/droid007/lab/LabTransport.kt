@@ -37,7 +37,13 @@ internal data class LabEndpoint(
     val socket: String,
 )
 
-/** SSHJ handles transport, authentication and channel flow control; only the OpenSSH socket extension is added here. */
+/**
+ * SSHJ handles transport, authentication and channel flow control; only the OpenSSH socket extension is added here.
+ *
+ * The default SSHJ profile offers hybrid ML-KEM/X25519 first when the configured provider supports it and retains
+ * classical key-exchange options for interoperability. The peer selects the negotiated algorithm; this does not
+ * change the endpoint host-key pin or the app's SSH-agent signing-key algorithm.
+ */
 internal class LabTransport : Closeable {
     private val ssh =
         lazy {

@@ -31,6 +31,14 @@ The server accepts a standard SSH public key. You can keep using your existing t
 | SSH username and key | The phone checks the account and selected key used by the signing request. |
 | Workstation connection | The enrolled host-key pin authenticates the SSH server endpoint carrying the request; it does not prove which physical machine, app, repository, or command is on the other end. |
 
+SSH has separate algorithms for **key exchange**, **host authentication**, and
+**user signatures**. With the bundled provider, the current SSH transport offers
+`mlkem768x25519-sha256` first and retains classical key-exchange options for
+interoperability; the server's negotiation determines what is actually used.
+This hybrid key exchange does not make the server host key or the app's signing
+key post-quantum. Host-key pins and signing-key types are separate migration
+work.
+
 An SSH key with no destination bindings can sign for any live host-bound destination; it does not require a previously enrolled destination pin. **Approve once covers one signing request, not one shell command or Git operation.** After login, the server may permit many operations. Use server-side least privilege—for example, a read-only deploy key for a sandbox that should only fetch.
 
 007droid is a signing gate, not a command sandbox or a network proxy. It cannot verify your intended application, repository, or command, and a compromised workstation can ask for signatures or misrepresent its intent. Do not approve an unexpected request.

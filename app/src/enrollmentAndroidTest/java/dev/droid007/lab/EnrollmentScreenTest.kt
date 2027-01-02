@@ -104,7 +104,7 @@ class EnrollmentScreenTest {
         compose.onNodeWithText("Third-party licences").performClick()
 
         compose.onNodeWithText("Third-party licences").assertIsDisplayed()
-        compose.onNodeWithText("com.hierynomus:sshj:0.41.2", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("com.hierynomus:sshj:0.50.0", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("org.bouncycastle:bcprov-jdk18on:1.84", substring = true).performScrollTo().assertIsDisplayed()
     }
 
