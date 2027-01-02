@@ -35,6 +35,13 @@ approve a request.
 | One pending prompt, request IDs, terminal decisions, and deadline checks | [`ApprovalModel`](../app/src/main/java/dev/droid007/approval/ApprovalModel.kt) | Replacing a prompt invalidates its old ID; terminal decisions cannot be reused. |
 | Enrollment and approval rendering | [`EnrollmentScreen`](../app/src/enrollment/java/dev/droid007/lab/EnrollmentScreen.kt), [`ApprovalScreen`](../app/src/main/java/dev/droid007/approval/ApprovalScreen.kt) | UI callbacks return decisions to the controller/model; UI text is not the source of destination verification. |
 
+The main dependency path is `MainActivity` → `EnrollmentController` →
+`EnrollmentStore` (profiles and keys) and `LabTransport` (SSH tunnel). The
+controller serves forwarded channels through `LabAgent`; a validated approval
+request flows through `ApprovalModel` to `ApprovalScreen`. The user's decision
+returns to the controller, which completes the waiting request, signs with
+`LabAgent` on approval, or sends a failure reply otherwise.
+
 ### Source-set boundaries
 
 The project has one Gradle module, `:app`. The source directory names alone do
