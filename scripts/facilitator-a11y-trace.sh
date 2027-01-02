@@ -41,12 +41,32 @@ start_action='dev.droid007.action.START_A11Y_TRACE'
 export_action='dev.droid007.action.EXPORT_A11Y_TRACE'
 clear_action='dev.droid007.action.CLEAR_A11Y_TRACE'
 
+clear_device_trace() {
+    android shell run-as "$package" rm -f "files/debug-screenshot-fixture-result" >/dev/null 2>&1 || return 1
+    result=$(android shell am start -W -n "$component" -a "$clear_action" 2>&1) || return 1
+    grep -q '^Status: ok' <<<"$result" || return 1
+    [[ $(android shell run-as "$package" cat "files/debug-screenshot-fixture-result" 2>/dev/null || true) == initialized ]]
+}
+
 if [[ $command == start ]]; then
     mkdir -p "$output"
     chmod 700 "$output"
     mkdir "$dir"
     chmod 700 "$dir"
     (umask 077; printf '%s\n' "$serial" > "$dir/device")
+    cleanup_failed_start() {
+        status=$?
+        trap - EXIT
+        if [[ $status != 0 ]]; then
+            if clear_device_trace; then
+                rm -f "$dir/device"
+            else
+                echo 'Could not clear trace data after failed start; session marker retained for retry.' >&2
+            fi
+        fi
+        exit "$status"
+    }
+    trap cleanup_failed_start EXIT
     android shell run-as "$package" rm -f "files/debug-screenshot-fixture-result"
     result=$(android shell am start -W -n "$component" -a "$start_action" 2>&1)
     grep -q '^Status: ok' <<<"$result" || {
@@ -58,6 +78,7 @@ if [[ $command == start ]]; then
         printf 'Trace initialization failed; app result was: %s\n' "${initialized:-missing}" >&2
         exit 1
     }
+    trap - EXIT
     echo "Facilitator trace enabled for this fresh session; keep this tool and its output facilitator-only."
     exit 0
 fi
@@ -70,9 +91,7 @@ tmp="$dir/trace.ndjson.tmp"
 cleanup() {
     status=$?
     trap - EXIT
-    if android shell run-as "$package" rm -f "files/debug-screenshot-fixture-result" >/dev/null 2>&1 \
-        && android shell am start -W -n "$component" -a "$clear_action" >/dev/null 2>&1 \
-        && [[ $(android shell run-as "$package" cat "files/debug-screenshot-fixture-result" 2>/dev/null || true) == initialized ]]; then
+    if clear_device_trace; then
         rm -f "$dir/device"
     else
         echo 'Could not clear trace data on the device; session marker retained for retry.' >&2
