@@ -484,6 +484,29 @@ internal fun EnrollmentHome(
             facilitatorA11yTrace.record(TraceScreen.KEY_DELETE_DIALOG, TraceEvent.DIALOG_SHOWN)
         }
         AlertDialog(
+            modifier =
+                Modifier.onPreviewKeyEvent { event ->
+                    if (event.nativeKeyEvent.action == AndroidKeyEvent.ACTION_UP) {
+                        when (event.nativeKeyEvent.keyCode) {
+                            AndroidKeyEvent.KEYCODE_TAB ->
+                                facilitatorA11yTrace.record(
+                                    TraceScreen.KEY_DELETE_DIALOG,
+                                    TraceEvent.KEY_TAB,
+                                )
+                            AndroidKeyEvent.KEYCODE_ENTER ->
+                                facilitatorA11yTrace.record(
+                                    TraceScreen.KEY_DELETE_DIALOG,
+                                    TraceEvent.KEY_ENTER,
+                                )
+                            AndroidKeyEvent.KEYCODE_BACK ->
+                                facilitatorA11yTrace.record(
+                                    TraceScreen.KEY_DELETE_DIALOG,
+                                    TraceEvent.KEY_BACK,
+                                )
+                        }
+                    }
+                    false
+                },
             onDismissRequest = {
                 facilitatorA11yTrace.record(TraceScreen.KEY_DELETE_DIALOG, TraceEvent.DIALOG_DISMISSED)
                 deleteKey = null
