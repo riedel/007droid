@@ -62,6 +62,10 @@ class EnrollmentScreenTest {
         compose.onNodeWithText("Hostname or IP:port").assertIsDisplayed()
         compose.onNodeWithText("Remote agent socket path on workstation A (optional)").assertIsDisplayed()
         compose.onNodeWithText("Paste public key").assertIsDisplayed()
+        compose
+            .onNodeWithText(NistCryptoGuidance.HOST_KEYS, substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test

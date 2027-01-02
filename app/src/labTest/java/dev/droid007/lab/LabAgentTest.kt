@@ -195,6 +195,13 @@ class LabAgentTest {
         assertReply(6, unrestrictedAgent.accept(bind(rsaHost, session)))
         assertTrue(unrestrictedAgent.accept(signRequest(username = "git", hostBlob = rsaBlob)) is AgentAction.Confirm)
 
+        val rsaSha512Agent = LabAgent(signer, rsaTarget, reserveSession = { true })
+        assertReply(
+            6,
+            rsaSha512Agent.accept(bind(rsaHost, session, rsaSignatureAlgorithm = "rsa-sha2-512")),
+        )
+        assertTrue(rsaSha512Agent.accept(signRequest(username = "git", hostBlob = rsaBlob)) is AgentAction.Confirm)
+
         val legacyRsaAgent = LabAgent(signer, rsaTarget, reserveSession = { true })
         assertReply(28, legacyRsaAgent.accept(bindRsaSha1(rsaHost, forwardingSession)))
     }
@@ -511,15 +518,37 @@ class LabAgentTest {
         forwarding: Boolean = false,
         signedBy: KeyPair = key,
         hostBlob: ByteArray = blob(key),
+        rsaSignatureAlgorithm: String = "rsa-sha2-256",
     ): ByteArray {
         val signature =
             when (KeyType.fromKey(signedBy.public)) {
-                KeyType.ED25519 -> SignatureEdDSA.Factory().create()
-                KeyType.ECDSA256 -> SignatureECDSA.Factory256().create()
-                KeyType.ECDSA384 -> SignatureECDSA.Factory384().create()
-                KeyType.ECDSA521 -> SignatureECDSA.Factory521().create()
-                KeyType.RSA -> SignatureRSA.FactoryRSASHA256().create()
-                else -> error("Unsupported test host key type.")
+                KeyType.ED25519 -> {
+                    SignatureEdDSA.Factory().create()
+                }
+
+                KeyType.ECDSA256 -> {
+                    SignatureECDSA.Factory256().create()
+                }
+
+                KeyType.ECDSA384 -> {
+                    SignatureECDSA.Factory384().create()
+                }
+
+                KeyType.ECDSA521 -> {
+                    SignatureECDSA.Factory521().create()
+                }
+
+                KeyType.RSA -> {
+                    when (rsaSignatureAlgorithm) {
+                        "rsa-sha2-256" -> SignatureRSA.FactoryRSASHA256().create()
+                        "rsa-sha2-512" -> SignatureRSA.FactoryRSASHA512().create()
+                        else -> error("Unsupported test RSA host signature algorithm.")
+                    }
+                }
+
+                else -> {
+                    error("Unsupported test host key type.")
+                }
             }
         signature.initSign(signedBy.private)
         signature.update(id)
