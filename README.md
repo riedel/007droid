@@ -89,6 +89,22 @@ devenv --no-tui shell -- ./gradlew :app:testDebugUnitTest :app:assembleDebug
 
 The normal debug pins are JDK 17, Gradle 9.3.1, Android Gradle Plugin 9.1.1, Compose compiler 2.3.21, Compose BOM 2025.05.00, and Android API 36 with build tools 36.0.0. Gradle plugin and library versions live in `gradle/libs.versions.toml`. For an APK without tests, run `devenv shell -- build-debug`; it writes `app/build/outputs/apk/debug/app-debug.apk`. Neither command needs a running Android target. The legacy emulator and system image are available via `devenv --profile avd shell -- avd-start` and aren't part of the Waydroid workflow.
 
+### Generated KDoc reference
+
+For the higher-level architecture map, see [architecture docs](docs/architecture.md).
+The compact generated references are grouped by package:
+[application](.agents/skills/007droid-architecture/references/kdoc/app.md),
+[approval](.agents/skills/007droid-architecture/references/kdoc/approval.md),
+and [lab](.agents/skills/007droid-architecture/references/kdoc/lab.md). After
+changing source KDoc or Dokka settings, regenerate the tracked files from the
+repository root:
+
+```sh
+devenv --no-tui shell -- ./gradlew :app:compactDokkaPublication
+```
+
+CI runs the same task and checks that the committed references are current. Dokka's raw per-symbol output stays under ignored `app/build/`; it is not committed.
+
 If `~/.android/007droid-debug.keystore` exists, Gradle uses it for debug signing; otherwise, Gradle uses the Android Gradle Plugin's default debug keystore, whose location follows Android user-home configuration. For stable app updates across worktrees, create `~/.android/007droid-debug.keystore` once. This is a local debug-only signing key and must not be committed:
 
 ```sh
