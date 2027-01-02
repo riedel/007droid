@@ -180,7 +180,13 @@ val compactDokkaPublication by tasks.registering {
                                         .replace("&gt;", ">")
                                         .replace("&quot;", "\"")
                                         .replace("&amp;", "&")
-                                        .replace(Regex("""^(#{2,6})(\s+.+)$""")) { match ->
+                                        .replace(
+                                            "pendingKeyAction: () -> Unit? =",
+                                            "pendingKeyAction: (() -> Unit)? =",
+                                        ).replace(
+                                            "onThemeModeChange: (AppThemeMode) -> Unit? =",
+                                            "onThemeModeChange: ((AppThemeMode) -> Unit)? =",
+                                        ).replace(Regex("""^(#{2,6})(\s+.+)$""")) { match ->
                                             "${"#".repeat(bodyHeadingLevel)}${match.groupValues[2]}"
                                         }.takeUnless { it.isBlank() || it.trim() == "\\" }
                                 }

@@ -210,6 +210,10 @@ internal class EnrollmentController(
         )
     }
 
+    /**
+     * Debug-only: initializes disposable screenshot profiles. Throws if called from a non-debuggable
+     * build.
+     */
     fun initializeDebugScreenshotProfiles() {
         store.initializeDebugScreenshotProfiles()
         keys = store.keys

@@ -109,7 +109,7 @@ internal enum class ApprovalResult : Enum<ApprovalResult>
 ## ApprovalScreen
 
 @[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)
-internal fun ApprovalScreen(state: ApprovalState, onDecision: (id: Long, approve: Boolean) -> Unit, notice: String? = null, lastKeyName: String? = null, pendingKeyAction: () -> Unit? = null, demo: @[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)() -> Unit = {})
+internal fun ApprovalScreen(state: ApprovalState, onDecision: (id: Long, approve: Boolean) -> Unit, notice: String? = null, lastKeyName: String? = null, pendingKeyAction: (() -> Unit)? = null, demo: @[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)() -> Unit = {})
 Renders the active prompt or home state; callbacks carry the request ID to reject stale actions.
 
 ## ApprovalState
@@ -160,7 +160,7 @@ val request: ApprovalRequest
 ## ApprovalTheme
 
 @[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)
-internal fun ApprovalTheme(themeMode: AppThemeMode? = null, onThemeModeChange: (AppThemeMode) -> Unit? = null, content: @[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)() -> Unit)
+internal fun ApprovalTheme(themeMode: AppThemeMode? = null, onThemeModeChange: ((AppThemeMode) -> Unit)? = null, content: @[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)() -> Unit)
 
 ## CardTitle
 

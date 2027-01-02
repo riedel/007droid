@@ -440,6 +440,7 @@ fun importConfig(bytes: ByteArray, passphrase: CharArray? = null)
 ### initializeDebugScreenshotProfiles
 
 fun initializeDebugScreenshotProfiles()
+Debug-only: initializes disposable screenshot profiles. Throws if called from a non-debuggable build.
 
 ### keyForPendingRequest
 
@@ -575,7 +576,7 @@ Validates the full bundle before adding profiles; imported Keystore identities g
 ### initializeDebugScreenshotProfiles
 
 fun initializeDebugScreenshotProfiles()
-Generates disposable screenshot profiles as an encrypted config, then imports them locally.
+Debug-only: generates disposable screenshot profiles as an encrypted config, then imports them locally. Throws if called from a non-debuggable build.
 
 ### keyPair
 
