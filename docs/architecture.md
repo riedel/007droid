@@ -1,0 +1,129 @@
+# Architecture map
+
+This is a map of the implemented app, not a feature roadmap. Start here to find
+the owner of a behavior; use KDoc at the linked types and functions for its
+current contract. File paths below follow the Android source sets configured in
+[`app/build.gradle.kts`](../app/build.gradle.kts#L58).
+
+## System boundary
+
+007droid runs on the phone and exposes its enrolled signing keys through an SSH
+agent socket mounted on a workstation. For the implemented direct-SSH path, the
+phone opens an authenticated SSH connection to the workstation and requests
+remote Unix-socket forwarding. An SSH client on that workstation uses the
+mounted socket to request signatures from the phone.
+
+The phone can verify the workstation's enrolled SSH host key, the destination
+server's host-bound SSH session, the SSH username, and the selected signing
+key. Workstation-supplied caller context is not destination proof. An approval
+authorizes one signing request, not one shell command or one Git operation.
+
+The optional Linux context helper and push wake-up described in the README are
+not implemented in the current app source. In particular, a push signal cannot
+approve a request.
+
+## Component map
+
+| Responsibility | Owner | Boundary |
+|---|---|---|
+| Compose app entry point, screen routing, and request timeout display | [`MainActivity`](../app/src/main/java/dev/droid007/MainActivity.kt) | Hosts UI; the `EnrollmentController` ViewModel owns app state across activity recreation. |
+| Enrollment, active connection, request coordination, and UI-facing state | [`EnrollmentController`](../app/src/enrollment/java/dev/droid007/lab/EnrollmentController.kt) | Coordinates storage, transport, agent requests, and user decisions. |
+| Key/workstation profiles, wrapped software keys, Android Keystore aliases, and public-key files | [`EnrollmentStore`](../app/src/enrollment/java/dev/droid007/lab/EnrollmentStore.kt) | Owns persistence and key lifecycle; hardware-backed private keys stay in Android Keystore. |
+| Versioned config encoding, validation, previews, and optional encryption | [`EnrollmentConfigCodec`](../app/src/enrollment/java/dev/droid007/lab/EnrollmentConfig.kt) | Converts a bundle to validated profiles; `EnrollmentStore.importConfig` installs them only after validation. |
+| Pinned workstation SSH transport and OpenSSH remote socket channels | [`LabTransport`](../app/src/enrollment/java/dev/droid007/lab/LabTransport.kt) | Verifies the saved workstation host-key pin before authenticating and mounting the configured socket. |
+| SSH-agent frame parsing, host/session binding, destination checks, and signing | [`LabAgent`](../app/src/enrollment/java/dev/droid007/lab/LabAgent.kt) | Converts a validated request to a protocol reply or an approval prompt; signing is separate and follows approval. |
+| One pending prompt, request IDs, terminal decisions, and deadline checks | [`ApprovalModel`](../app/src/main/java/dev/droid007/approval/ApprovalModel.kt) | Replacing a prompt invalidates its old ID; terminal decisions cannot be reused. |
+| Enrollment and approval rendering | [`EnrollmentScreen`](../app/src/enrollment/java/dev/droid007/lab/EnrollmentScreen.kt), [`ApprovalScreen`](../app/src/main/java/dev/droid007/approval/ApprovalScreen.kt) | UI callbacks return decisions to the controller/model; UI text is not the source of destination verification. |
+
+### Source-set boundaries
+
+The project has one Gradle module, `:app`. The source directory names alone do
+not describe what is shipped:
+
+| Source set | Configured sources | Role |
+|---|---|---|
+| `main` | `src/main`, plus `src/enrollment` and `src/lab` | App UI, enrollment, and direct SSH transport. |
+| `debug` | `src/debug` and `src/labDebug` | Sample approval UI, fixture initialization, trace writer, and debug lab activity. |
+| `release` | `src/release` | No-op replacements for debug-only demo and facilitator trace APIs. |
+| `testDebug` | `src/test` and `src/labTest` | JVM/unit protocol, state, and storage checks. |
+| `androidTest` | `src/androidTest` and `src/enrollmentAndroidTest` | Device/emulator Compose and Android-backed store/config checks. |
+
+The alpha-release workflow builds the **debug** variant for user testing. It is
+not a production release; debug-only code is present in that artifact.
+
+## Runtime scenarios
+
+### One SSH authentication
+
+1. The user selects an enrolled workstation. `EnrollmentController.connect`
+   requires exactly one enrolled signing key and builds a transport endpoint
+   and destination target from stored profiles.
+2. `LabTransport.connect` verifies the workstation's saved SSH host-key pin,
+   authenticates with its separate transport credential, then requests remote
+   forwarding for the configured Unix socket.
+3. The workstation's SSH client sends an agent request through that socket.
+   `LabAgent` accepts only supported frames, validates the host-bound
+   destination session, selected signing key, and any configured
+   host/username bindings, then produces a `Confirm` action. An intentionally
+   unrestricted profile accepts a live host-bound destination without a
+   pre-enrolled destination pin. Caller metadata is not used as destination
+   proof.
+4. `EnrollmentController` creates one pending approval with a unique request
+   ID and a deadline. `MainActivity` renders the verified identity and timeout.
+5. Denial, timeout, disconnect, or a stale request ID returns no signature.
+   Approval completes only that live request; `LabAgent.sign` signs its exact
+   host-bound payload.
+
+The observable contract is covered in part by
+[`ApprovalModelTest`](../app/src/test/java/dev/droid007/approval/ApprovalModelTest.kt),
+[`LabAgentTest`](../app/src/labTest/java/dev/droid007/lab/LabAgentTest.kt), and
+[`LabTransportTest`](../app/src/labTest/java/dev/droid007/lab/LabTransportTest.kt).
+These tests exercise model/protocol behavior; they are not a live workstation
+or end-to-end network test.
+
+### Connection loss while approval is open
+
+Disconnect clears the active connection state, completes any outstanding
+approval or remote-key-import decision as denied, cancels the connection job,
+and closes the tunnel. A request that expires or is replaced is also
+unapprovable by its old ID. The SSH client must reconnect and issue a new
+authentication request.
+
+The request lifecycle is exercised by
+`ApprovalModelTest.replacingARequestInvalidatesItsDecisionCancellationAndTimer`,
+`ApprovalModelTest.decisionAtDeadlineExpiresWithoutWaitingForTheTimer`, and
+`ApprovalModelTest.timerCannotExpireEarly`. Android UI recreation behavior is
+covered separately by `ApprovalScreenTest`; neither test set claims human
+audibility or a physical-device hardware-backed signing pass.
+
+### Configuration import
+
+`EnrollmentConfigCodec.decode` parses and validates the whole versioned bundle
+before `EnrollmentStore.importConfig` installs profiles. Plain JSON does not
+include software private material. A passphrase-encrypted bundle can include
+software private keys; imported material is checked against its public key and
+then wrapped for local storage. Android Keystore private keys are never
+exported and are freshly generated when a profile without included software
+private material is imported.
+
+Relevant evidence is in
+[`EnrollmentConfigTest`](../app/src/enrollmentAndroidTest/java/dev/droid007/lab/EnrollmentConfigTest.kt)
+and [`EnrollmentStoreTest`](../app/src/enrollmentAndroidTest/java/dev/droid007/lab/EnrollmentStoreTest.kt),
+including encrypted software-key round trips, rejected malformed bindings,
+and fresh Keystore identity handling.
+
+## Invariants and evidence
+
+| Invariant | Enforced by | Evidence/status |
+|---|---|---|
+| A signature requires a host-bound request using the selected key and satisfying any configured destination/username bindings. Unrestricted profiles still require a live host-bound SSH session. | `LabAgent.bind` / `signRequest` / `resolveDestination` | `LabAgentTest.destinationBindingsMatchPinnedHostKeyAndOptionalUsername`, `emptyDestinationBindingsAreUnrestrictedButShowLiveFingerprintAndUsername`, and `failsClosedOnUnknownKeyManagementAndMalformedFrames`. |
+| Approval is scoped to one live request ID and deadline. | `ApprovalModel`; controller decision coordination | `ApprovalModelTest` covers replacement, terminal decisions, and deadline behavior. |
+| Losing a connection denies pending decisions; reconnection needs a new request. | `EnrollmentController.disconnect` and `confirm` | Code path is implemented; model and protocol tests cover adjacent lifecycle rules, but do not simulate a live tunnel loss end-to-end. |
+| Workstation transport and destination signing identities are distinct. | `EnrollmentStore` profiles and `EnrollmentController.connect` | Store/config tests cover profile persistence and import; no claim of live workstation deployment is implied. |
+| Android Keystore private key material is not exported; StrongBox-backed profiles are not silently downgraded. | `EnrollmentStore` key creation/import paths | Keystore creation and import behavior are covered by `EnrollmentStoreTest`; physical hardware behavior requires separate device validation. |
+| Caller context cannot replace host-key/session verification. | `LabAgent` and `VerifiedIdentity` construction | Protocol tests cover destination binding. No optional helper context path is implemented here. |
+| Release trace calls are inert; trace event types cannot carry arbitrary UI text. | Release `FacilitatorA11yTraceFactory`; `FacilitatorA11yTrace` enum API | Source/build boundary and API shape are explicit; human audible accessibility validation is separate. |
+
+When changing one of these areas, update the source contract nearest its
+enforcement point and the relevant test. Update this map only when component
+ownership, trust boundaries, or a representative runtime flow changes.

@@ -58,7 +58,7 @@ If the connection drops during approval, the request expires. Reconnect and star
 
 ## Development status
 
-The feature roadmap is tracked in [GitHub issues](https://github.com/riedel/007droid/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement). The issue descriptions contain short acceptance checklists; their first comments retain implementation detail. For local build and test instructions, see [Development environment](#development-environment).
+The feature roadmap is tracked in [GitHub issues](https://github.com/riedel/007droid/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement). The issue descriptions contain short acceptance checklists; their first comments retain implementation detail. For source ownership, trust boundaries, and representative runtime flows, see the [architecture map](docs/architecture.md). For local build and test instructions, see [Development environment](#development-environment).
 
 ## Alpha releases
 
