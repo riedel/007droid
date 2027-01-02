@@ -5,9 +5,11 @@ import android.os.SystemClock
 import java.io.File
 
 internal object FacilitatorA11yTraceFactory {
+    /** Creates a trace writer scoped to the application files directory. */
     fun create(context: Context): FacilitatorA11yTrace = FileTrace(context.applicationContext)
 }
 
+/** Appends allowlisted events only while the debug fixture's enable marker exists. */
 private class FileTrace(
     context: Context,
 ) : FacilitatorA11yTrace {

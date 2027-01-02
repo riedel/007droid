@@ -6,6 +6,11 @@ package dev.droid007.lab
  * The API intentionally accepts enums rather than UI text, item identifiers, or state objects.
  */
 internal interface FacilitatorA11yTrace {
+    /**
+     * Records one allowlisted interaction without accepting user-controlled labels or identifiers.
+     *
+     * Implementations may discard the event; callers must not depend on tracing for UI behavior.
+     */
     fun record(
         screen: TraceScreen,
         event: TraceEvent,
@@ -13,6 +18,7 @@ internal interface FacilitatorA11yTrace {
     )
 }
 
+/** Stable screen categories used by facilitator accessibility diagnostics. */
 internal enum class TraceScreen {
     KEYS,
     MACHINES,
@@ -20,6 +26,7 @@ internal enum class TraceScreen {
     KEY_DELETE_DIALOG,
 }
 
+/** Allowlisted interaction categories; these values are serialized as diagnostic tokens. */
 internal enum class TraceEvent {
     SCREEN_SHOWN,
     FOCUS_ENTERED,
@@ -34,6 +41,7 @@ internal enum class TraceEvent {
     DELETE_CONFIRMED,
 }
 
+/** Allowlisted focus targets; these values intentionally identify categories, not individual items. */
 internal enum class TraceFocus {
     KEY_ROW,
     GLOBAL_MENU,

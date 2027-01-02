@@ -25,6 +25,10 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.spec.GCMParameterSpec
 
+/**
+ * A signing identity plus its local key-storage reference and verified destination bindings.
+ * An empty [hostBindings] list intentionally permits any verified destination.
+ */
 internal data class EnrolledKey(
     val id: String,
     val name: String,
@@ -51,6 +55,7 @@ internal enum class KeyStorage { KEYSTORE, SOFTWARE }
 
 internal enum class KeyOrigin { LOCAL, REMOTE_SSH_ADD, CONFIG_IMPORT }
 
+/** A pinned SSH transport profile; its key is separate from the signing keys it allows. */
 internal data class EnrolledWorkstation(
     val id: String,
     val name: String,
@@ -64,6 +69,7 @@ internal data class EnrolledWorkstation(
     val allowedKeyIds: Set<String>,
 )
 
+/** Uses the configured socket, or derives the OpenSSH agent-directory path when omitted. */
 internal fun EnrolledWorkstation.agentSocketPath(): String {
     if (socket.isNotBlank()) return socket
     val safeUser = defaultAgentHomeSegment(username)
@@ -136,6 +142,7 @@ internal class EnrollmentStore(
         writePublicFiles()
     }
 
+    /** Creates a non-exportable signing key in Android Keystore for the supplied destinations. */
     fun createKey(
         name: String,
         host: String,
@@ -171,6 +178,7 @@ internal class EnrollmentStore(
         return created
     }
 
+    /** Creates software signing material and stores it wrapped by an Android Keystore key. */
     fun createExportableKey(
         name: String,
         host: String,
@@ -414,6 +422,7 @@ internal class EnrollmentStore(
         return created
     }
 
+    /** Exports profile metadata, optionally including software private keys in an encrypted bundle. */
     fun exportConfig(
         passphrase: CharArray? = null,
         includeSoftwarePrivateKeys: Boolean = passphrase != null,
@@ -453,6 +462,7 @@ internal class EnrollmentStore(
             passphrase,
         )
 
+    /** Validates the full bundle before adding profiles; imported Keystore identities get fresh keys. */
     fun importConfig(
         bytes: ByteArray,
         passphrase: CharArray? = null,
@@ -621,6 +631,7 @@ internal class EnrollmentStore(
         persist()
     }
 
+    /** Removes the profile and permissions immediately; returns whether alias cleanup completed. */
     fun removeKey(id: String): Boolean {
         val removed = keys.firstOrNull { it.id == id } ?: return cleanupAliases.isEmpty()
         keys = keys.filterNot { it.id == id }
@@ -633,6 +644,7 @@ internal class EnrollmentStore(
         return clean
     }
 
+    /** Removes the workstation profile; returns whether its transport-key alias cleanup completed. */
     fun removeWorkstation(id: String): Boolean {
         val removed = workstations.firstOrNull { it.id == id } ?: return cleanupAliases.isEmpty()
         workstations = workstations.filterNot { it.id == id }

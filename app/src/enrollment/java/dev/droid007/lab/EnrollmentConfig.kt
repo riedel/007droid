@@ -10,6 +10,10 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
+/**
+ * Portable key metadata; [hostBindings] is null only for legacy single-destination data,
+ * while an empty list deliberately means the key is unrestricted.
+ */
 internal data class ConfigKey(
     val id: String,
     val name: String,
@@ -22,6 +26,7 @@ internal data class ConfigKey(
     val hostBindings: List<KeyDestinationBinding>? = null,
 )
 
+/** Workstation connection metadata, with signing-key references expressed as config IDs. */
 internal data class ConfigWorkstation(
     val id: String,
     val name: String,
@@ -33,11 +38,13 @@ internal data class ConfigWorkstation(
     val allowedKeyIds: Set<String>,
 )
 
+/** The key and workstation profiles carried by an enrollment bundle. */
 internal data class EnrollmentConfig(
     val keys: List<ConfigKey>,
     val workstations: List<ConfigWorkstation>,
 )
 
+/** Non-secret details shown for review before a configuration is imported. */
 internal data class ConfigProfilePreview(
     val name: String,
     val host: String,
@@ -46,7 +53,13 @@ internal data class ConfigProfilePreview(
     val type: String,
 )
 
-/** JSON contains only public configuration. Optional encryption protects metadata, never Keystore keys. */
+/**
+ * Plaintext JSON contains only public configuration; encrypted bundles may also carry software private keys.
+ * Android Keystore private keys remain device-bound and are never included in the bundle.
+ *
+ * Import/export examples: `EnrollmentConfigTest.plainJsonRoundTripsOnlyConfigurationMetadata`,
+ * `EnrollmentConfigTest.softwarePrivateMaterialCanOnlyTravelInsideAnEncryptedBundle`.
+ */
 internal object EnrollmentConfigCodec {
     private const val FORMAT = "007droid-enrollment"
     private const val VERSION = 1
@@ -54,6 +67,7 @@ internal object EnrollmentConfigCodec {
     private const val MAX_BYTES = 1_048_576
     private val aad = "$FORMAT:$VERSION".toByteArray(Charsets.UTF_8)
 
+    /** Encodes metadata as JSON; software private keys require passphrase-protected encryption. */
     fun encode(
         config: EnrollmentConfig,
         passphrase: CharArray? = null,
@@ -137,6 +151,7 @@ internal object EnrollmentConfigCodec {
         }
     }
 
+    /** Checks the supported envelope header and reports whether decoding needs a passphrase. */
     fun requiresPassword(bytes: ByteArray): Boolean {
         require(bytes.size in 1..MAX_BYTES) { "Configuration must be smaller than 1 MB." }
         val envelope = JSONObject(bytes.toString(Charsets.UTF_8))
@@ -146,6 +161,7 @@ internal object EnrollmentConfigCodec {
         return envelope.optBoolean("encrypted")
     }
 
+    /** Decodes and validates an enrollment bundle before any profiles are installed. */
     fun decode(
         bytes: ByteArray,
         passphrase: CharArray? = null,
@@ -286,6 +302,7 @@ internal object EnrollmentConfigCodec {
         return EnrollmentConfig(keys, workstations)
     }
 
+    /** Builds review rows and derives displayed host-key fingerprints from their pins. */
     fun previews(config: EnrollmentConfig): List<ConfigProfilePreview> =
         config.keys.flatMap { key ->
             val bindings = key.hostBindings ?: listOf(KeyDestinationBinding(key.host, key.username, key.hostKey))

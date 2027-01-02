@@ -81,6 +81,7 @@ internal fun ApprovalTheme(
     }
 }
 
+/** Renders the active prompt or home state; callbacks carry the request ID to reject stale actions. */
 @Composable
 internal fun ApprovalScreen(
     state: ApprovalState,

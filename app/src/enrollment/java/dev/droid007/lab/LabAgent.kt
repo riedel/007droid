@@ -17,12 +17,14 @@ import java.security.spec.ECPoint
 import java.security.spec.ECPrivateKeySpec
 import java.security.spec.ECPublicKeySpec
 
+/** A host-key-pinned destination; [hostKey] is the complete serialized SSH public-key blob. */
 internal data class LabDestination(
     val host: String,
     val username: String,
     val hostKey: ByteArray,
 )
 
+/** Destination bindings and the optional single forwarding-hop host key authorized for an agent connection. */
 internal data class LabTarget(
     val keyName: String,
     val hostBindings: List<KeyDestinationBinding>,
@@ -61,6 +63,7 @@ internal data class LabTarget(
             }
     val hostKey: ByteArray get() = destinations.firstOrNull()?.hostKey ?: byteArrayOf()
 
+    /** Returns only bindings pinned to [hostKey], or creates a live-host pin for an unrestricted profile. */
     fun bindingsForLiveHost(hostKey: ByteArray): List<KeyDestinationBinding> =
         if (hostBindings.isEmpty()) {
             listOf(KeyDestinationBinding("", "", Base64.toBase64String(hostKey)))
@@ -99,16 +102,19 @@ internal class SessionReplayCache(
 internal val agentFailure = byteArrayOf(5)
 
 internal sealed interface AgentAction {
+    /** A protocol reply that does not require user approval or signing. */
     data class Reply(
         val payload: ByteArray,
     ) : AgentAction
 
+    /** A validated host-bound authentication request awaiting explicit approval. */
     data class Confirm(
         val payload: ByteArray,
         val forwarded: Boolean,
         val identity: VerifiedIdentity,
     ) : AgentAction
 
+    /** A validated remote ssh-add request scoped to the currently bound destination host key. */
     data class AddIdentity(
         val pair: KeyPair,
         val comment: String,
@@ -116,7 +122,12 @@ internal sealed interface AgentAction {
     ) : AgentAction
 }
 
-/** One connection to a pinned target, with at most one explicitly enrolled forwarding hop. */
+/**
+ * One connection to a pinned target, with at most one explicitly enrolled forwarding hop.
+ *
+ * Protocol/security examples: `LabAgentTest.rejectsAlteredUsernameSessionDestinationAndUnboundAuthentication`,
+ * `LabAgentTest.failsClosedOnUnknownKeyManagementAndMalformedFrames`.
+ */
 internal class LabAgent(
     private val signer: KeyPair,
     private val target: LabTarget,
@@ -129,6 +140,7 @@ internal class LabAgent(
     private var boundHostKey: ByteArray? = null
     private var requestedSignature = false
 
+    /** Parses one SSH-agent request frame and fails closed on malformed or unsupported messages. */
     fun accept(frame: ByteArray): AgentAction =
         try {
             val message = Buffer.PlainBuffer(frame)
@@ -194,6 +206,7 @@ internal class LabAgent(
             }
         }.getOrDefault(false)
 
+    /** Encodes a signature for the confirmation payload using the configured signer. */
     fun sign(request: AgentAction.Confirm): ByteArray {
         val encoded =
             if (keystoreBacked) {
