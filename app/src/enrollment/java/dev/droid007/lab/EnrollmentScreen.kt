@@ -507,6 +507,11 @@ internal fun EnrollmentHome(
                     }
                     false
                 },
+            properties =
+                DialogProperties(
+                    dismissOnBackPress = true,
+                    dismissOnClickOutside = false,
+                ),
             onDismissRequest = {
                 facilitatorA11yTrace.record(TraceScreen.KEY_DELETE_DIALOG, TraceEvent.KEY_BACK)
                 facilitatorA11yTrace.record(TraceScreen.KEY_DELETE_DIALOG, TraceEvent.DIALOG_DISMISSED)
