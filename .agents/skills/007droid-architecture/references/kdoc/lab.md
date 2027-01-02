@@ -5,7 +5,7 @@ Generated from release-source KDoc; Kotlin standard-library links and repeated m
 ## AddWorkstationDialog
 
 @[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)
-internal fun AddWorkstationDialog(onDismiss: () -> Unit, onSave: (String, String, String, String, String) -> Unit, discoverHostKey: suspend (String, Int) -> String = { host, port ->
+internal fun AddWorkstationDialog(onDismiss: () -> Unit, onSave: (String, String, String, String, String) -> Unit, onExternalLinkFailure: () -> Unit = {}, discoverHostKey: suspend (String, Int) -> String = { host, port ->
         HostKeyDiscovery.discover(host, port)
     })
 Collects workstation details and treats a discovered host key as untrusted until independently confirmed.
@@ -517,6 +517,13 @@ fun decodeHostKey(encoded: String): ByteArray
 #### parseHostKey
 
 fun parseHostKey(line: String): ParsedHostKey
+Parses a supported OpenSSH host key and derives its SHA-256 fingerprint.
+Parsing does not establish trust. The caller must independently verify the fingerprint before saving the returned key as a destination binding or workstation pin.
+
+#### parseStoredHostKey
+
+fun parseStoredHostKey(encoded: String): ParsedHostKey
+Parses a stored OpenSSH key blob and derives the same fingerprint used by parseHostKey.
 
 #### publicKeyLine
 
@@ -648,7 +655,8 @@ Implementations may discard the event; callers must not depend on tracing for UI
 ## HostKeyDiscovery
 
 internal object HostKeyDiscovery
-Fetches the negotiated SSH host key without authenticating or trusting it for a session.
+Fetches a supported SSH host key without authenticating or trusting it for a session.
+Discovery offers the app's supported Ed25519, ECDSA P-256/P-384/P-521, and RSA/SHA-2 host-key algorithms. The returned key must still be verified out of band and explicitly confirmed by the user before it is saved as a pin.
 
 ### discover
 
@@ -697,7 +705,7 @@ internal enum class KeyStorage : Enum<KeyStorage>
 ## LabAgent
 
 internal class LabAgent(signer: [KeyPair](https://developer.android.com/reference/kotlin/java/security/KeyPair.html), target: LabTarget, reserveSession: (ByteArray) -> Boolean, keystoreBacked: Boolean = false)
-One connection to a pinned target, with at most one explicitly enrolled forwarding hop. Each signature requires a host-bound request for the selected key. Configured destination bindings check the host-key pin and any nonblank username; empty bindings accept any live host-bound destination and surface its fingerprint and username for approval. The agent layer handles SSH-agent frames only; it does not inspect command, repository, or application intent.
+One connection to a pinned target, with at most one explicitly enrolled forwarding hop. Each signature requires a host-bound request for the selected key. Configured destination bindings check the host-key pin and any nonblank username; empty bindings accept any live host-bound destination and surface its fingerprint and username for approval. Session-bind host signatures must match the pinned key type; RSA host keys use SHA-2 signatures, not the legacy SHA-1 {@code ssh-rsa} signature. The agent layer handles SSH-agent frames only; it does not inspect command, repository, or application intent.
 Protocol/security examples: `LabAgentTest.rejectsAlteredUsernameSessionDestinationAndUnboundAuthentication`, `LabAgentTest.signsTheExactHostBoundPayloadOnlyOnce`, `LabAgentTest.destinationBindingsMatchPinnedHostKeyAndOptionalUsername`, `LabAgentTest.emptyDestinationBindingsAreUnrestrictedButShowLiveFingerprintAndUsername`, `LabAgentTest.failsClosedOnUnknownKeyManagementAndMalformedFrames`.
 
 ### LabAgent constructor
@@ -826,6 +834,33 @@ open override fun close()
 fun connect(endpoint: LabEndpoint, credential: [KeyPair](https://developer.android.com/reference/kotlin/java/security/KeyPair.html), keystoreBackedCredential: Boolean = false, accept: (AbstractForwardedChannel) -> Unit)
 Authenticates to the pinned endpoint and requests forwarding for its socket.
 The supplied callback receives each accepted forwarded channel; callers own the resulting channel lifecycle.
+
+## NistCryptoGuidanceNotice
+
+@[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)
+internal fun NistCryptoGuidanceNotice(text: String, onExternalLinkFailure: () -> Unit)
+
+## NistCryptoGuidance
+
+internal object NistCryptoGuidance
+UI-only snapshot of NIST's public-key transition timeline.
+Keep the review date, source, and summaries together so policy updates are easy to apply. This snapshot is informational; the linked NIST page is authoritative and can change independently.
+
+### HOST_KEYS constructor
+
+const val HOST_KEYS: String
+
+### LAST_REVIEWED constructor
+
+const val LAST_REVIEWED: String
+
+### SIGNING_KEYS constructor
+
+const val SIGNING_KEYS: String
+
+### TIMELINE_URL constructor
+
+const val TIMELINE_URL: String
 
 ## ParsedHostKey
 
@@ -1015,6 +1050,10 @@ internal fun documentationUri(): [Uri](https://developer.android.com/reference/k
 ## feedbackIssueUri
 
 internal fun feedbackIssueUri(versionName: String): [Uri](https://developer.android.com/reference/kotlin/android/net/Uri.html)
+
+## hostKeyDiscoveryConfig
+
+internal fun hostKeyDiscoveryConfig(): DefaultConfig
 
 ## initializeLabCryptoProvider
 
