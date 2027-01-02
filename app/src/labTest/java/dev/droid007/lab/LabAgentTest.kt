@@ -157,12 +157,12 @@ class LabAgentTest {
     }
 
     @Test
-    fun rsaHostboundSessionRequiresSha2Signature() {
+    fun rsaHostboundSessionAcceptsSmallerKeysButRequiresSha2Signature() {
         val rsaHost =
             KeyPairGenerator
                 .getInstance("RSA")
                 .apply {
-                    initialize(2048)
+                    initialize(1024)
                 }.generateKeyPair()
         val rsaBlob = blob(rsaHost)
         val rsaTarget =
@@ -185,6 +185,15 @@ class LabAgentTest {
         val rsaAgent = LabAgent(signer, rsaTarget, reserveSession = { true })
         assertReply(6, rsaAgent.accept(bind(rsaHost, session)))
         assertTrue(rsaAgent.accept(signRequest(username = "git", hostBlob = rsaBlob)) is AgentAction.Confirm)
+
+        val unrestrictedAgent =
+            LabAgent(
+                signer,
+                LabTarget("Unrestricted RSA-bound key", emptyList(), emptyList(), null, null),
+                reserveSession = { true },
+            )
+        assertReply(6, unrestrictedAgent.accept(bind(rsaHost, session)))
+        assertTrue(unrestrictedAgent.accept(signRequest(username = "git", hostBlob = rsaBlob)) is AgentAction.Confirm)
 
         val legacyRsaAgent = LabAgent(signer, rsaTarget, reserveSession = { true })
         assertReply(28, legacyRsaAgent.accept(bindRsaSha1(rsaHost, forwardingSession)))
