@@ -84,12 +84,12 @@ val payload: ByteArray
 
 ## ConfigKey
 
-internal data class ConfigKey(val id: String, val name: String, val host: String, val username: String, val hostKey: String, val publicKey: String = &quot;&quot;, val privateKeyPkcs8: String? = null, val origin: String = KeyOrigin.LOCAL.name, val hostBindings: List<KeyDestinationBinding>? = null)
+internal data class ConfigKey(val id: String, val name: String, val host: String, val username: String, val hostKey: String, val publicKey: String = "", val privateKeyPkcs8: String? = null, val origin: String = KeyOrigin.LOCAL.name, val hostBindings: List<KeyDestinationBinding>? = null)
 Portable key metadata; hostBindings is null only for legacy single-destination data, while an empty list deliberately means the key is unrestricted.
 
 ## ConfigKey constructor
 
-constructor(id: String, name: String, host: String, username: String, hostKey: String, publicKey: String = &quot;&quot;, privateKeyPkcs8: String? = null, origin: String = KeyOrigin.LOCAL.name, hostBindings: List<KeyDestinationBinding>? = null)
+constructor(id: String, name: String, host: String, username: String, hostKey: String, publicKey: String = "", privateKeyPkcs8: String? = null, origin: String = KeyOrigin.LOCAL.name, hostBindings: List<KeyDestinationBinding>? = null)
 
 ## hostBindings
 
@@ -498,7 +498,7 @@ Configuration imports are previewed and require an explicit fingerprint confirma
 
 ## EnrollmentStore
 
-internal class EnrollmentStore(context: [Context](https://developer.android.com/reference/kotlin/android/content/Context.html), preferencesName: String = &quot;enrollment-v1&quot;)
+internal class EnrollmentStore(context: [Context](https://developer.android.com/reference/kotlin/android/content/Context.html), preferencesName: String = "enrollment-v1")
 Public profiles are persisted with Keystore aliases or Keystore-wrapped software private keys.
 ## Types
 | Name | Summary |
@@ -523,7 +523,7 @@ fun publicKeyLine(key: [PublicKey](https://developer.android.com/reference/kotli
 
 ## EnrollmentStore constructor
 
-constructor(context: [Context](https://developer.android.com/reference/kotlin/android/content/Context.html), preferencesName: String = &quot;enrollment-v1&quot;)
+constructor(context: [Context](https://developer.android.com/reference/kotlin/android/content/Context.html), preferencesName: String = "enrollment-v1")
 
 ## activityLog
 

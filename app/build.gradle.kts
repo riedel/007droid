@@ -160,6 +160,7 @@ val compactDokkaPublication by tasks.registering {
                                         .replace(Regex("""\[release](?:<br>)?"""), "")
                                         .replace("&lt;", "<")
                                         .replace("&gt;", ">")
+                                        .replace("&quot;", "\"")
                                         .replace("&amp;", "&")
                                         .takeUnless { it.isBlank() || it.trim() == "\\" }
                                 }

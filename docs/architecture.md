@@ -3,7 +3,7 @@
 This is a map of the implemented app, not a feature roadmap. Start here to find
 the owner of a behavior; use KDoc at the linked types and functions for its
 current contract. File paths below follow the Android source sets configured in
-[`app/build.gradle.kts`](../app/build.gradle.kts#L58).
+[`app/build.gradle.kts`](../app/build.gradle.kts).
 
 ## System boundary
 
