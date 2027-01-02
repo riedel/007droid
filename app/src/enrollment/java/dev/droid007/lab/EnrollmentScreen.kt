@@ -498,11 +498,6 @@ internal fun EnrollmentHome(
                                     TraceScreen.KEY_DELETE_DIALOG,
                                     TraceEvent.KEY_ENTER,
                                 )
-                            AndroidKeyEvent.KEYCODE_BACK ->
-                                facilitatorA11yTrace.record(
-                                    TraceScreen.KEY_DELETE_DIALOG,
-                                    TraceEvent.KEY_BACK,
-                                )
                         }
                     }
                     false
