@@ -53,12 +53,14 @@ if [[ $command == start ]]; then
     chmod 700 "$output"
     mkdir "$dir"
     chmod 700 "$dir"
-    (umask 077; printf '%s\n' "$serial" > "$dir/device")
+    start_attempted=0
     cleanup_failed_start() {
         status=$?
         trap - EXIT
         if [[ $status != 0 ]]; then
-            if clear_device_trace; then
+            if [[ $start_attempted == 0 ]]; then
+                rm -f "$dir/device"
+            elif clear_device_trace; then
                 rm -f "$dir/device"
             else
                 echo 'Could not clear trace data after failed start; session marker retained for retry.' >&2
@@ -67,7 +69,9 @@ if [[ $command == start ]]; then
         exit "$status"
     }
     trap cleanup_failed_start EXIT
+    (umask 077; printf '%s\n' "$serial" > "$dir/device")
     android shell run-as "$package" rm -f "files/debug-screenshot-fixture-result"
+    start_attempted=1
     result=$(android shell am start -W -n "$component" -a "$start_action" 2>&1)
     grep -q '^Status: ok' <<<"$result" || {
         printf 'Could not start debug trace action: %s\n' "$result" >&2
