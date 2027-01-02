@@ -40,7 +40,8 @@ The main dependency path is `MainActivity` → `EnrollmentController` →
 controller serves forwarded channels through `LabAgent`; a validated approval
 request flows through `ApprovalModel` to `ApprovalScreen`. The user's decision
 returns to the controller, which completes the waiting request, signs with
-`LabAgent` on approval, or sends a failure reply otherwise.
+`LabAgent` on approval, or returns a failure reply on denial or timeout.
+Disconnect cancels the waiter and closes the tunnel.
 
 ### Source-set boundaries
 
