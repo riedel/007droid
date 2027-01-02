@@ -54,7 +54,8 @@ internal data class ConfigProfilePreview(
 )
 
 /**
- * JSON contains only public configuration. Optional encryption protects metadata, never Keystore keys.
+ * Plaintext JSON contains only public configuration; encrypted bundles may also carry software private keys.
+ * Android Keystore private keys remain device-bound and are never included in the bundle.
  *
  * Import/export examples: `EnrollmentConfigTest.plainJsonRoundTripsOnlyConfigurationMetadata`,
  * `EnrollmentConfigTest.softwarePrivateMaterialCanOnlyTravelInsideAnEncryptedBundle`.
