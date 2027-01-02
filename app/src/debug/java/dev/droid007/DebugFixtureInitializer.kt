@@ -48,7 +48,15 @@ class DebugFixtureInitializer : ComponentActivity() {
     private fun clearTrace() {
         deleteFile(TRACE_ENABLED_FILE)
         deleteFile(TRACE_FILE)
-        getExternalFilesDir(TRACE_DIRECTORY)?.resolve(TRACE_FILE)?.delete()
+        val externalTrace =
+            getExternalFilesDir(TRACE_DIRECTORY)?.resolve(TRACE_FILE)
+                ?: error("No app-specific external files directory")
+        externalTrace.delete()
+        check(
+            !fileList().contains(TRACE_ENABLED_FILE) &&
+                !fileList().contains(TRACE_FILE) &&
+                !externalTrace.exists(),
+        ) { "Could not remove facilitator trace data" }
     }
 
     companion object {
