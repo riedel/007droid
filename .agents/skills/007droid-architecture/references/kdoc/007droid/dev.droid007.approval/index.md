@@ -1,0 +1,32 @@
+//[007droid](../../index.md)/[dev.droid007.approval](index.md)
+
+# Package-level declarations
+
+## Types
+
+| Name | Summary |
+|---|---|
+| [ApprovalModel](-approval-model/index.md) | [release]<br>internal class [ApprovalModel](-approval-model/index.md)(nowMillis: () -&gt; [Long](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html)) : [ViewModel](https://developer.android.com/reference/kotlin/androidx/lifecycle/ViewModel.html)<br>Main-thread state for a single live request. Nothing survives process death. |
+| [ApprovalRequest](-approval-request/index.md) | [release]<br>internal data class [ApprovalRequest](-approval-request/index.md)(val id: [Long](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html), val identity: [VerifiedIdentity](-verified-identity/index.md), val reportedCaller: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html)?, val deadlineMillis: [Long](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html))<br>A uniquely identified approval prompt with an absolute deadline in the model's clock domain. |
+| [ApprovalResult](-approval-result/index.md) | [release]<br>internal enum class [ApprovalResult](-approval-result/index.md) : [Enum](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-enum/index.html)&lt;[ApprovalResult](-approval-result/index.md)&gt; |
+| [ApprovalState](-approval-state/index.md) | [release]<br>internal sealed interface [ApprovalState](-approval-state/index.md)<br>UI-facing state for the current request; replacing a pending request invalidates its old ID. |
+| [AppThemeMode](-app-theme-mode/index.md) | [release]<br>internal enum class [AppThemeMode](-app-theme-mode/index.md) : [Enum](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-enum/index.html)&lt;[AppThemeMode](-app-theme-mode/index.md)&gt; |
+| [Mark](-mark/index.md) | [release]<br>internal enum class [Mark](-mark/index.md) : [Enum](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-enum/index.html)&lt;[Mark](-mark/index.md)&gt; <br>Decorative silhouettes on a 24-unit grid. Their adjacent labels carry the meaning. |
+| [VerifiedIdentity](-verified-identity/index.md) | [release]<br>internal data class [VerifiedIdentity](-verified-identity/index.md)(val host: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), val username: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), val fingerprint: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), val hop: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html)? = null, val keyName: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html)? = null)<br>Destination and key identity verified by the connection flow, not caller-reported context. |
+
+## Properties
+
+| Name | Summary |
+|---|---|
+| [approvalDemoNotice](approval-demo-notice.md) | [release]<br>internal val [approvalDemoNotice](approval-demo-notice.md): [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html)? = null |
+
+## Functions
+
+| Name | Summary |
+|---|---|
+| [ApprovalDemo](-approval-demo.md) | [release]<br>@[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)<br>internal fun [ApprovalDemo](-approval-demo.md)(model: [ApprovalModel](-approval-model/index.md)) |
+| [ApprovalScreen](-approval-screen.md) | [release]<br>@[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)<br>internal fun [ApprovalScreen](-approval-screen.md)(state: [ApprovalState](-approval-state/index.md), onDecision: (id: [Long](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html), approve: [Boolean](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html)) -&gt; [Unit](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html), notice: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html)? = null, lastKeyName: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html)? = null, pendingKeyAction: () -&gt; [Unit](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html)? = null, demo: @[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)() -&gt; [Unit](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html) = {})<br>Renders the active prompt or home state; callbacks carry the request ID to reject stale actions. |
+| [ApprovalTheme](-approval-theme.md) | [release]<br>@[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)<br>internal fun [ApprovalTheme](-approval-theme.md)(themeMode: [AppThemeMode](-app-theme-mode/index.md)? = null, onThemeModeChange: ([AppThemeMode](-app-theme-mode/index.md)) -&gt; [Unit](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html)? = null, content: @[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)() -&gt; [Unit](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html)) |
+| [CardTitle](-card-title.md) | [release]<br>@[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)<br>internal fun [CardTitle](-card-title.md)(mark: [Mark](-mark/index.md), label: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), tint: [Color](https://developer.android.com/reference/kotlin/androidx/compose/ui/graphics/Color.html)) |
+| [Glyph](-glyph.md) | [release]<br>@[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)<br>internal fun [Glyph](-glyph.md)(mark: [Mark](-mark/index.md), tint: [Color](https://developer.android.com/reference/kotlin/androidx/compose/ui/graphics/Color.html) = LocalContentColor.current, size: [Dp](https://developer.android.com/reference/kotlin/androidx/compose/ui/unit/Dp.html) = 24.dp) |
+| [Panel](-panel.md) | [release]<br>@[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)<br>internal fun [Panel](-panel.md)(content: @[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)[ColumnScope](https://developer.android.com/reference/kotlin/androidx/compose/foundation/layout/ColumnScope.html).() -&gt; [Unit](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-unit/index.html)) |

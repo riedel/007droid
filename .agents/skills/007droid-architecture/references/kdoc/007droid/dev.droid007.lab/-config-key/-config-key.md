@@ -1,0 +1,6 @@
+//[007droid](../../../index.md)/[dev.droid007.lab](../index.md)/[ConfigKey](index.md)/[ConfigKey](-config-key.md)
+
+# ConfigKey
+
+[release]\
+constructor(id: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), name: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), host: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), username: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), hostKey: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), publicKey: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html) = &quot;&quot;, privateKeyPkcs8: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html)? = null, origin: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html) = KeyOrigin.LOCAL.name, hostBindings: [List](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html)&lt;[KeyDestinationBinding](../-key-destination-binding/index.md)&gt;? = null)

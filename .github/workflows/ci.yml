@@ -40,3 +40,8 @@ jobs:
           :app:assembleDebug
           :app:assembleRelease
           :app:assembleDebugAndroidTest
+
+      - name: Verify generated KDoc reference
+        run: |
+          devenv --no-tui shell -- ./gradlew :app:dokkaGeneratePublicationMarkdown
+          test -z "$(git status --porcelain --untracked-files=all -- .agents/skills/007droid-architecture/references/kdoc)"

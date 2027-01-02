@@ -1,0 +1,6 @@
+//[007droid](../../../index.md)/[dev.droid007.lab](../index.md)/[EnrolledKey](index.md)/[EnrolledKey](-enrolled-key.md)
+
+# EnrolledKey
+
+[release]\
+constructor(id: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), name: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), host: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), username: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), hostKey: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), alias: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html)?, publicLine: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html), storage: [KeyStorage](../-key-storage/index.md) = KeyStorage.KEYSTORE, origin: [KeyOrigin](../-key-origin/index.md) = KeyOrigin.LOCAL, wrappedPrivateKey: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html)? = null, wrapIv: [String](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html)? = null, hostBindings: [List](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html)&lt;[KeyDestinationBinding](../-key-destination-binding/index.md)&gt; = listOf(KeyDestinationBinding(host, username, hostKey)))

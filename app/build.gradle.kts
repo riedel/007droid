@@ -1,3 +1,6 @@
+import org.jetbrains.dokka.gradle.formats.DokkaFormatPlugin
+import org.jetbrains.dokka.gradle.internal.InternalDokkaGradlePluginApi
+
 buildscript {
     if (providers.gradleProperty("enableHotSwan").orNull == "true") {
         val catalog = project.extensions.getByType<VersionCatalogsExtension>().named("libs")
@@ -12,6 +15,36 @@ buildscript {
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.dokka)
+}
+
+// Dokka's optional GitHub-Flavored Markdown renderer is experimental; pin it
+// to the same version as the Gradle plugin and keep it build-only.
+@OptIn(InternalDokkaGradlePluginApi::class)
+abstract class DokkaMarkdownPlugin : DokkaFormatPlugin(formatName = "markdown") {
+    override fun DokkaFormatPlugin.DokkaFormatPluginContext.configure() {
+        project.dependencies {
+            dokkaPlugin(dokka("gfm-plugin"))
+            formatDependencies.dokkaPublicationPluginClasspathApiOnly.dependencies.addLater(
+                dokka("gfm-template-processing-plugin"),
+            )
+        }
+    }
+}
+
+apply<DokkaMarkdownPlugin>()
+
+dokka {
+    moduleName.set("007droid")
+    dokkaPublications.named("markdown") {
+        outputDirectory.set(rootProject.layout.projectDirectory.dir(".agents/skills/007droid-architecture/references/kdoc"))
+    }
+    dokkaSourceSets.configureEach {
+        documentedVisibilities(
+            org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier.Public,
+            org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier.Internal,
+        )
+    }
 }
 
 val hotSwanEnabled = providers.gradleProperty("enableHotSwan").orNull == "true"
