@@ -45,7 +45,7 @@ The facilitator restored ERROR logging and ended the reader session. A device ch
 
 ## Recording
 
-Use the [setup instructions](accessibility-walkthrough.md). On a disposable guest with TalkBack verbose logging temporarily enabled, the facilitator runs `SESSION=trial1 bash .agents/skills/android-dev-kit/scripts/speech-only.sh SERIAL launch` (set `ANDROID_APP_PACKAGE` for a different configured variant) and verifies `app_current`. Use a new session name for each task. The participant runs the following once per action, replacing the comment and key:
+Use the [setup instructions](accessibility-walkthrough.md). On a disposable guest with TalkBack verbose logging temporarily enabled, the facilitator runs `SESSION=trial1 bash .agents/skills/android-dev-kit/scripts/speech-only.sh SERIAL launch` using the default package from `config/android-app.env` (the current app includes enrollment; no `.enrollment` package override is needed) and verifies `app_current`. Use a new session name for each task. The participant runs the following once per action, replacing the comment and key:
 
 ```sh
 SESSION=trial1 COMMENT='I heard the account name.' bash .agents/skills/android-dev-kit/scripts/speech-only.sh SERIAL tab
