@@ -24,6 +24,7 @@ import java.security.Security
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** Connection parameters for one enrolled workstation, including its pinned host-key fingerprint and Unix socket. */
 internal data class LabEndpoint(
     val host: String,
     val port: Int,
@@ -41,6 +42,11 @@ internal class LabTransport : Closeable {
         }
     private val client by ssh
 
+    /**
+     * Authenticates to the pinned endpoint and requests forwarding for its socket.
+     *
+     * The supplied callback receives each accepted forwarded channel; callers own the resulting channel lifecycle.
+     */
     fun connect(
         endpoint: LabEndpoint,
         credential: KeyPair,

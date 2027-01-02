@@ -36,6 +36,11 @@ import java.util.concurrent.atomic.AtomicLong
 private const val ENROLLMENT_APPROVAL_MILLIS = 30_000L
 private const val REMOTE_KEY_ADD_MILLIS = 60_000L
 
+/**
+ * Parses `host[:port]` and bracketed IPv6 endpoints; unbracketed IPv6 is treated as a host.
+ *
+ * Uses port 22 when no port is supplied.
+ */
 internal fun parseSshEndpoint(value: String): Pair<String, Int> {
     val input = value.trim()
     require(input.isNotEmpty()) { "Enter a workstation hostname or IP address." }
@@ -60,6 +65,7 @@ internal fun parseSshEndpoint(value: String): Pair<String, Int> {
     return parsed
 }
 
+/** Details requiring explicit user approval before a remote ssh-add identity is stored. */
 internal data class PendingRemoteKeyImport(
     val id: Long,
     val comment: String,
@@ -68,6 +74,7 @@ internal data class PendingRemoteKeyImport(
     val workstationName: String,
 )
 
+/** Owns enrollment UI state and gates agent requests on live user decisions. */
 internal class EnrollmentController(
     application: Application,
 ) : AndroidViewModel(application) {
@@ -401,6 +408,7 @@ internal class EnrollmentController(
         updateStatus("Disconnected. The remote socket is no longer available.")
     }
 
+    /** Completes only the currently pending approval whose request ID matches [id]. */
     fun decide(
         id: Long,
         approve: Boolean,

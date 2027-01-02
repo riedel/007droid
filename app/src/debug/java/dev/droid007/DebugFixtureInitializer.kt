@@ -28,12 +28,14 @@ class DebugFixtureInitializer : ComponentActivity() {
         finish()
     }
 
+    /** Enables a fresh trace, removing any previously exported copy as well. */
     private fun startTrace() {
         openFileOutput(TRACE_ENABLED_FILE, MODE_PRIVATE).use { }
         openFileOutput(TRACE_FILE, MODE_PRIVATE).use { }
         getExternalFilesDir(TRACE_DIRECTORY)?.resolve(TRACE_FILE)?.delete()
     }
 
+    /** Disables recording before copying the private trace to app-specific external storage. */
     private fun exportTrace() {
         deleteFile(TRACE_ENABLED_FILE)
         val destination =
@@ -45,6 +47,7 @@ class DebugFixtureInitializer : ComponentActivity() {
         }
     }
 
+    /** Removes both private and exported trace data and verifies that cleanup completed. */
     private fun clearTrace() {
         deleteFile(TRACE_ENABLED_FILE)
         deleteFile(TRACE_FILE)

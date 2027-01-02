@@ -83,6 +83,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.bouncycastle.util.encoders.Base64
 
+/**
+ * Renders enrollment state and delegates durable key/workstation changes to [controller].
+ *
+ * Configuration imports are previewed and require an explicit fingerprint confirmation before application.
+ */
 @Composable
 internal fun EnrollmentHome(
     controller: EnrollmentController,
@@ -698,6 +703,7 @@ internal fun EnrollmentHome(
     }
 }
 
+/** Presents a pending remote key upload and submits the user's decision for that request. */
 @Composable
 internal fun RemoteKeyImportPrompt(
     request: PendingRemoteKeyImport,
@@ -734,6 +740,7 @@ internal fun RemoteKeyImportPrompt(
     }
 }
 
+/** Records only a categorical token when focus enters; it does not report focus exits or UI text. */
 private fun Modifier.traceFocus(
     trace: FacilitatorA11yTrace,
     screen: TraceScreen,
@@ -1157,6 +1164,7 @@ private fun AddKeyDialog(
     }
 }
 
+/** Collects one pinned destination binding; removing the last existing binding makes the key unrestricted. */
 @Composable
 private fun KeyBindingsDialog(
     key: EnrolledKey,
@@ -1251,6 +1259,11 @@ private fun KeyBindingsDialog(
     )
 }
 
+/**
+ * Collects workstation details and treats a discovered host key as untrusted until independently confirmed.
+ *
+ * Dismissing the form cancels any in-flight discovery.
+ */
 @Composable
 internal fun AddWorkstationDialog(
     onDismiss: () -> Unit,

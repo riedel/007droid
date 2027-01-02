@@ -140,6 +140,11 @@ internal class LabConnection : ViewModel() {
         private set
     private var transport: LabTransport? = null
 
+    /**
+     * Builds a destination identity only from canonical SSH host-key blobs supplied by the lab.
+     *
+     * Invalid, oversized, or non-canonical keys are rejected rather than treated as a pin.
+     */
     fun target(
         username: String,
         hostKey: String?,
@@ -169,6 +174,7 @@ internal class LabConnection : ViewModel() {
         return publicKeyBlob(publicKey).contentEquals(blob)
     }
 
+    /** Prevents a second concurrent tunnel start; a failed connection can be retried. */
     fun connect(
         endpoint: LabEndpoint,
         target: LabTarget,
@@ -196,6 +202,7 @@ internal class LabConnection : ViewModel() {
         }
     }
 
+    /** Applies a decision only to the currently live request with the matching id. */
     fun decide(
         id: Long,
         approve: Boolean,
@@ -212,6 +219,7 @@ internal class LabConnection : ViewModel() {
         Thread { runCatching { tunnel.close() } }.start()
     }
 
+    /** Requests one approval and returns false on timeout, disconnect, or when another decision is active. */
     private suspend fun confirm(
         identity: VerifiedIdentity,
         frames: Channel<ByteArray>,

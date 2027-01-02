@@ -25,6 +25,7 @@ import dev.droid007.lab.FacilitatorA11yTraceFactory
 import dev.droid007.lab.RemoteKeyImportPrompt
 import kotlinx.coroutines.delay
 
+/** Hosts enrollment and routes the one live approval request to the foreground UI. */
 class MainActivity : ComponentActivity() {
     private val enrollment by viewModels<EnrollmentController>()
     private val facilitatorA11yTrace by lazy { FacilitatorA11yTraceFactory.create(this) }

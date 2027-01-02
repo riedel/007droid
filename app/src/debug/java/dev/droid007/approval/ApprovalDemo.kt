@@ -29,6 +29,7 @@ private val samples = listOf(
     sampleIdentity.copy(host = "nas.home", username = "till", keyName = "Home NAS") to Color(0xFF118138),
 )
 
+/** Offers local sample prompts only; selecting one does not connect to or sign in to a host. */
 @Composable
 internal fun ApprovalDemo(model: ApprovalModel) {
     fun preview(identity: VerifiedIdentity) {
