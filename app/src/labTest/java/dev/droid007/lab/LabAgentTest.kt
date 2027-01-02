@@ -202,6 +202,20 @@ class LabAgentTest {
         )
         assertTrue(rsaSha512Agent.accept(signRequest(username = "git", hostBlob = rsaBlob)) is AgentAction.Confirm)
 
+        val unrestrictedRsaSha512Agent =
+            LabAgent(
+                signer,
+                LabTarget("Unrestricted RSA-bound key", emptyList(), emptyList(), null, null),
+                reserveSession = { true },
+            )
+        assertReply(
+            6,
+            unrestrictedRsaSha512Agent.accept(bind(rsaHost, session, rsaSignatureAlgorithm = "rsa-sha2-512")),
+        )
+        assertTrue(
+            unrestrictedRsaSha512Agent.accept(signRequest(username = "git", hostBlob = rsaBlob)) is AgentAction.Confirm,
+        )
+
         val legacyRsaAgent = LabAgent(signer, rsaTarget, reserveSession = { true })
         assertReply(28, legacyRsaAgent.accept(bindRsaSha1(rsaHost, forwardingSession)))
     }
