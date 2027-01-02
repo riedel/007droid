@@ -31,7 +31,7 @@ class LabTransportTest {
     }
 
     @Test
-    fun p384HostKeyCanBeDiscoveredAndPinnedByExactFingerprint() {
+    fun p384HostKeyIsAdvertisedAndPinVerifierMatchesExactFingerprint() {
         initializeLabCryptoProvider()
         val generator =
             KeyPairGenerator.getInstance("EC", "BC").apply {

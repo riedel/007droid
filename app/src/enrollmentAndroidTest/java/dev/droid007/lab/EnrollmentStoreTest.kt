@@ -471,31 +471,50 @@ class EnrollmentStoreTest {
     }
 
     @Test
-    fun p384DestinationPinPersistsAndRoundTripsThroughConfiguration() {
+    fun supportedHostKeyPinsPersistAndRoundTripThroughConfiguration() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val sourcePrefs = "p384-pin-source-${UUID.randomUUID()}"
-        val destinationPrefs = "p384-pin-destination-${UUID.randomUUID()}"
+        val sourcePrefs = "host-pins-source-${UUID.randomUUID()}"
+        val destinationPrefs = "host-pins-destination-${UUID.randomUUID()}"
         initializeLabCryptoProvider()
-        val hostPair =
+
+        fun ecPair(curve: String) =
             KeyPairGenerator
                 .getInstance("EC", "BC")
-                .apply {
-                    initialize(ECGenParameterSpec("secp384r1"))
-                }.generateKeyPair()
-        val pin = EnrollmentStore.parseHostKey(EnrollmentStore.publicKeyLine(hostPair.public))
+                .apply { initialize(ECGenParameterSpec(curve)) }
+                .generateKeyPair()
+        val hostPairs =
+            listOf(
+                "Ed25519" to KeyPairGenerator.getInstance("Ed25519", "BC").generateKeyPair(),
+                "P-256" to ecPair("secp256r1"),
+                "P-384" to ecPair("secp384r1"),
+                "P-521" to ecPair("secp521r1"),
+                "RSA-2048" to KeyPairGenerator.getInstance("RSA", "BC").apply { initialize(2048) }.generateKeyPair(),
+                "RSA-4096" to KeyPairGenerator.getInstance("RSA", "BC").apply { initialize(4096) }.generateKeyPair(),
+            )
+        val pins =
+            hostPairs.map { (name, pair) ->
+                name to EnrollmentStore.parseHostKey(EnrollmentStore.publicKeyLine(pair.public))
+            }
         val source = EnrollmentStore(context, sourcePrefs)
         val destination = EnrollmentStore(context, destinationPrefs)
         try {
-            val key = source.createKey("P-384 destination", "target.example", "alice", pin)
+            val keys =
+                pins.mapIndexed { index, (name, pin) ->
+                    source.createKey("$name destination", "target-$index.example", "alice", pin)
+                }
             val configBytes = source.exportConfig()
             val decoded = EnrollmentConfigCodec.decode(configBytes)
-            assertEquals(pin.fingerprint, EnrollmentConfigCodec.previews(decoded).single().fingerprint)
+            val expectedFingerprints = pins.map { (_, pin) -> pin.fingerprint }
+            assertEquals(expectedFingerprints, EnrollmentConfigCodec.previews(decoded).map { it.fingerprint })
 
             destination.importConfig(configBytes)
 
-            val restored = destination.keys.single()
-            assertEquals(key.hostBindings, restored.hostBindings)
-            assertEquals(pin.fingerprint, EnrollmentStore.parseStoredHostKey(restored.hostKey).fingerprint)
+            val restored = destination.keys
+            assertEquals(keys.map { it.hostBindings }, restored.map { it.hostBindings })
+            assertEquals(
+                expectedFingerprints,
+                restored.map { EnrollmentStore.parseStoredHostKey(it.hostKey).fingerprint },
+            )
         } finally {
             source.keys.toList().forEach { source.removeKey(it.id) }
             destination.keys.toList().forEach { destination.removeKey(it.id) }
@@ -510,5 +529,19 @@ class EnrollmentStoreTest {
                 .clear()
                 .commit()
         }
+    }
+
+    @Test
+    fun rsaHostKeysRequireAtLeast2048Bits() {
+        initializeLabCryptoProvider()
+        val weakPair = KeyPairGenerator.getInstance("RSA", "BC").apply { initialize(1024) }.generateKeyPair()
+
+        val failure =
+            runCatching {
+                EnrollmentStore.parseHostKey(EnrollmentStore.publicKeyLine(weakPair.public))
+            }.exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
+        assertEquals("RSA host keys must be at least 2048 bits.", failure?.message)
     }
 }
