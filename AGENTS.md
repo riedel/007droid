@@ -12,6 +12,11 @@
 - Be token-aware rather than assuming delegation is cheaper. For related work, continuing in the primary session may be cheaper because its context is already cached. For an independent task, giving a subagent a short, focused brief may be cheaper than carrying a large unrelated context. Choose based on the task’s actual context and parallelism needs.
 - For background work, use the harness’s built-in completion notifications and session continuation/follow-up features. Do not spawn agents just to wait or poll; continue non-overlapping work when useful, then act on the completion result.
 
+## Pull requests
+
+- Load the [github-pr skill](.agents/skills/android-dev-kit/skills/github-pr/SKILL.md) when opening, updating, or reviewing a PR, including when resuming from a Paseo change-request update. Use the update to trigger a fresh GitHub check of the PR head, CI, and unresolved review threads.
+- During a review loop, request Copilot only after Android checks pass on the current PR head. Preserve the requested review effort (for example, Lite). Reply to each actionable inline finding after pushing its fix; resolve the thread once the fix is verified. Record environment-blocked verification separately from what passed and link the follow-up issue if one exists.
+
 ## Build and verify
 
 - The only Gradle module is `:app`. `de.tillr.droid007/.MainActivity` retains approval state across recreation and renders the app. Synthetic screenshot-profile initialization is available only through a debug-only action; the demo never signs or opens an SSH connection. Never commit fixture private keys.
