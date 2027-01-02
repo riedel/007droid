@@ -13,9 +13,11 @@ phone opens an authenticated SSH connection to the workstation and requests
 remote Unix-socket forwarding. An SSH client on that workstation uses the
 mounted socket to request signatures from the phone.
 
-The phone can verify the workstation's enrolled SSH host key, the destination
-server's host-bound SSH session, the SSH username, and the selected signing
-key. Workstation-supplied caller context is not destination proof. An approval
+The phone can verify the configured SSH endpoint's enrolled host key, the
+destination server's host-bound SSH session, the SSH username, and the selected
+signing key. The endpoint pin authenticates the SSH server endpoint; it does
+not prove which physical workstation or client software is on the other end.
+Workstation-supplied caller context is not destination proof. An approval
 authorizes one signing request, not one shell command or one Git operation.
 
 The configured destination host string is a display label; proof comes from the
@@ -36,7 +38,7 @@ approve a request.
 | Enrollment, active connection, request coordination, and UI-facing state | [`EnrollmentController`](../app/src/enrollment/java/dev/droid007/lab/EnrollmentController.kt) | Coordinates storage, transport, agent requests, and user decisions. |
 | Key/workstation profiles, wrapped software keys, Android Keystore aliases, and public-key files | [`EnrollmentStore`](../app/src/enrollment/java/dev/droid007/lab/EnrollmentStore.kt) | Owns persistence and key lifecycle; hardware-backed private keys stay in Android Keystore. |
 | Versioned config encoding, validation, previews, and optional encryption | [`EnrollmentConfigCodec`](../app/src/enrollment/java/dev/droid007/lab/EnrollmentConfig.kt) | Converts a bundle to validated profiles; `EnrollmentStore.importConfig` installs them only after validation. |
-| Pinned workstation SSH transport and OpenSSH remote socket channels | [`LabTransport`](../app/src/enrollment/java/dev/droid007/lab/LabTransport.kt) | Verifies the saved workstation host-key pin before authenticating and mounting the configured socket. |
+| Pinned workstation SSH transport and OpenSSH remote socket channels | [`LabTransport`](../app/src/enrollment/java/dev/droid007/lab/LabTransport.kt) | Verifies the saved SSH endpoint host-key pin before authenticating and mounting the configured socket; the pin authenticates the endpoint, not the physical machine. |
 | SSH-agent frame parsing, host/session binding, destination checks, and signing | [`LabAgent`](../app/src/enrollment/java/dev/droid007/lab/LabAgent.kt) | Converts a validated request to a protocol reply or an approval prompt; signing is separate and follows approval. |
 | One pending prompt, request IDs, terminal decisions, and deadline checks | [`ApprovalModel`](../app/src/main/java/dev/droid007/approval/ApprovalModel.kt) | Replacing a prompt invalidates its old ID; terminal decisions cannot be reused. |
 | Enrollment and approval rendering | [`EnrollmentScreen`](../app/src/enrollment/java/dev/droid007/lab/EnrollmentScreen.kt), [`ApprovalScreen`](../app/src/main/java/dev/droid007/approval/ApprovalScreen.kt) | UI callbacks return decisions to the controller/model; UI text is not the source of destination verification. |

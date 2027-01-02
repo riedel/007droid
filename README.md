@@ -29,7 +29,7 @@ The server accepts a standard SSH public key. You can keep using your existing t
 |---|---|
 | Destination | The SSH session proved possession of the destination host key. Configured key bindings constrain that host key and, unless blank, the SSH username. The configured host name is a label, not DNS verification. |
 | SSH username and key | The phone checks the account and selected key used by the signing request. |
-| Workstation | The enrolled workstation host key identifies the SSH tunnel that delivered the request; it does not prove which app, repository, or command is running there. |
+| Workstation connection | The enrolled host-key pin authenticates the SSH server endpoint carrying the request; it does not prove which physical machine, app, repository, or command is on the other end. |
 
 An SSH key with no destination bindings can sign for any live host-bound destination; it does not require a previously enrolled destination pin. **Approve once covers one signing request, not one shell command or Git operation.** After login, the server may permit many operations. Use server-side least privilege—for example, a read-only deploy key for a sandbox that should only fetch.
 

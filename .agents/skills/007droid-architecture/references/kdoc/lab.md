@@ -733,7 +733,7 @@ val username: String
 ## LabEndpoint
 
 internal data class LabEndpoint(val host: String, val port: Int, val username: String, val fingerprint: String, val socket: String)
-Connection parameters for one enrolled workstation, including its pinned host-key fingerprint and Unix socket.
+Connection parameters for one configured SSH endpoint, including its host-key pin and Unix socket. The pin authenticates the SSH endpoint, not the physical workstation.
 
 ### LabEndpoint constructor
 

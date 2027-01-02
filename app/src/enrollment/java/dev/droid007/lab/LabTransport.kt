@@ -24,7 +24,10 @@ import java.security.Security
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Connection parameters for one enrolled workstation, including its pinned host-key fingerprint and Unix socket. */
+/**
+ * Connection parameters for one configured SSH endpoint, including its host-key pin and Unix
+ * socket. The pin authenticates the SSH endpoint, not the physical workstation.
+ */
 internal data class LabEndpoint(
     val host: String,
     val port: Int,
