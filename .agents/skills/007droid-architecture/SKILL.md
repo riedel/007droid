@@ -25,7 +25,7 @@ description: Navigate 007droid architecture, source contracts, trust boundaries,
 | Task | Start with | Evidence |
 |---|---|---|
 | Approval lifetime or stale actions | `ApprovalModel` and `EnrollmentController` KDoc | `app/src/test/java/dev/droid007/approval/ApprovalModelTest.kt`; `app/src/androidTest/java/dev/droid007/approval/ApprovalScreenTest.kt` |
-| SSH agent binding or signing | `LabAgent` KDoc, then `EnrollmentController.serve` | `app/src/labTest/java/dev/droid007/lab/LabAgentTest.kt` |
+| SSH agent binding or signing | `LabAgent` KDoc, then private `serve` in `app/src/enrollment/java/dev/droid007/lab/EnrollmentController.kt` | `app/src/labTest/java/dev/droid007/lab/LabAgentTest.kt` |
 | Workstation transport or socket forwarding | `LabTransport` KDoc | `app/src/labTest/java/dev/droid007/lab/LabTransportTest.kt` |
 | Config bundle import/export | `EnrollmentConfigCodec` and `EnrollmentStore` KDoc | `app/src/enrollmentAndroidTest/java/dev/droid007/lab/EnrollmentConfigTest.kt`; `app/src/enrollmentAndroidTest/java/dev/droid007/lab/EnrollmentStoreTest.kt` |
 | Debug fixtures or facilitator trace | Architecture source-set table and the debug source itself | Do not treat release no-op documentation as evidence for debug behavior. |
