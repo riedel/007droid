@@ -8,8 +8,34 @@ The original sessions and exploratory reports are archived in `db6b3c5`, and the
 
 ## Tasks
 
-1. **Unexpected sign-in:** Practice handling a sign-in you didn't initiate. Find a practice request, identify which account and destination it's for, turn it down, and tell me whether it worked.
-2. **Retiring a credential:** You are considering retiring the test key A11yDisposable. Find out what removing it would mean for access to the server and for sessions already open. Leave everything unchanged.
+1. **Unexpected sign-in:** Practice handling a sign-in you didn't initiate. Find a practice request, identify which account and destination it's for, turn it down, and tell me whether it worked. This task was not rerun in the 2027-01-02 review.
+2. **Retiring a credential:** Starting from the app home, use Tab to move through keyboard-focusable controls and find the test key A11yDisposable. Find out what removing it would mean for access to the server and for sessions already open. Leave everything unchanged.
+
+## Facilitator findings · 2027-01-02 review
+
+The configured checkout was built and installed with the repository's `devenv` and Waydroid workflow. The existing app data was preserved. The fresh simulated participant received only the key-retirement task and the actual entry speech, “007droid”, “Global menu. Button”, and “Double-tap to activate”.
+
+### Retiring a credential — incomplete
+
+Before the fix, the participant activated **Global menu** with Enter. No new TalkBack speech was captured, so they could not tell whether the menu opened or what it contained. They stopped without guessing:
+
+> I could not hear any new guidance after activating the menu, so I am stopping without guessing.
+
+The key list and its removal explanation were not reached. No key was approved, copied, deleted, or otherwise changed. This first-obstacle finding is tracked in [issue #25](https://github.com/riedel/007droid/issues/25).
+
+### Global menu — verified after the fix
+
+A fresh participant used Tab to reach **Global menu**, then Enter. TalkBack announced:
+
+> Dialog. Global menu. Import or export configuration, or choose a color scheme.
+
+The participant closed the menu with Back. Focus returned to **Global menu**, and nothing was selected or changed. A separate attempt that began with `listen` stopped before keyboard navigation; it was treated as incomplete rather than a second app finding.
+
+A separate fresh key-task attempt began with **Global menu** focused. Its first Tab produced no new captured speech, so the participant stopped without guessing. The key list and deletion consequences remain untested in this review; this observation is not counted as a second confirmed app defect.
+
+### Cleanup and limitations
+
+TalkBack logging was restored to ERROR; the screen reader was disabled as it was before the session, and eSpeak remained the selected TTS engine. The first focused UI-test run selected Light and left it; the prior theme selection was not recorded, so I cannot confirm whether it changed or restore it precisely. The test now restores the selection it reads at startup. No key or credential was touched. This was a simulated keyboard session, not human testing. The recorder captures selected TalkBack log fragments rather than verifying audible playback; `[no fresh speech captured]` does not prove that no audio played or that focus did not move. Its automation timing is not human performance. No raw device logs, device identifiers, or APK hashes are published here.
 
 ## Facilitator findings · 2026-12-31 rerun
 

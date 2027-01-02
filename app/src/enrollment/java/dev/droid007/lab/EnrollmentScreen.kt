@@ -340,7 +340,14 @@ internal fun EnrollmentHome(
     if (globalMenuExpanded) {
         AlertDialog(
             onDismissRequest = { globalMenuExpanded = false },
-            title = { Text("Global menu") },
+            title = {
+                Text(
+                    "Global menu",
+                    Modifier.semantics {
+                        contentDescription = "Global menu. Import or export configuration, or choose a color scheme."
+                    },
+                )
+            },
             text = {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()),
