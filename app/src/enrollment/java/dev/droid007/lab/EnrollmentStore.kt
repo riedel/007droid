@@ -230,7 +230,10 @@ internal class EnrollmentStore(
         return created
     }
 
-    /** Generates disposable screenshot profiles as an encrypted config, then imports them locally. */
+    /**
+     * Debug-only: generates disposable screenshot profiles as an encrypted config, then imports them
+     * locally. Throws if called from a non-debuggable build.
+     */
     fun initializeDebugScreenshotProfiles() {
         require(appContext.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             "Screenshot profiles can only be initialized in a debuggable build."
