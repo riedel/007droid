@@ -41,8 +41,11 @@ devenv --no-tui shell -- ./gradlew :app:dokkaGeneratePublicationMarkdown
 The output is written to
 `.agents/skills/007droid-architecture/references/kdoc/`. Dokka's GFM renderer
 is experimental and pinned to the same version as the Dokka Gradle plugin in
-`gradle/libs.versions.toml`. Review generated output when changing Dokka or
-Android Gradle Plugin versions; do not edit generated pages by hand.
+`gradle/libs.versions.toml`. Inherited members are suppressed to avoid GFM's
+cross-enum property-link collisions and keep pages focused on declared
+contracts; follow source and supertypes when inherited behavior matters.
+Review generated output when changing Dokka or Android Gradle Plugin versions;
+do not edit generated pages by hand.
 
 ## Comprehension check
 

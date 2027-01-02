@@ -38,6 +38,9 @@ dokka {
     moduleName.set("007droid")
     dokkaPublications.named("markdown") {
         outputDirectory.set(rootProject.layout.projectDirectory.dir(".agents/skills/007droid-architecture/references/kdoc"))
+        // Keep only members declared by each type; inherited enum properties
+        // otherwise collide in GFM and can link to an unrelated enum entry.
+        suppressInheritedMembers.set(true)
     }
     dokkaSourceSets.configureEach {
         documentedVisibilities(
