@@ -1,13 +1,16 @@
 package dev.droid007.lab
 
 import android.accessibilityservice.AccessibilityService
+import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.Dispatchers
@@ -30,12 +34,14 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.net.ServerSocket
 import java.security.KeyPairGenerator
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
+@OptIn(ExperimentalTestApi::class)
 class EnrollmentScreenTest {
     @get:Rule val compose = createAndroidComposeRule<dev.droid007.MainActivity>()
 
@@ -303,6 +309,94 @@ class EnrollmentScreenTest {
             .assertIsOff()
             .performClick()
             .assertIsOn()
+    }
+
+    @Test
+    fun keyRetirementCanBeTraversedAndDismissedWithKeyboard() {
+        lateinit var keyId: String
+        compose.activityRule.scenario.onActivity { activity ->
+            keyId =
+                ViewModelProvider(activity)[EnrollmentController::class.java]
+                    .addUnboundKey("A11yDisposable")
+                    .id
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val enabled = File(context.filesDir, "facilitator-a11y-trace.enabled")
+        val trace = File(context.filesDir, "facilitator-a11y-trace.ndjson")
+        enabled.delete()
+        trace.delete()
+        enabled.createNewFile()
+
+        try {
+            compose.onNodeWithText("A11yDisposable").assertIsDisplayed()
+            val rowFocused =
+                repeatUntilFocused("A11yDisposable")
+            check(rowFocused) { "Tab did not reach the disposable key row" }
+            val traceContent = trace.readText()
+            check(traceContent.contains("\"event\":\"KEY_TAB\"")) { "Trace did not record Tab input" }
+            check(traceContent.contains("\"focus\":\"KEY_ROW\"")) { "Trace did not record key-row focus" }
+
+            pressHardwareKey(KeyEvent.KEYCODE_ENTER)
+            val deleteFocused =
+                repeatUntilFocused("Delete key A11yDisposable")
+            check(deleteFocused) { "Tab did not reach the disposable key delete action" }
+            pressHardwareKey(KeyEvent.KEYCODE_ENTER)
+            compose.onNodeWithText("Delete A11yDisposable?").assertIsDisplayed()
+            compose
+                .onNodeWithText(
+                    "This removes the key from this device and cancels its pending approvals. Remove its public key from destination accounts separately. Existing SSH sessions are unaffected.",
+                ).assertIsDisplayed()
+
+            pressHardwareKey(KeyEvent.KEYCODE_BACK)
+            compose.onNodeWithText("Delete A11yDisposable?").assertDoesNotExist()
+            compose.onNodeWithText("A11yDisposable").assertIsDisplayed()
+        } finally {
+            enabled.delete()
+            trace.delete()
+            compose.activityRule.scenario.onActivity { activity ->
+                ViewModelProvider(activity)[EnrollmentController::class.java].removeKey(keyId)
+            }
+        }
+    }
+
+    @Test
+    fun facilitatorTraceContainsOnlyAllowlistedCategoriesAndFocusTokens() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val enabled = File(context.filesDir, "facilitator-a11y-trace.enabled")
+        val trace = File(context.filesDir, "facilitator-a11y-trace.ndjson")
+        enabled.delete()
+        trace.delete()
+        try {
+            enabled.createNewFile()
+            FacilitatorA11yTraceFactory
+                .create(context)
+                .record(TraceScreen.KEYS, TraceEvent.FOCUS_ENTERED, TraceFocus.KEY_DELETE)
+            val content = trace.readText()
+            assert(content.contains("\"screen\":\"KEYS\""))
+            assert(content.contains("\"event\":\"FOCUS_ENTERED\""))
+            assert(content.contains("\"focus\":\"KEY_DELETE\""))
+            assert(content.contains("\"wall_ms\":"))
+            assert(content.contains("\"elapsed_ms\":"))
+            assert(!content.contains("A11yDisposable"))
+        } finally {
+            enabled.delete()
+            trace.delete()
+        }
+    }
+
+    private fun repeatUntilFocused(label: String): Boolean {
+        repeat(24) {
+            val focused =
+                runCatching { compose.onNodeWithText(label).assertIsFocused() }.isSuccess
+            if (focused) return true
+            pressHardwareKey(KeyEvent.KEYCODE_TAB)
+        }
+        return runCatching { compose.onNodeWithText(label).assertIsFocused() }.isSuccess
+    }
+
+    private fun pressHardwareKey(keyCode: Int) {
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(keyCode)
+        compose.waitForIdle()
     }
 
     private fun dialogContentHeight() =

@@ -21,11 +21,13 @@ import dev.droid007.lab.DialogExplanation
 import dev.droid007.lab.EnrolledKey
 import dev.droid007.lab.EnrollmentController
 import dev.droid007.lab.EnrollmentHome
+import dev.droid007.lab.FacilitatorA11yTraceFactory
 import dev.droid007.lab.RemoteKeyImportPrompt
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private val enrollment by viewModels<EnrollmentController>()
+    private val facilitatorA11yTrace by lazy { FacilitatorA11yTraceFactory.create(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,7 +75,7 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     } else {
-                        EnrollmentHome(enrollment, themeMode, setThemeMode)
+                        EnrollmentHome(enrollment, themeMode, setThemeMode, facilitatorA11yTrace)
                     }
                     deleting?.let { key ->
                         androidx.compose.material3.AlertDialog(

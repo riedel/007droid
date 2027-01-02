@@ -37,6 +37,29 @@ A separate fresh key-task attempt began with **Global menu** focused. Its first 
 
 TalkBack logging was restored to ERROR; the screen reader was disabled as it was before the session, and eSpeak remained the selected TTS engine. The first focused UI-test run selected Light and left it; the prior theme selection was not recorded, so I cannot confirm whether it changed or restore it precisely. The test now restores the selection it reads at startup. No key or credential was touched. This was a simulated keyboard session, not human testing. The recorder captures selected TalkBack log fragments rather than verifying audible playback; `[no fresh speech captured]` does not prove that no audio played or that focus did not move. Its automation timing is not human performance. No raw device logs, device identifiers, or APK hashes are published here.
 
+### Facilitator keyboard probe — incomplete
+
+The new participant session did not issue a keyboard action, so it was ended
+without treating it as a usability result. The first facilitator-run rehearsal
+was also invalid for spoken-output findings: TalkBack's **Log output level**
+selection had prompted for confirmation, but the facilitator had not confirmed
+**Yes, enable verbose logging**. Its empty log did not tell whether speech was
+spoken.
+
+With verbose logging confirmed, a facilitator-only keyboard probe announced
+“SSH keys” and “007droid” on launch, then “Global menu. Button,” “Add SSH key.
+Button,” the selected SSH keys tab, Machines, Activity, and back to Global menu.
+The sidecar recorded focus on Global menu, Add action, and navigation tabs, but
+no key-row or delete-action focus. `A11yDisposable` was never announced. The
+task could not be completed; the device was not verified to contain its
+required disposable test key. No action beyond navigation was taken and no key
+or credential changed. The keyboard regression test seeds a disposable key and
+verifies its keyboard path; this facilitator probe did not.
+
+TalkBack logging was returned to ERROR, the screen reader was disabled, and
+eSpeak remained selected. The recorder captures speech text sent to TTS, not
+audible playback; human audible validation remains open.
+
 ## Facilitator findings · 2026-12-31 rerun
 
 The [test conditions](accessibility-walkthrough.md) identify the APKs and guest. Neither participant used `app_map`, `app_text`, screenshots or the test matrix. The facilitator verified the foreground app before handing over the entry speech. Each participant received only one task in a fresh session.

@@ -21,6 +21,14 @@ These launcher/artifact entries document the historical 2026-12-31 sessions; the
 4. Record the first obstacle, leaving any diagnostic retries to a separate run. Distinguish **blocked** prerequisites, **untested** cases and **passed** observations. If a parent fails, identify its dependent tasks instead of counting each as a separate defect.
 5. Restore the original theme, remove only records created for this run, restore TalkBack logging to ERROR and end the session. Record cleanup exceptions. Keep private keys, passwords, user data and raw device logs out of the report.
 
+For an app-state cross-check on a disposable debug build, follow the
+[project facilitator-trace skill](../.agents/skills/007droid-a11y-review/SKILL.md).
+Enable and collect its sidecar only from the facilitator workspace. The
+participant must be isolated in a separate workspace with only the
+speech-recorder action tool available; otherwise skip the simulated participant
+run. A trace can distinguish an app focus/state transition from a missing
+speech-log fragment, but it does not prove that speech was audible.
+
 ## Decision criteria
 
 At each transition, ask the tester to answer from the transcript:
