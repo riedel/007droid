@@ -337,6 +337,18 @@ class EnrollmentScreenTest {
             check(traceContent.contains("\"focus\":\"KEY_ROW\"")) { "Trace did not record key-row focus" }
 
             pressHardwareKey(KeyEvent.KEYCODE_ENTER)
+            val copyFocused =
+                repeatUntilFocused("Copy public key for A11yDisposable")
+            check(copyFocused) { "Tab did not reach the disposable key copy action" }
+            check(trace.readText().contains("\"focus\":\"KEY_COPY\"")) {
+                "Trace did not record copy-action focus"
+            }
+            val bindingsFocused =
+                repeatUntilFocused("Manage destination bindings for A11yDisposable")
+            check(bindingsFocused) { "Tab did not reach the disposable key bindings action" }
+            check(trace.readText().contains("\"focus\":\"KEY_BINDINGS\"")) {
+                "Trace did not record bindings-action focus"
+            }
             val deleteFocused =
                 repeatUntilFocused("Delete key A11yDisposable")
             check(deleteFocused) { "Tab did not reach the disposable key delete action" }
