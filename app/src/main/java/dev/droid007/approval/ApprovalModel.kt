@@ -5,7 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 
-/** Destination and key identity verified by the connection flow, not caller-reported context. */
+/**
+ * Destination and key labels displayed for an approval.
+ *
+ * Production agent requests populate destination fields from host-bound SSH verification; debug previews may
+ * supply local sample values.
+ */
 internal data class VerifiedIdentity(
     val host: String,
     val username: String,
