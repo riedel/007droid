@@ -323,6 +323,7 @@ internal fun EnrollmentHome(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall,
                             )
+                            NistCryptoGuidanceNotice(NistCryptoGuidance.SIGNING_KEYS)
                             if (keys.isEmpty()) Text("No signing keys enrolled yet.")
                             keys.forEach { key ->
                                 KeyRow(
@@ -1197,7 +1198,8 @@ private fun AddKeyDialog(
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (!unbound) {
                     Text("Blank host or username means wildcard. Host text is a label; the app enforces the pin and any specified username. Paste a trusted host key or discover it below. Discovery does not authenticate the server; verify its fingerprint independently.")
-                    Text("The destination must use Ed25519.")
+                    Text("Supported destination host keys: Ed25519, ECDSA P-256/P-384/P-521, or RSA.")
+                    NistCryptoGuidanceNotice(NistCryptoGuidance.HOST_KEYS)
                 }
         }
     }
@@ -1268,7 +1270,7 @@ private fun KeyBindingsDialog(
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            runCatching { EnrollmentStore.parseHostKey("ssh-ed25519 ${binding.hostKey}").fingerprint }
+                            runCatching { EnrollmentStore.parseStoredHostKey(binding.hostKey).fingerprint }
                                 .getOrDefault("Invalid pin"),
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -1289,7 +1291,7 @@ private fun KeyBindingsDialog(
                 if (adding) {
                     Field("Host label (optional; blank = any host)", host, { host = it })
                     Field("SSH username (optional; blank = any username)", username, { username = it })
-                    Field("Trusted Ed25519 host public key pin", hostKey, {
+                    Field("Trusted SSH host public key pin", hostKey, {
                         hostKey = it
                         confirmed = false
                     }, minLines = 2)
@@ -1445,6 +1447,7 @@ internal fun AddWorkstationDialog(
                     if (it != hostKey) confirmed = false
                     hostKey = it
                 }, minLines = 2)
+                NistCryptoGuidanceNotice(NistCryptoGuidance.HOST_KEYS)
                 pin?.let {
                     Text("Verify this fingerprint out of band: ${it.fingerprint}",
                         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)

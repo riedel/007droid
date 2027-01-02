@@ -3,8 +3,10 @@ package dev.droid007.lab
 import com.hierynomus.sshj.signature.SignatureEdDSA
 import dev.droid007.approval.VerifiedIdentity
 import net.schmizz.sshj.common.Buffer
+import net.schmizz.sshj.common.KeyType
 import net.schmizz.sshj.common.SecurityUtils
 import net.schmizz.sshj.signature.SignatureECDSA
+import net.schmizz.sshj.signature.SignatureRSA
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -115,6 +117,77 @@ class LabAgentTest {
             ) as AgentAction.Confirm
         assertEquals("Any host", wildcardApproval.identity.host)
         assertEquals("deploy", wildcardApproval.identity.username)
+    }
+
+    @Test
+    fun p384HostboundSessionSignatureMatchesExactDestinationPin() {
+        initializeLabCryptoProvider()
+        val generator =
+            KeyPairGenerator.getInstance("EC", "BC").apply {
+                initialize(ECGenParameterSpec("secp384r1"))
+            }
+        val boundHost = generator.generateKeyPair()
+        val wrongHost = generator.generateKeyPair()
+        val boundBlob = blob(boundHost)
+        val boundTarget =
+            LabTarget(
+                keyName = "P-384-bound key",
+                hostBindings =
+                    listOf(
+                        KeyDestinationBinding(
+                            "git.example",
+                            "git",
+                            java.util.Base64
+                                .getEncoder()
+                                .encodeToString(boundBlob),
+                        ),
+                    ),
+                destinations = listOf(LabDestination("git.example", "git", boundBlob)),
+                hopKey = null,
+                hopFingerprint = null,
+            )
+
+        val boundAgent = LabAgent(signer, boundTarget, reserveSession = { true })
+        assertReply(6, boundAgent.accept(bind(boundHost, session)))
+        val approved = boundAgent.accept(signRequest(username = "git", hostBlob = boundBlob)) as AgentAction.Confirm
+        assertEquals("git.example", approved.identity.host)
+
+        val wrongAgent = LabAgent(signer, boundTarget, reserveSession = { true })
+        assertReply(28, wrongAgent.accept(bind(wrongHost, forwardingSession)))
+    }
+
+    @Test
+    fun rsaHostboundSessionRequiresSha2Signature() {
+        val rsaHost =
+            KeyPairGenerator
+                .getInstance("RSA")
+                .apply {
+                    initialize(2048)
+                }.generateKeyPair()
+        val rsaBlob = blob(rsaHost)
+        val rsaTarget =
+            LabTarget(
+                keyName = "RSA-bound key",
+                hostBindings =
+                    listOf(
+                        KeyDestinationBinding(
+                            "git.example",
+                            "git",
+                            java.util.Base64
+                                .getEncoder()
+                                .encodeToString(rsaBlob),
+                        ),
+                    ),
+                destinations = listOf(LabDestination("git.example", "git", rsaBlob)),
+                hopKey = null,
+                hopFingerprint = null,
+            )
+        val rsaAgent = LabAgent(signer, rsaTarget, reserveSession = { true })
+        assertReply(6, rsaAgent.accept(bind(rsaHost, session)))
+        assertTrue(rsaAgent.accept(signRequest(username = "git", hostBlob = rsaBlob)) is AgentAction.Confirm)
+
+        val legacyRsaAgent = LabAgent(signer, rsaTarget, reserveSession = { true })
+        assertReply(28, legacyRsaAgent.accept(bindRsaSha1(rsaHost, forwardingSession)))
     }
 
     @Test
@@ -430,7 +503,15 @@ class LabAgentTest {
         signedBy: KeyPair = key,
         hostBlob: ByteArray = blob(key),
     ): ByteArray {
-        val signature = SignatureEdDSA.Factory().create()
+        val signature =
+            when (KeyType.fromKey(signedBy.public)) {
+                KeyType.ED25519 -> SignatureEdDSA.Factory().create()
+                KeyType.ECDSA256 -> SignatureECDSA.Factory256().create()
+                KeyType.ECDSA384 -> SignatureECDSA.Factory384().create()
+                KeyType.ECDSA521 -> SignatureECDSA.Factory521().create()
+                KeyType.RSA -> SignatureRSA.FactoryRSASHA256().create()
+                else -> error("Unsupported test host key type.")
+            }
         signature.initSign(signedBy.private)
         signature.update(id)
         return Buffer
@@ -439,8 +520,26 @@ class LabAgentTest {
             .putString("session-bind@openssh.com")
             .putString(hostBlob)
             .putString(id)
-            .putSignature("ssh-ed25519", signature.encode(signature.sign()))
+            .putSignature(signature.signatureName, signature.encode(signature.sign()))
             .putBoolean(forwarding)
+            .compactData
+    }
+
+    private fun bindRsaSha1(
+        key: KeyPair,
+        id: ByteArray,
+    ): ByteArray {
+        val signature = SignatureRSA.FactorySSHRSA().create()
+        signature.initSign(key.private)
+        signature.update(id)
+        return Buffer
+            .PlainBuffer()
+            .putByte(27)
+            .putString("session-bind@openssh.com")
+            .putString(blob(key))
+            .putString(id)
+            .putSignature("ssh-rsa", signature.encode(signature.sign()))
+            .putBoolean(false)
             .compactData
     }
 

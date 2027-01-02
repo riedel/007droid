@@ -36,8 +36,22 @@ SSH has separate algorithms for **key exchange**, **host authentication**, and
 `mlkem768x25519-sha256` first and retains classical key-exchange options for
 interoperability; the server's negotiation determines what is actually used.
 This hybrid key exchange does not make the server host key or the app's signing
-key post-quantum. Host-key pins and signing-key types are separate migration
-work.
+key post-quantum. Host authentication and user signatures use separate
+algorithms from transport key exchange.
+
+Destination and workstation host-key pins can use Ed25519, ECDSA P-256/P-384/
+P-521, or RSA keys with SSH's SHA-2 signature algorithms. Each pin remains
+bound to the exact public-key blob and must be confirmed by comparing its
+fingerprint with a trusted source; discovery alone does not establish trust.
+The app's NIST transition summary is dated December 30, 2026. NIST marks P-256
+and Ed25519 deprecated now and schedules new use to be
+disallowed after December 31, 2027. RSA and curves P-384 and larger are
+scheduled to become deprecated after December 31, 2028; quantum-vulnerable
+public-key algorithms are planned to be generally disallowed after December
+31, 2032. The app shows these dates beside signing-key and host-key flows and
+links to NIST's live, changeable timeline:
+<https://csrc.nist.gov/projects/crypto-transitions/timelines>. SSH
+interoperability support is not a NIST endorsement.
 
 An SSH key with no destination bindings can sign for any live host-bound destination; it does not require a previously enrolled destination pin. **Approve once covers one signing request, not one shell command or Git operation.** After login, the server may permit many operations. Use server-side least privilege—for example, a read-only deploy key for a sandbox that should only fetch.
 

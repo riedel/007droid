@@ -481,13 +481,10 @@ internal class EnrollmentStore(
         config.keys.forEach { item ->
             val bindings = item.hostBindings ?: listOf(KeyDestinationBinding(item.host, item.username, item.hostKey))
             bindings.forEach { binding ->
-                val parsed = parsedStoredHostKey(binding.hostKey)
-                require(KeyType.fromKey(Buffer.PlainBuffer(parsed.blob).readPublicKey()) == KeyType.ED25519) {
-                    "The destination must use an Ed25519 host key for this MVP."
-                }
+                requireSupportedDestinationHostKey(binding.hostKey)
             }
         }
-        config.workstations.forEach { parsedStoredHostKey(it.hostKey) }
+        config.workstations.forEach { parseStoredHostKey(it.hostKey) }
 
         val generatedAliases = mutableListOf<String>()
         try {
@@ -739,10 +736,7 @@ internal class EnrollmentStore(
             ) {
                 "Use a valid optional hostname and SSH username, and provide a destination host-key pin."
             }
-            val parsed = parsedStoredHostKey(binding.hostKey)
-            require(KeyType.fromKey(Buffer.PlainBuffer(parsed.blob).readPublicKey()) == KeyType.ED25519) {
-                "The destination must use an Ed25519 host key for this MVP."
-            }
+            requireSupportedDestinationHostKey(binding.hostKey)
         }
     }
 
@@ -1030,7 +1024,31 @@ internal class EnrollmentStore(
     companion object {
         private const val KEY_WRAPPING_ALIAS = "007droid.software-key-wrap.v1"
         private const val DEBUG_SCREENSHOT_STATUS = "Synthetic screenshot profiles loaded. No workstation is connected."
+        private val supportedHostKeyAlgorithms =
+            setOf(
+                "ssh-ed25519",
+                "ecdsa-sha2-nistp256",
+                "ecdsa-sha2-nistp384",
+                "ecdsa-sha2-nistp521",
+                "ssh-rsa",
+            )
+        private val supportedDestinationHostKeyTypes =
+            setOf(KeyType.ED25519, KeyType.ECDSA256, KeyType.ECDSA384, KeyType.ECDSA521, KeyType.RSA)
 
+        private fun requireSupportedDestinationHostKey(encoded: String) {
+            val parsed = parseStoredHostKey(encoded)
+            val type = KeyType.fromKey(Buffer.PlainBuffer(parsed.blob).readPublicKey())
+            require(type in supportedDestinationHostKeyTypes) {
+                "Destination pins must use Ed25519, ECDSA P-256/P-384/P-521, or an RSA host key."
+            }
+        }
+
+        /**
+         * Parses a supported OpenSSH host key and derives its SHA-256 fingerprint.
+         *
+         * Parsing does not establish trust. The caller must independently verify the fingerprint before saving the
+         * returned key as a destination binding or workstation pin.
+         */
         fun parseHostKey(line: String): ParsedHostKey {
             require(line.length <= 4096) { "The pasted host key is too long." }
             initializeLabCryptoProvider()
@@ -1039,7 +1057,7 @@ internal class EnrollmentStore(
                     if (input.any(Char::isWhitespace)) {
                         input
                     } else {
-                        listOf("ssh-ed25519", "ecdsa-sha2-nistp256", "ssh-rsa")
+                        supportedHostKeyAlgorithms
                             .firstNotNullOfOrNull { type ->
                                 input
                                     .takeIf { it.startsWith(type) && it.length > type.length }
@@ -1048,11 +1066,12 @@ internal class EnrollmentStore(
                     }
                 }
             val parts = normalized.split(Regex("\\s+"))
-            require(parts.size >= 2 && parts[0] in setOf("ssh-ed25519", "ecdsa-sha2-nistp256", "ssh-rsa")) {
-                "Paste an OpenSSH host public key (ssh-ed25519 is recommended)."
+            require(parts.size >= 2 && parts[0] in supportedHostKeyAlgorithms) {
+                "Paste a supported OpenSSH host public key (Ed25519, ECDSA P-256/P-384/P-521, or RSA)."
             }
             val blob = Base64.decode(parts[1], Base64.DEFAULT)
             val parsed = Buffer.PlainBuffer(blob).readPublicKey()
+            require(KeyType.fromKey(parsed).toString() == parts[0]) { "Host-key algorithm does not match its key." }
             require(publicKeyBlob(parsed).contentEquals(blob)) { "The host key is not canonical OpenSSH data." }
             return ParsedHostKey(
                 blob,
@@ -1066,7 +1085,9 @@ internal class EnrollmentStore(
 
         fun decodeHostKey(encoded: String): ByteArray = Base64.decode(encoded, Base64.DEFAULT)
 
-        private fun parsedStoredHostKey(encoded: String): ParsedHostKey {
+        /** Parses a stored OpenSSH key blob and derives the same fingerprint used by [parseHostKey]. */
+        fun parseStoredHostKey(encoded: String): ParsedHostKey {
+            require(encoded.length <= 4096) { "The stored host key is too long." }
             val blob = decodeHostKey(encoded)
             val key = Buffer.PlainBuffer(blob).readPublicKey()
             require(publicKeyBlob(key).contentEquals(blob)) { "Host-key pin is not canonical OpenSSH data." }

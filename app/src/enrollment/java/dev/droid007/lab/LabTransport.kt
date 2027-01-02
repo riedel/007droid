@@ -95,7 +95,13 @@ internal class LabTransport : Closeable {
 /** Builds the fingerprint verifier used for an enrolled SSH endpoint. */
 internal fun pinnedHostKeyVerifier(fingerprint: String): HostKeyVerifier = FingerprintVerifier.getInstance(fingerprint)
 
-/** Fetches the negotiated SSH host key without authenticating or trusting it for a session. */
+/**
+ * Fetches a supported SSH host key without authenticating or trusting it for a session.
+ *
+ * Discovery offers the app's supported Ed25519, ECDSA P-256/P-384/P-521, and RSA/SHA-2 host-key
+ * algorithms. The returned key must still be verified out of band and explicitly confirmed by the
+ * user before it is saved as a pin.
+ */
 internal object HostKeyDiscovery {
     @OptIn(InternalCoroutinesApi::class)
     suspend fun discover(
@@ -107,8 +113,7 @@ internal object HostKeyDiscovery {
             require(port in 1..65535) { "SSH port must be between 1 and 65535." }
             initializeLabCryptoProvider()
             var discovered: java.security.PublicKey? = null
-            val config = DefaultConfig()
-            config.setKeyAlgorithms(listOf(KeyAlgorithms.EdDSA25519()))
+            val config = hostKeyDiscoveryConfig()
             val probe = SSHClient(config)
             val cancellationRequested = AtomicBoolean(false)
             val cancellationHandle =
@@ -158,6 +163,20 @@ internal object HostKeyDiscovery {
             }
         }
 }
+
+internal fun hostKeyDiscoveryConfig(): DefaultConfig =
+    DefaultConfig().apply {
+        setKeyAlgorithms(
+            listOf(
+                KeyAlgorithms.EdDSA25519(),
+                KeyAlgorithms.ECDSASHANistp384(),
+                KeyAlgorithms.ECDSASHANistp521(),
+                KeyAlgorithms.ECDSASHANistp256(),
+                KeyAlgorithms.RSASHA512(),
+                KeyAlgorithms.RSASHA256(),
+            ),
+        )
+    }
 
 // API 33's platform provider named BC does not supply X25519. Keep the bundled provider installed.
 private val labProvider = BouncyCastleProvider()

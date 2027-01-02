@@ -1,11 +1,13 @@
 package dev.droid007.lab
 
+import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.common.Buffer
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
+import java.security.spec.ECGenParameterSpec
 import java.util.Base64
 
 class LabTransportTest {
@@ -27,6 +29,27 @@ class LabTransportTest {
 
         assertTrue(verifier.verify("workstation-label", 22, enrolledHostKey))
         assertFalse(verifier.verify("workstation-label", 22, differentHostKey))
+    }
+
+    @Test
+    fun p384HostKeyCanBeDiscoveredAndPinnedByExactFingerprint() {
+        initializeLabCryptoProvider()
+        val generator =
+            KeyPairGenerator.getInstance("EC", "BC").apply {
+                initialize(ECGenParameterSpec("secp384r1"))
+            }
+        val enrolledHostKey = generator.generateKeyPair().public
+        val differentHostKey = generator.generateKeyPair().public
+        val hostBlob = Buffer.PlainBuffer().putPublicKey(enrolledHostKey).compactData
+        val fingerprint =
+            "SHA256:" +
+                Base64.getEncoder().withoutPadding().encodeToString(
+                    MessageDigest.getInstance("SHA-256").digest(hostBlob),
+                )
+
+        assertTrue(DefaultConfig().keyAlgorithms.any { it.name == "ecdsa-sha2-nistp384" })
+        assertTrue(pinnedHostKeyVerifier(fingerprint).verify("server-label", 22, enrolledHostKey))
+        assertFalse(pinnedHostKeyVerifier(fingerprint).verify("server-label", 22, differentHostKey))
     }
 
     @Test

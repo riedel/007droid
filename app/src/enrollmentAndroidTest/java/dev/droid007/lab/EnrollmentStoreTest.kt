@@ -16,6 +16,7 @@ import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.Security
 import java.security.Signature
+import java.security.spec.ECGenParameterSpec
 import java.util.UUID
 
 class EnrollmentStoreTest {
@@ -453,6 +454,48 @@ class EnrollmentStoreTest {
                     verify(signature)
                 },
             )
+        } finally {
+            source.keys.toList().forEach { source.removeKey(it.id) }
+            destination.keys.toList().forEach { destination.removeKey(it.id) }
+            context
+                .getSharedPreferences(sourcePrefs, 0)
+                .edit()
+                .clear()
+                .commit()
+            context
+                .getSharedPreferences(destinationPrefs, 0)
+                .edit()
+                .clear()
+                .commit()
+        }
+    }
+
+    @Test
+    fun p384DestinationPinPersistsAndRoundTripsThroughConfiguration() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val sourcePrefs = "p384-pin-source-${UUID.randomUUID()}"
+        val destinationPrefs = "p384-pin-destination-${UUID.randomUUID()}"
+        initializeLabCryptoProvider()
+        val hostPair =
+            KeyPairGenerator
+                .getInstance("EC", "BC")
+                .apply {
+                    initialize(ECGenParameterSpec("secp384r1"))
+                }.generateKeyPair()
+        val pin = EnrollmentStore.parseHostKey(EnrollmentStore.publicKeyLine(hostPair.public))
+        val source = EnrollmentStore(context, sourcePrefs)
+        val destination = EnrollmentStore(context, destinationPrefs)
+        try {
+            val key = source.createKey("P-384 destination", "target.example", "alice", pin)
+            val configBytes = source.exportConfig()
+            val decoded = EnrollmentConfigCodec.decode(configBytes)
+            assertEquals(pin.fingerprint, EnrollmentConfigCodec.previews(decoded).single().fingerprint)
+
+            destination.importConfig(configBytes)
+
+            val restored = destination.keys.single()
+            assertEquals(key.hostBindings, restored.hostBindings)
+            assertEquals(pin.fingerprint, EnrollmentStore.parseStoredHostKey(restored.hostKey).fingerprint)
         } finally {
             source.keys.toList().forEach { source.removeKey(it.id) }
             destination.keys.toList().forEach { destination.removeKey(it.id) }

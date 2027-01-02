@@ -62,6 +62,21 @@ class EnrollmentScreenTest {
     }
 
     @Test
+    fun nistGuidanceIsShownForSigningAndHostKeys() {
+        compose
+            .onNodeWithText("NIST status (as of ${NistCryptoGuidance.LAST_REVIEWED})", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("Check current NIST timeline").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Add SSH key").performClick()
+        compose
+            .onNodeWithText(NistCryptoGuidance.HOST_KEYS, substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun globalMenuContainsConfigActionsAndSelectedScheme() {
         compose.onNodeWithContentDescription("Global menu").performClick()
         val initialScheme =
