@@ -398,13 +398,14 @@ class EnrollmentScreenTest {
             FacilitatorA11yTraceFactory
                 .create(context)
                 .record(TraceScreen.KEYS, TraceEvent.FOCUS_ENTERED, TraceFocus.KEY_DELETE)
-            val content = trace.readText()
-            check(content.contains("\"screen\":\"KEYS\"")) { "Trace did not record its screen" }
-            check(content.contains("\"event\":\"FOCUS_ENTERED\"")) { "Trace did not record its event" }
-            check(content.contains("\"focus\":\"KEY_DELETE\"")) { "Trace did not record its focus token" }
-            check(content.contains("\"wall_ms\":")) { "Trace did not record wall-clock time" }
-            check(content.contains("\"elapsed_ms\":")) { "Trace did not record elapsed time" }
-            check(!content.contains("A11yDisposable")) { "Trace leaked the key's display name" }
+            val lines = trace.readLines()
+            val allowlistedEvent =
+                Regex(
+                    """^\{"v":1,"wall_ms":\d+,"elapsed_ms":\d+,"screen":"KEYS","event":"FOCUS_ENTERED","focus":"KEY_DELETE"\}$""",
+                )
+            check(lines.size == 1 && allowlistedEvent.matches(lines.single())) {
+                "Trace did not match the exact allowlisted event schema"
+            }
         } finally {
             enabled.delete()
             trace.delete()
