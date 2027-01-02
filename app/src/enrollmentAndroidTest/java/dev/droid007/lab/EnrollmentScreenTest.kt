@@ -55,18 +55,31 @@ class EnrollmentScreenTest {
             listOf("System", "Light", "Dark", "AMOLED").firstOrNull { scheme ->
                 runCatching { compose.onNodeWithText("$scheme color scheme").assertIsSelected() }.isSuccess
             } ?: error("No color scheme was selected")
-        compose
-            .onNodeWithContentDescription("Global menu. Import or export configuration, or choose a color scheme.")
-            .assertIsDisplayed()
-        compose.onNodeWithText("Import configuration").assertIsDisplayed()
-        compose.onNodeWithText("Export configuration").assertIsDisplayed()
-        compose.onNodeWithText("System color scheme").assertIsDisplayed()
-        compose.onNodeWithText("Dark color scheme").assertIsDisplayed()
-        compose.onNodeWithText("AMOLED color scheme").assertIsDisplayed()
-        compose.onNodeWithText("Light color scheme").performClick()
-        compose.onNodeWithContentDescription("Global menu").performClick()
-        compose.onNodeWithText("Light color scheme").assertIsSelected()
-        compose.onNodeWithText("$initialScheme color scheme").performClick()
+        var restoreScheme = false
+        try {
+            compose
+                .onNodeWithContentDescription("Global menu. Import or export configuration, or choose a color scheme.")
+                .assertIsDisplayed()
+            compose.onNodeWithText("Import configuration").assertIsDisplayed()
+            compose.onNodeWithText("Export configuration").assertIsDisplayed()
+            compose.onNodeWithText("System color scheme").assertIsDisplayed()
+            compose.onNodeWithText("Dark color scheme").assertIsDisplayed()
+            compose.onNodeWithText("AMOLED color scheme").assertIsDisplayed()
+
+            restoreScheme = initialScheme != "Light"
+            compose.onNodeWithText("Light color scheme").performClick()
+            compose.onNodeWithContentDescription("Global menu").performClick()
+            compose.onNodeWithText("Light color scheme").assertIsSelected()
+        } finally {
+            if (restoreScheme) {
+                val restored =
+                    runCatching { compose.onNodeWithText("$initialScheme color scheme").performClick() }.isSuccess
+                if (!restored) {
+                    compose.onNodeWithContentDescription("Global menu").performClick()
+                    compose.onNodeWithText("$initialScheme color scheme").performClick()
+                }
+            }
+        }
     }
 
     @Test

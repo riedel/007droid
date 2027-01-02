@@ -6,7 +6,7 @@ Use the [task sessions and full transcripts](usability-sessions.md) for the stop
 
 On 2026-12-31, `devenv --no-tui --profile waydroid shell -- waydroid-check` verified Android 13 at `192.168.240.112:5555`, with official Google TalkBack `17.2.0.1032531236`. The latest run used `94d1c6b` with local `EnrollmentScreen.kt` blob `ce991262669ac7400cd0229f8125e081034db047`, `EnrollmentActivity.kt` blob `70cf6ddd6f79c4768a600afed5e08fd069f0bf24`, and `EnrollmentScreenTest.kt` blob `bbc367d2990b04fe42eda55be5ee66c7971b1d80`; the enrollment build was reinstalled with `install -r` before the final session. The guest was rebooted during preflight after a SurfaceFlinger crash in a discarded attempt; the final clean session ran after TalkBack was re-enabled.
 
-On 2027-01-02, the configured debug app was rebuilt from `ea5706b` and updated in place with the repository's pinned `devenv` and Waydroid workflow; app data was preserved. The guest ran Android 13 with Google TalkBack 17.2 and eSpeak selected. A fresh simulated participant used the keyboard-only recorder and stopped at the first unclear transition. Raw recorder output and artifact/device identifiers remain local.
+On 2027-01-02, the configured debug app was built from `ea5706b` with the local Global menu announcement change (later committed as `2ef7736`) and updated in place with the repository's pinned `devenv` and Waydroid workflow; app data was preserved. The guest ran Android 13 with Google TalkBack 17.2 and eSpeak selected. A fresh simulated participant used the keyboard-only recorder and stopped at the first unclear transition. Raw recorder output and artifact/device identifiers remain local.
 
 | Launcher | Artifact | SHA-256 |
 |---|---|---|
