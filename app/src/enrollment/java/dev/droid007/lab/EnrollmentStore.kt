@@ -17,7 +17,6 @@ import java.security.MessageDigest
 import java.security.PublicKey
 import java.security.interfaces.ECPrivateKey
 import java.security.interfaces.ECPublicKey
-import java.security.interfaces.RSAPublicKey
 import java.security.spec.ECFieldFp
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECPoint
@@ -1025,7 +1024,6 @@ internal class EnrollmentStore(
     companion object {
         private const val KEY_WRAPPING_ALIAS = "007droid.software-key-wrap.v1"
         private const val DEBUG_SCREENSHOT_STATUS = "Synthetic screenshot profiles loaded. No workstation is connected."
-        private const val MIN_RSA_HOST_KEY_BITS = 2048
         private val supportedHostKeyAlgorithms =
             setOf(
                 "ssh-ed25519",
@@ -1074,12 +1072,6 @@ internal class EnrollmentStore(
             val blob = Base64.decode(parts[1], Base64.DEFAULT)
             val parsed = Buffer.PlainBuffer(blob).readPublicKey()
             require(KeyType.fromKey(parsed).toString() == parts[0]) { "Host-key algorithm does not match its key." }
-            if (KeyType.fromKey(parsed) == KeyType.RSA) {
-                val modulusBits = (parsed as? RSAPublicKey)?.modulus?.bitLength() ?: 0
-                require(modulusBits >= MIN_RSA_HOST_KEY_BITS) {
-                    "RSA host keys must be at least $MIN_RSA_HOST_KEY_BITS bits."
-                }
-            }
             require(publicKeyBlob(parsed).contentEquals(blob)) { "The host key is not canonical OpenSSH data." }
             return ParsedHostKey(
                 blob,

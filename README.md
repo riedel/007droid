@@ -40,8 +40,13 @@ key post-quantum. Host authentication and user signatures use separate
 algorithms from transport key exchange.
 
 Destination and workstation host-key pins can use Ed25519, ECDSA P-256/P-384/
-P-521, or RSA keys with at least a 2048-bit modulus and SSH's SHA-2 signature
-algorithms. Each pin remains
+P-521, or RSA keys with SSH's SHA-2 signature algorithms. RSA host-key pins
+are accepted regardless of modulus size for interoperability; smaller RSA
+keys may not provide adequate cryptographic strength. NIST's RSA size guidance
+describes signature strength and is not enforced as a host-pin parsing rule.
+This exception applies only to remote host-key pins; newly generated RSA
+user-signing keys should remain at least 2048 bits.
+Each pin remains
 bound to the exact public-key blob and must be confirmed by comparing its
 fingerprint with a trusted source; discovery alone does not establish trust.
 The app's NIST transition summary is dated December 30, 2026. NIST marks P-256

@@ -488,6 +488,7 @@ class EnrollmentStoreTest {
                 "P-256" to ecPair("secp256r1"),
                 "P-384" to ecPair("secp384r1"),
                 "P-521" to ecPair("secp521r1"),
+                "RSA-1024" to KeyPairGenerator.getInstance("RSA", "BC").apply { initialize(1024) }.generateKeyPair(),
                 "RSA-2048" to KeyPairGenerator.getInstance("RSA", "BC").apply { initialize(2048) }.generateKeyPair(),
                 "RSA-4096" to KeyPairGenerator.getInstance("RSA", "BC").apply { initialize(4096) }.generateKeyPair(),
             )
@@ -532,16 +533,13 @@ class EnrollmentStoreTest {
     }
 
     @Test
-    fun rsaHostKeysRequireAtLeast2048Bits() {
+    fun rsaHostKeysBelow2048BitsCanBePinnedForInteroperability() {
         initializeLabCryptoProvider()
+
         val weakPair = KeyPairGenerator.getInstance("RSA", "BC").apply { initialize(1024) }.generateKeyPair()
 
-        val failure =
-            runCatching {
-                EnrollmentStore.parseHostKey(EnrollmentStore.publicKeyLine(weakPair.public))
-            }.exceptionOrNull()
+        val pin = EnrollmentStore.parseHostKey(EnrollmentStore.publicKeyLine(weakPair.public))
 
-        assertTrue(failure is IllegalArgumentException)
-        assertEquals("RSA host keys must be at least 2048 bits.", failure?.message)
+        assertTrue(pin.fingerprint.startsWith("SHA256:"))
     }
 }

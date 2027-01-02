@@ -1203,7 +1203,7 @@ private fun AddKeyDialog(
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (!unbound) {
                     Text("Blank host or username means wildcard. Host text is a label; the app enforces the pin and any specified username. Paste a trusted host key or discover it below. Discovery does not authenticate the server; verify its fingerprint independently.")
-                    Text("Supported destination host keys: Ed25519, ECDSA P-256/P-384/P-521, or RSA with a 2048-bit minimum.")
+                    Text("Supported destination host keys: Ed25519, ECDSA P-256/P-384/P-521, or RSA. RSA keys below 2048 bits can be pinned for interoperability, but may not provide adequate cryptographic strength.")
                     NistCryptoGuidanceNotice(NistCryptoGuidance.HOST_KEYS, onExternalLinkFailure)
                 }
         }

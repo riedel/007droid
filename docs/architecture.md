@@ -60,7 +60,11 @@ hybrid key exchange. Key exchange is distinct from the host key checked against
 an enrolled pin and the user's key used to sign an authentication request.
 
 Host-key discovery and pin parsing support Ed25519, ECDSA P-256/P-384/P-521,
-and RSA keys with at least a 2048-bit modulus, used with SSH SHA-2 signatures.
+and RSA keys used with SSH SHA-2 signatures. RSA host-key pins are accepted
+regardless of modulus size for interoperability; this does not imply smaller
+keys provide adequate cryptographic strength. NIST's RSA size guidance is not
+enforced by host-pin parsing. This exception applies only to remote host-key
+pins; newly generated RSA user-signing keys should remain at least 2048 bits.
 A stored binding retains the
 canonical host-key blob, and importing or displaying it derives the fingerprint
 from that blob. Discovery is not authentication: the user still confirms the

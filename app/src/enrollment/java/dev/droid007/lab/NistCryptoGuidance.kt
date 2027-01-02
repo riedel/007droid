@@ -23,7 +23,7 @@ internal object NistCryptoGuidance {
         "NIST status (as of $LAST_REVIEWED): ECDSA P-256 and Ed25519 are deprecated; NIST recommends migrating now. New signatures with these curves are scheduled to be disallowed after December 31, 2027. This app currently signs with ECDSA P-256."
 
     const val HOST_KEYS =
-        "NIST status (as of $LAST_REVIEWED): host signatures using P-256 or Ed25519 are deprecated; new use is scheduled to be disallowed after December 31, 2027. RSA with a 2048-bit or larger modulus and curves P-384 and larger are scheduled to become deprecated after December 31, 2028. Quantum-vulnerable public-key algorithms are planned to be generally disallowed after December 31, 2032."
+        "NIST status (as of $LAST_REVIEWED): host signatures using P-256 or Ed25519 are deprecated; new use is scheduled to be disallowed after December 31, 2027. RSA signatures with a 2048-bit or larger modulus and curves P-384 and larger are scheduled to become deprecated after December 31, 2028. This RSA size guidance is about signature strength, not a host-pin parsing requirement: smaller RSA host keys are accepted for interoperability, but may not provide adequate cryptographic strength. This exception applies only to remote host-key pins; newly generated RSA user-signing keys should remain at least 2048 bits. Quantum-vulnerable public-key algorithms are planned to be generally disallowed after December 31, 2032."
 }
 
 @Composable
