@@ -24,7 +24,10 @@ internal data class LabDestination(
     val hostKey: ByteArray,
 )
 
-/** Destination bindings and the optional single forwarding-hop host key authorized for an agent connection. */
+/**
+ * Destination bindings and the optional single forwarding-hop host key authorized for an agent
+ * connection. Empty destination bindings intentionally allow any live host-bound destination.
+ */
 internal data class LabTarget(
     val keyName: String,
     val hostBindings: List<KeyDestinationBinding>,
@@ -124,8 +127,16 @@ internal sealed interface AgentAction {
 
 /**
  * One connection to a pinned target, with at most one explicitly enrolled forwarding hop.
+ * Each signature requires a host-bound request for the selected key. Configured destination
+ * bindings check the host-key pin and any nonblank username; empty bindings accept any live
+ * host-bound destination and surface its fingerprint and username for approval.
+ * The agent layer handles SSH-agent frames only; it does not inspect command, repository, or
+ * application intent.
  *
  * Protocol/security examples: `LabAgentTest.rejectsAlteredUsernameSessionDestinationAndUnboundAuthentication`,
+ * `LabAgentTest.signsTheExactHostBoundPayloadOnlyOnce`,
+ * `LabAgentTest.destinationBindingsMatchPinnedHostKeyAndOptionalUsername`,
+ * `LabAgentTest.emptyDestinationBindingsAreUnrestrictedButShowLiveFingerprintAndUsername`,
  * `LabAgentTest.failsClosedOnUnknownKeyManagementAndMalformedFrames`.
  */
 internal class LabAgent(

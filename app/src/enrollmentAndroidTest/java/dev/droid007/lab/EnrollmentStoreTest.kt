@@ -1,5 +1,6 @@
 package dev.droid007.lab
 
+import android.security.keystore.KeyInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
 import org.json.JSONObject
@@ -10,6 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.Security
@@ -370,7 +372,13 @@ class EnrollmentStoreTest {
             assertEquals(key.publicLine, persisted.keys.single().publicLine)
             assertEquals(setOf(persisted.keys.single().id), persisted.workstations.single().allowedKeyIds)
             assertEquals("Fixture activity event", persisted.activityLog.single().message)
-            assertNull(persisted.keyPair(checkNotNull(key.alias)).private.encoded)
+            val persistedPrivateKey = persisted.keyPair(checkNotNull(key.alias)).private
+            assertNull(persistedPrivateKey.encoded)
+            val keyInfo =
+                KeyFactory
+                    .getInstance("EC", "AndroidKeyStore")
+                    .getKeySpec(persistedPrivateKey, KeyInfo::class.java)
+            assertFalse(keyInfo.isUserAuthenticationRequired)
 
             assertTrue(persisted.removeKey(key.id))
             assertTrue(

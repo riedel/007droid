@@ -16,43 +16,42 @@ The app separates SSH keys, trusted machines, and recent activity into three pag
 
 You open a project on a new development machine. You want to pull from Git without leaving a private key behind.
 
-1. **Connect the machine.** Use its existing SSH server to forward a private agent socket, or pair it with the optional 007droid helper.
+1. **Connect the machine.** Use its existing SSH server to forward a private agent socket.
 2. **Work as usual.** Run `git pull` or `ssh`. Your SSH client asks the phone for a signature through `SSH_AUTH_SOCK`.
 3. **Check the request on Android.** Do the account and server match what you just started? If your phone shows an unexpected request, tap **Deny**.
-4. **Approve once.** For a biometric key, confirm with Android. The computer receives a signature for that SSH authentication. The private key stays on your phone.
+4. **Approve once.** The computer receives a signature for that SSH authentication; the private key is not sent to the server.
 
 The server accepts a standard SSH public key. You can keep using your existing terminal, Git client, or IDE if it supports the configured SSH agent and session binding.
 
-## What the phone can verify
-
-Suppose you ask a coding assistant to fetch a repository. Your phone shows **git@github.com** and the key **Work Git**. Below that, your ThinkPad reports **OpenCode** and **team/robotics**. Those details carry different kinds of evidence:
+## What 007droid checks—and what it does not
 
 | What you see | What it tells you |
 |---|---|
-| Verified destination | The server proved possession of a host key you enrolled on the phone. The displayed name comes from that enrollment. |
-| SSH username and key | The phone checked which account and key the authentication request uses. |
-| Workstation | Which paired connection or configured tunnel delivered the request. |
-| Application and repository | Context supplied by the optional helper. A compromised workstation can misreport it. |
+| Destination | The SSH session proved possession of the destination host key. Configured key bindings constrain that host key and, unless blank, the SSH username. The configured host name is a label, not DNS verification. |
+| SSH username and key | The phone checks the account and selected key used by the signing request. |
+| Workstation | The enrolled workstation host key identifies the SSH tunnel that delivered the request; it does not prove which app, repository, or command is running there. |
 
-**Approve once covers one SSH authentication.** An authenticated connection can carry multiple commands. A Git server may allow both reads and writes with the same key. If a sandbox should only fetch one repository, give it a read-only deploy key scoped to that repository.
+An SSH key with no destination bindings can sign for any live host-bound destination; it does not require a previously enrolled destination pin. **Approve once covers one signing request, not one shell command or Git operation.** After login, the server may permit many operations. Use server-side least privilege—for example, a read-only deploy key for a sandbox that should only fetch.
 
-## Choose how to connect
+007droid is a signing gate, not a command sandbox or a network proxy. It cannot verify your intended application, repository, or command, and a compromised workstation can ask for signatures or misrepresent its intent. Do not approve an unexpected request.
 
-| | Direct SSH | Optional Linux helper |
-|---|---|---|
-| Best for | A machine where you cannot install software | A regular workstation or coding sandbox |
-| What you need | An SSH server that permits remote Unix socket forwarding and a separate way for the phone to log in | A user-level helper paired with your phone |
-| When the phone is idle | Keep the tunnel active or reconnect from Android | UnifiedPush can alert you when a request is waiting |
-| Caller details | Tunnel identity | Additional application and sandbox context when available |
+The current app supports direct SSH socket forwarding through an enrolled workstation. The optional [Linux context helper](https://github.com/riedel/007droid/issues/4) and [UnifiedPush wake-up](https://github.com/riedel/007droid/issues/5) are open issues, not implemented features. App/repository context and push wake-ups are not available today; any future helper-supplied context must not be treated as destination proof.
 
-Both modes use the same Android approval screen. You can run the helper without push. With UnifiedPush, the notification carries an opaque wake-up signal. The phone retrieves the request over the authenticated connection. No Google account is required for this path.
+**Key types have different protections:**
 
-If the connection drops during approval, the request expires. Reconnect and start a fresh sign-in.
+- **Locally generated Android Keystore keys** are non-exportable through the app. The current app does not request per-signature biometric authentication or guarantee StrongBox isolation; see the open [StrongBox signing issue](https://github.com/riedel/007droid/issues/8).
+- **Software keys** are wrapped at rest with Android Keystore and can be exported only through an explicitly password-protected configuration. They are not hardware-backed.
+
+A compromised phone or Android system can undermine either protection.
+
+If the connection drops during approval, the controller cancels the pending decision. Reconnect and start a fresh sign-in. Model tests cover request expiry and replacement, but there is no end-to-end live-tunnel-loss test.
+
+Protocol/model tests cover host-bound destination and username checks, one-signature behavior, and approval expiry. Android-backed tests cover Keystore non-exportability and encrypted software-key export; CI assembles those tests but does not run them. No current test proves a live workstation host-key handshake or physical StrongBox behavior. See the [architecture map’s test evidence and limits](docs/architecture.md#invariants-and-evidence).
 
 ## Keep control of your keys
 
-- **Choose where a key works.** Limit it to enrolled server keys and SSH usernames. Requests that cannot prove the required destination are rejected.
-- **Use hardware-backed signing.** On supported phones, generate a non-exportable ECDSA P-256 key in Android StrongBox and require biometric confirmation for each signature. If StrongBox is unavailable, the hardware profile stays disabled.
+- **Choose where a key works.** Add destination host-key and username bindings. Leaving bindings empty permits any live host-bound destination.
+- **Understand key storage.** Android Keystore keys are non-exportable through the app; software-key export requires a password-protected bundle. StrongBox-backed, biometric-per-signature signing is not yet implemented.
 - **Prepare for a lost phone.** Register a separate recovery key before relying on 007droid. Keep it somewhere safe. A non-exportable key cannot be copied to a replacement phone.
 - **Retire a workstation or phone.** Revoke a workstation pairing on Android. If you lose the phone, use your recovery access to remove its public keys from each server and Git account. Close existing sessions separately.
 
