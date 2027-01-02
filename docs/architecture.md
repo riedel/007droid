@@ -53,7 +53,7 @@ not describe what is shipped:
 | `main` | `src/main`, plus `src/enrollment` and `src/lab` | App UI, enrollment, and direct SSH transport. |
 | `debug` | `src/debug` and `src/labDebug` | Sample approval UI, fixture initialization, trace writer, and debug lab activity. |
 | `release` | `src/release` | No-op replacements for debug-only demo and facilitator trace APIs. |
-| `testDebug` | `src/test` and `src/labTest` | JVM/unit protocol, state, and storage checks. |
+| `testDebug` | `src/test` and `src/labTest` | JVM/unit protocol and approval-state checks. |
 | `androidTest` | `src/androidTest` and `src/enrollmentAndroidTest` | Device/emulator Compose and Android-backed store/config checks. |
 
 The alpha-release workflow builds the **debug** variant for user testing. It is
@@ -110,15 +110,16 @@ audibility or a physical-device hardware-backed signing pass.
 before `EnrollmentStore.importConfig` installs profiles. Plain JSON does not
 include software private material. A passphrase-encrypted bundle can include
 software private keys; imported material is checked against its public key and
-then wrapped for local storage. Android Keystore private keys are never
-exported and are freshly generated when a profile without included software
-private material is imported.
+then wrapped for local storage. Android Keystore private keys are not exported.
+When an imported key has no software private material,
+`EnrollmentStore.importConfig` generates a new local Keystore key.
 
 Relevant evidence is in
 [`EnrollmentConfigTest`](../app/src/enrollmentAndroidTest/java/dev/droid007/lab/EnrollmentConfigTest.kt)
 and [`EnrollmentStoreTest`](../app/src/enrollmentAndroidTest/java/dev/droid007/lab/EnrollmentStoreTest.kt),
 including encrypted software-key round trips, rejected malformed bindings,
-and fresh Keystore identity handling.
+and persistence/deletion of Keystore profiles. These tests do not assert fresh
+Keystore-key generation when an imported key lacks software private material.
 
 ## Invariants and evidence
 
@@ -128,7 +129,7 @@ and fresh Keystore identity handling.
 | Approval is scoped to one live request ID and deadline. | `ApprovalModel`; controller decision coordination | `ApprovalModelTest` covers replacement, terminal decisions, and deadline behavior. |
 | Losing a connection denies pending decisions; reconnection needs a new request. | `EnrollmentController.disconnect` and `confirm` | Code path is implemented; model and protocol tests cover adjacent lifecycle rules, but do not simulate a live tunnel loss end-to-end. |
 | Workstation transport and destination signing identities are distinct. | `EnrollmentStore` profiles and `EnrollmentController.connect` | Store/config tests cover profile persistence and import; no claim of live workstation deployment is implied. |
-| Android Keystore private key material is not exported; StrongBox-backed profiles are not silently downgraded. | `EnrollmentStore` key creation/import paths | Keystore creation and import behavior are covered by `EnrollmentStoreTest`; physical hardware behavior requires separate device validation. |
+| Android Keystore private key material is not exported. | `EnrollmentStore` key creation/export paths | `EnrollmentStoreTest.keystoreProfilesPersistAndDeletionRevokesAndRemovesAliases` asserts the Keystore private key has no encoded bytes. StrongBox selection and physical hardware behavior are not enforced or established by these tests. |
 | Caller context cannot replace host-key/session verification. | `LabAgent` and `VerifiedIdentity` construction | Protocol tests cover destination binding. No optional helper context path is implemented here. |
 | Release trace calls are inert; trace event types cannot carry arbitrary UI text. | Release `FacilitatorA11yTraceFactory`; `FacilitatorA11yTrace` enum API | Source/build boundary and API shape are explicit; human audible accessibility validation is separate. |
 
