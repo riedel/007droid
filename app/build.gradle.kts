@@ -135,6 +135,24 @@ val compactDokkaPublication by tasks.registering {
                                 } else {
                                     lines[titleIndex].removePrefix("# ").trim()
                                 }
+                            val ownerDirectories =
+                                generateSequence(
+                                    if (page.name == "index.md") page.parentFile.parentFile else page.parentFile,
+                                ) { it.parentFile }
+                                    .takeWhile { it != packageDirectory }
+                                    .filter { it.resolve("index.md").isFile }
+                                    .toList()
+                                    .asReversed()
+                            val owners =
+                                ownerDirectories.map { directory ->
+                                    directory
+                                        .resolve("index.md")
+                                        .readLines()
+                                        .first { it.startsWith("# ") }
+                                        .removePrefix("# ")
+                                        .trim()
+                                }
+                            val bodyHeadingLevel = (owners.size + 3).coerceAtMost(6)
                             val body =
                                 lines.drop(titleIndex + 1).mapNotNull { line ->
                                     sourceLineIndex += 1
@@ -162,7 +180,9 @@ val compactDokkaPublication by tasks.registering {
                                         .replace("&gt;", ">")
                                         .replace("&quot;", "\"")
                                         .replace("&amp;", "&")
-                                        .takeUnless { it.isBlank() || it.trim() == "\\" }
+                                        .replace(Regex("""^(#{2,6})(\s+.+)$""")) { match ->
+                                            "${"#".repeat(bodyHeadingLevel)}${match.groupValues[2]}"
+                                        }.takeUnless { it.isBlank() || it.trim() == "\\" }
                                 }
                             val compactBody =
                                 body
@@ -176,7 +196,7 @@ val compactDokkaPublication by tasks.registering {
                                     compactBody == lines[titleIndex].removePrefix("# ").trim()
                             if (isEnumEntryPage) return@mapNotNull null
 
-                            symbolTitle to compactBody
+                            Triple(owners, symbolTitle, compactBody)
                         }.toList()
 
                 check(symbols.isNotEmpty()) { "No Dokka symbols found for $packageName" }
@@ -187,9 +207,16 @@ val compactDokkaPublication by tasks.registering {
                         appendLine(
                             "Generated from release-source KDoc; Kotlin standard-library links and repeated member tables are omitted.",
                         )
-                        symbols.forEach { (title, body) ->
+                        symbols.forEach { (owners, title, body) ->
                             appendLine()
-                            appendLine("## $title")
+                            val headingLevel = (2 + owners.size).coerceAtMost(5)
+                            val qualifiedTitle =
+                                if (owners.size >= 4) {
+                                    "${owners.joinToString(" › ")} › $title"
+                                } else {
+                                    title
+                                }
+                            appendLine("${"#".repeat(headingLevel)} $qualifiedTitle")
                             if (body.isNotEmpty()) {
                                 appendLine()
                                 appendLine(body)

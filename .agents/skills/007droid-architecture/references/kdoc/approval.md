@@ -5,7 +5,7 @@ Generated from release-source KDoc; Kotlin standard-library links and repeated m
 ## AppThemeMode
 
 internal enum class AppThemeMode : Enum<AppThemeMode>
-## Entries
+### Entries
 | | |
 |---|---|
 | SYSTEM | SYSTEM |
@@ -13,7 +13,7 @@ internal enum class AppThemeMode : Enum<AppThemeMode>
 | DARK | DARK |
 | AMOLED | AMOLED |
 
-## label
+### label
 
 val label: String
 
@@ -28,45 +28,45 @@ internal class ApprovalModel(nowMillis: () -> Long) : [ViewModel](https://develo
 Main-thread state for a single live request. Nothing survives process death.
 Lifecycle examples: `ApprovalModelTest.replacingARequestInvalidatesItsDecisionCancellationAndTimer`, `ApprovalModelTest.decisionAtDeadlineExpiresWithoutWaitingForTheTimer`.
 
-## ApprovalModel constructor
+### ApprovalModel constructor
 
 constructor(nowMillis: () -> Long)
 
-## cancel
+### cancel
 
 fun cancel(id: Long)
 Cancels only the matching live request.
 
-## decide
+### decide
 
 fun decide(id: Long, approve: Boolean)
 Finishes only the matching live request; a request at its deadline expires instead.
 
-## expireAfterTimeout
+### expireAfterTimeout
 
 fun expireAfterTimeout(id: Long)
 Ends a pending request when the caller's timeout fired, even if monotonic clocks disagree slightly.
 
-## expire
+### expire
 
 fun expire(id: Long)
 Expires the matching request only once its deadline has elapsed.
 
-## lastKeyName
+### lastKeyName
 
 var lastKeyName: String?
 
-## receive
+### receive
 
 fun receive(identity: VerifiedIdentity, reportedCaller: String?, lifetimeMillis: Long): Long
 Replaces any pending prompt and returns the ID required to decide or expire this request.
 
-## remainingMillis
+### remainingMillis
 
 fun remainingMillis(request: ApprovalRequest): Long
 Returns the non-negative time remaining according to this model's clock.
 
-## state
+### state
 
 var state: ApprovalState
 
@@ -75,30 +75,30 @@ var state: ApprovalState
 internal data class ApprovalRequest(val id: Long, val identity: VerifiedIdentity, val reportedCaller: String?, val deadlineMillis: Long)
 A uniquely identified approval prompt with an absolute deadline in the model's clock domain.
 
-## ApprovalRequest constructor
+### ApprovalRequest constructor
 
 constructor(id: Long, identity: VerifiedIdentity, reportedCaller: String?, deadlineMillis: Long)
 
-## deadlineMillis
+### deadlineMillis
 
 val deadlineMillis: Long
 
-## id
+### id
 
 val id: Long
 
-## identity
+### identity
 
 val identity: VerifiedIdentity
 
-## reportedCaller
+### reportedCaller
 
 val reportedCaller: String?
 
 ## ApprovalResult
 
 internal enum class ApprovalResult : Enum<ApprovalResult>
-## Entries
+### Entries
 | | |
 |---|---|
 | Approved | Approved |
@@ -116,44 +116,44 @@ Renders the active prompt or home state; callbacks carry the request ID to rejec
 
 internal sealed interface ApprovalState
 UI-facing state for the current request; replacing a pending request invalidates its old ID.
-#### Inheritors
+### Inheritors
 | |
 |---|
 | Idle |
 | Pending |
 | Finished |
-## Types
+### Types
 | Name | Summary |
 |---|---|
 | Finished | data class Finished(val result: ApprovalResult) : ApprovalState |
 | Idle | data object Idle : ApprovalState |
 | Pending | data class Pending(val request: ApprovalRequest) : ApprovalState |
 
-## Finished
+### Finished
 
 data class Finished(val result: ApprovalResult) : ApprovalState
 
-## Finished constructor
+#### Finished constructor
 
 constructor(result: ApprovalResult)
 
-## result
+#### result
 
 val result: ApprovalResult
 
-## Idle
+### Idle
 
 data object Idle : ApprovalState
 
-## Pending
+### Pending
 
 data class Pending(val request: ApprovalRequest) : ApprovalState
 
-## Pending constructor
+#### Pending constructor
 
 constructor(request: ApprovalRequest)
 
-## request
+#### request
 
 val request: ApprovalRequest
 
@@ -176,7 +176,7 @@ internal fun Glyph(mark: Mark, tint: [Color](https://developer.android.com/refer
 
 internal enum class Mark : Enum<Mark> 
 Decorative silhouettes on a 24-unit grid. Their adjacent labels carry the meaning.
-## Entries
+### Entries
 | | |
 |---|---|
 | Brand | Brand |
@@ -192,7 +192,7 @@ Decorative silhouettes on a 24-unit grid. Their adjacent labels carry the meanin
 | Moon | Moon |
 | Sun | Sun |
 
-## path
+### path
 
 val path: [Path](https://developer.android.com/reference/kotlin/androidx/compose/ui/graphics/Path.html)
 
@@ -207,27 +207,27 @@ internal data class VerifiedIdentity(val host: String, val username: String, val
 Destination and key labels displayed for an approval.
 Production agent requests populate destination fields from host-bound SSH verification; debug previews may supply local sample values.
 
-## VerifiedIdentity constructor
+### VerifiedIdentity constructor
 
 constructor(host: String, username: String, fingerprint: String, hop: String? = null, keyName: String? = null)
 
-## fingerprint
+### fingerprint
 
 val fingerprint: String
 
-## hop
+### hop
 
 val hop: String?
 
-## host
+### host
 
 val host: String
 
-## keyName
+### keyName
 
 val keyName: String?
 
-## username
+### username
 
 val username: String
 
