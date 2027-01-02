@@ -70,7 +70,9 @@ tmp="$dir/trace.ndjson.tmp"
 cleanup() {
     status=$?
     trap - EXIT
-    if android shell am start -W -n "$component" -a "$clear_action" >/dev/null 2>&1; then
+    if android shell run-as "$package" rm -f "files/debug-screenshot-fixture-result" >/dev/null 2>&1 \
+        && android shell am start -W -n "$component" -a "$clear_action" >/dev/null 2>&1 \
+        && [[ $(android shell run-as "$package" cat "files/debug-screenshot-fixture-result" 2>/dev/null || true) == initialized ]]; then
         rm -f "$dir/device"
     else
         echo 'Could not clear trace data on the device; session marker retained for retry.' >&2
