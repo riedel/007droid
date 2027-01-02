@@ -59,6 +59,26 @@ algorithms, so this client offer is not evidence that a live session negotiated
 hybrid key exchange. Key exchange is distinct from the host key checked against
 an enrolled pin and the user's key used to sign an authentication request.
 
+Host-key discovery and pin parsing support Ed25519, ECDSA P-256/P-384/P-521,
+and RSA keys used with SSH SHA-2 signatures. RSA host-key pins are accepted
+regardless of modulus size for interoperability; this does not imply smaller
+keys provide adequate cryptographic strength. NIST's RSA size guidance is not
+enforced by host-pin parsing. This exception applies only to remote host-key
+pins; newly generated RSA user-signing keys should remain at least 2048 bits.
+A stored binding retains the
+canonical host-key blob, and importing or displaying it derives the fingerprint
+from that blob. Discovery is not authentication: the user still confirms the
+fingerprint independently before saving a newly discovered key. Session-bound
+agent requests also verify the host signature using the key's matching SSH
+signature algorithm; RSA/SHA-1 signatures are not accepted.
+
+The enrollment UI also displays NIST's current public-key transition summary
+beside app signing keys and host-key pin flows. The reviewed date, role-specific
+summary, and live NIST timeline URL are centralized in
+`NistCryptoGuidance.kt`; these are informational UI claims, not algorithm
+enforcement or an automatic policy feed. The app does not fetch policy data at
+runtime, so maintainers must update the snapshot when NIST changes its timeline.
+
 ### Source-set boundaries
 
 The project has one Gradle module, `:app`. The source directory names alone do
@@ -147,6 +167,7 @@ Keystore-key generation when an imported key lacks software private material.
 | Approval is scoped to one live request ID and deadline; signing consumes one accepted request. | `ApprovalModel`; controller decision coordination; `LabAgent.sign` | `ApprovalModelTest` covers replacement, terminal decisions, and deadline behavior; `LabAgentTest.signsTheExactHostBoundPayloadOnlyOnce` verifies one signature. There is no end-to-end UI-approval-to-SSH-signing test. |
 | Losing a connection denies pending decisions; reconnection needs a new request. | `EnrollmentController.disconnect` and `confirm` | Code path is implemented; model and protocol tests cover adjacent lifecycle rules, but do not simulate a live tunnel loss end-to-end. |
 | Workstation transport and destination signing identities are distinct; workstation connection uses the saved host-key pin. | `EnrollmentStore` profiles and `LabTransport.connect` | `LabTransportTest.workstationHostKeyPinAcceptsOnlyTheMatchingKey` checks the same verifier used by `connect`; no live SSH handshake or workstation deployment test exists. |
+| Destination and workstation pins bind the exact parsed public-key blob; discovering a key does not trust it. | `EnrollmentStore.parseHostKey` / `parseStoredHostKey`, confirmation UI, and `LabTransport` verifier | `LabTransportTest.p384HostKeyIsAdvertisedAndPinVerifierMatchesExactFingerprint` checks the configured P-384 algorithm offer and exact-match pin verification; `LabAgentTest.p256AndP521HostboundSessionSignaturesMatchExactDestinationPins` checks P-256/P-521 host-bound signatures; `LabAgentTest.p384HostboundSessionSignatureMatchesExactDestinationPin` checks P-384 host-bound session verification; `LabAgentTest.rsaHostboundSessionAcceptsSmallerKeysButRequiresSha2Signature` accepts RSA-1024 `rsa-sha2-256` and `rsa-sha2-512` host-bound signatures for pinned and unrestricted destinations and rejects RSA/SHA-1; `EnrollmentStoreTest.supportedHostKeyPinsPersistAndRoundTripThroughConfiguration` checks parsing, storage, and config round-trips for all supported host-key types, including RSA-1024/2048/4096. No live first-use handshake is claimed. |
 | SSHJ's default transport profile prefers hybrid ML-KEM/X25519 when the configured provider supports it, with classical key-exchange options retained. | `LabTransport`'s default `SSHClient` configuration | `LabTransportCompatibilityTest.bundledProviderSupportsHybridKeyExchangeAndDefaultConfigPrefersIt` checks Android provider support and the offered algorithm order; it does not prove a live server negotiated hybrid key exchange. Host-key verification and user signing algorithms are separate. |
 | Android Keystore signing keys are non-exportable through the app and do not require per-signature user authentication. | `EnrollmentStore.generateKeystoreKey` and export paths | `EnrollmentStoreTest.keystoreProfilesPersistAndDeletionRevokesAndRemovesAliases` checks both absent encoded private-key bytes and `KeyInfo.isUserAuthenticationRequired == false`. StrongBox selection and physical hardware behavior are not guaranteed. |
 | Software private material is portable only in a password-protected bundle and is wrapped at rest with Android Keystore. | `EnrollmentConfigCodec` / `EnrollmentStore` | `EnrollmentConfigTest.softwarePrivateMaterialCanOnlyTravelInsideAnEncryptedBundle` and `EnrollmentStoreTest.exportableSoftwareKeyIsWrappedAndOnlyPortableInPasswordProtectedConfig`. |

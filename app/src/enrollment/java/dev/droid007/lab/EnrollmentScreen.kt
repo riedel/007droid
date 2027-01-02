@@ -323,6 +323,9 @@ internal fun EnrollmentHome(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall,
                             )
+                            NistCryptoGuidanceNotice(NistCryptoGuidance.SIGNING_KEYS) {
+                                externalLinkError = "Could not open the NIST cryptography timeline."
+                            }
                             if (keys.isEmpty()) Text("No signing keys enrolled yet.")
                             keys.forEach { key ->
                                 KeyRow(
@@ -524,6 +527,7 @@ internal fun EnrollmentHome(
             addKey = false
             addKeyForWorkstationId = null
         },
+        onExternalLinkFailure = { externalLinkError = "Could not open the NIST cryptography timeline." },
     )
     editingKeyBindings?.let { key ->
         KeyBindingsDialog(
@@ -538,6 +542,7 @@ internal fun EnrollmentHome(
             controller.addWorkstation(name, endpoint, user, socket, pin)
             addWorkstation = false
         },
+        onExternalLinkFailure = { externalLinkError = "Could not open the NIST cryptography timeline." },
     )
     deleteKey?.let { key ->
         LaunchedEffect(key.id) {
@@ -1067,6 +1072,7 @@ private fun WorkstationRow(
 private fun AddKeyDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, String, String, Boolean, Boolean) -> Unit,
+    onExternalLinkFailure: () -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var host by rememberSaveable { mutableStateOf("") }
@@ -1197,7 +1203,8 @@ private fun AddKeyDialog(
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (!unbound) {
                     Text("Blank host or username means wildcard. Host text is a label; the app enforces the pin and any specified username. Paste a trusted host key or discover it below. Discovery does not authenticate the server; verify its fingerprint independently.")
-                    Text("The destination must use Ed25519.")
+                    Text("Supported destination host keys: Ed25519, ECDSA P-256/P-384/P-521, or RSA. RSA keys below 2048 bits can be pinned for interoperability, but may not provide adequate cryptographic strength.")
+                    NistCryptoGuidanceNotice(NistCryptoGuidance.HOST_KEYS, onExternalLinkFailure)
                 }
         }
     }
@@ -1268,7 +1275,7 @@ private fun KeyBindingsDialog(
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            runCatching { EnrollmentStore.parseHostKey("ssh-ed25519 ${binding.hostKey}").fingerprint }
+                            runCatching { EnrollmentStore.parseStoredHostKey(binding.hostKey).fingerprint }
                                 .getOrDefault("Invalid pin"),
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -1289,7 +1296,7 @@ private fun KeyBindingsDialog(
                 if (adding) {
                     Field("Host label (optional; blank = any host)", host, { host = it })
                     Field("SSH username (optional; blank = any username)", username, { username = it })
-                    Field("Trusted Ed25519 host public key pin", hostKey, {
+                    Field("Trusted SSH host public key pin", hostKey, {
                         hostKey = it
                         confirmed = false
                     }, minLines = 2)
@@ -1342,6 +1349,7 @@ private fun KeyBindingsDialog(
 internal fun AddWorkstationDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, String, String, String) -> Unit,
+    onExternalLinkFailure: () -> Unit = {},
     discoverHostKey: suspend (String, Int) -> String = { host, port ->
         HostKeyDiscovery.discover(host, port)
     },
@@ -1445,6 +1453,7 @@ internal fun AddWorkstationDialog(
                     if (it != hostKey) confirmed = false
                     hostKey = it
                 }, minLines = 2)
+                NistCryptoGuidanceNotice(NistCryptoGuidance.HOST_KEYS, onExternalLinkFailure)
                 pin?.let {
                     Text("Verify this fingerprint out of band: ${it.fingerprint}",
                         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)

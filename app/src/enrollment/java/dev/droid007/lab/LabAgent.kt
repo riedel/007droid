@@ -5,6 +5,7 @@ import dev.droid007.approval.VerifiedIdentity
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.KeyType
 import net.schmizz.sshj.signature.SignatureECDSA
+import net.schmizz.sshj.signature.SignatureRSA
 import org.bouncycastle.util.encoders.Base64
 import java.math.BigInteger
 import java.security.AlgorithmParameters
@@ -130,6 +131,8 @@ internal sealed interface AgentAction {
  * Each signature requires a host-bound request for the selected key. Configured destination
  * bindings check the host-key pin and any nonblank username; empty bindings accept any live
  * host-bound destination and surface its fingerprint and username for approval.
+ * Session-bind host signatures must match the pinned key type; RSA host keys use SHA-2 signatures,
+ * not the legacy SHA-1 {@code ssh-rsa} signature.
  * The agent layer handles SSH-agent frames only; it does not inspect command, repository, or
  * application intent.
  *
@@ -346,8 +349,39 @@ internal class LabAgent(
                     .compactData
                     .contentEquals(host),
             )
-            check(KeyType.fromKey(key) == KeyType.ED25519)
-            SignatureEdDSA.Factory().create().run {
+            val signatureType = Buffer.PlainBuffer(signature).readString()
+            val verifier =
+                when (KeyType.fromKey(key)) {
+                    KeyType.ED25519 -> {
+                        SignatureEdDSA.Factory().create().takeIf { signatureType == it.signatureName }
+                    }
+
+                    KeyType.ECDSA256 -> {
+                        SignatureECDSA.Factory256().create().takeIf { signatureType == it.signatureName }
+                    }
+
+                    KeyType.ECDSA384 -> {
+                        SignatureECDSA.Factory384().create().takeIf { signatureType == it.signatureName }
+                    }
+
+                    KeyType.ECDSA521 -> {
+                        SignatureECDSA.Factory521().create().takeIf { signatureType == it.signatureName }
+                    }
+
+                    KeyType.RSA -> {
+                        when (signatureType) {
+                            "rsa-sha2-256" -> SignatureRSA.FactoryRSASHA256().create()
+                            "rsa-sha2-512" -> SignatureRSA.FactoryRSASHA512().create()
+                            else -> null
+                        }
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            checkNotNull(verifier) { "Unsupported host key or signature algorithm." }
+            verifier.run {
                 initVerify(key)
                 update(session)
                 verify(signature)

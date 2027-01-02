@@ -6,8 +6,11 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -59,6 +62,25 @@ class EnrollmentScreenTest {
         compose.onNodeWithText("Hostname or IP:port").assertIsDisplayed()
         compose.onNodeWithText("Remote agent socket path on workstation A (optional)").assertIsDisplayed()
         compose.onNodeWithText("Paste public key").assertIsDisplayed()
+        compose
+            .onNodeWithText(NistCryptoGuidance.HOST_KEYS, substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun nistGuidanceIsShownForSigningAndHostKeys() {
+        compose
+            .onNodeWithText("NIST status (as of ${NistCryptoGuidance.LAST_REVIEWED})", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("Check current NIST timeline").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Add SSH key").performClick()
+        compose
+            .onNodeWithText(NistCryptoGuidance.HOST_KEYS, substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test
@@ -161,6 +183,39 @@ class EnrollmentScreenTest {
             }
         }
 
+        compose.onNodeWithText("Could not open link").assertIsDisplayed()
+        compose.onNodeWithText(errorMessage).assertIsDisplayed()
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText("Could not open link").assertDoesNotExist()
+    }
+
+    @Test
+    fun failedNistTimelineLinkShowsDismissableLinkError() {
+        val failingContext =
+            object : ContextWrapper(compose.activity) {
+                override fun startActivity(intent: Intent): Unit = throw ActivityNotFoundException("No browser available")
+            }
+        val currentError = mutableStateOf<String?>(null)
+        val errorMessage = "Could not open the NIST cryptography timeline."
+        compose.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                MaterialTheme {
+                    CompositionLocalProvider(LocalContext provides failingContext) {
+                        Column {
+                            NistCryptoGuidanceNotice(NistCryptoGuidance.HOST_KEYS) {
+                                currentError.value = errorMessage
+                            }
+                            ExternalLinkErrorDialog(
+                                error = currentError.value,
+                                onDismiss = { currentError.value = null },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        compose.onNodeWithText("Check current NIST timeline").performClick()
         compose.onNodeWithText("Could not open link").assertIsDisplayed()
         compose.onNodeWithText(errorMessage).assertIsDisplayed()
         compose.onNodeWithText("OK").performClick()

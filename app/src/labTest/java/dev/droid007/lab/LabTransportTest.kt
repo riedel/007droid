@@ -6,6 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
+import java.security.spec.ECGenParameterSpec
 import java.util.Base64
 
 class LabTransportTest {
@@ -27,6 +28,33 @@ class LabTransportTest {
 
         assertTrue(verifier.verify("workstation-label", 22, enrolledHostKey))
         assertFalse(verifier.verify("workstation-label", 22, differentHostKey))
+    }
+
+    @Test
+    fun p384HostKeyIsAdvertisedAndPinVerifierMatchesExactFingerprint() {
+        initializeLabCryptoProvider()
+        val generator =
+            KeyPairGenerator.getInstance("EC", "BC").apply {
+                initialize(ECGenParameterSpec("secp384r1"))
+            }
+        val enrolledHostKey = generator.generateKeyPair().public
+        val differentHostKey = generator.generateKeyPair().public
+        val hostBlob = Buffer.PlainBuffer().putPublicKey(enrolledHostKey).compactData
+        val fingerprint =
+            "SHA256:" +
+                Base64.getEncoder().withoutPadding().encodeToString(
+                    MessageDigest.getInstance("SHA-256").digest(hostBlob),
+                )
+
+        val offeredHostKeyAlgorithms = hostKeyDiscoveryConfig().keyAlgorithms.map { it.name }
+        assertTrue(offeredHostKeyAlgorithms.contains("ssh-ed25519"))
+        assertTrue(offeredHostKeyAlgorithms.contains("ecdsa-sha2-nistp256"))
+        assertTrue(offeredHostKeyAlgorithms.contains("ecdsa-sha2-nistp384"))
+        assertTrue(offeredHostKeyAlgorithms.contains("ecdsa-sha2-nistp521"))
+        assertTrue(offeredHostKeyAlgorithms.contains("rsa-sha2-256"))
+        assertTrue(offeredHostKeyAlgorithms.contains("rsa-sha2-512"))
+        assertTrue(pinnedHostKeyVerifier(fingerprint).verify("server-label", 22, enrolledHostKey))
+        assertFalse(pinnedHostKeyVerifier(fingerprint).verify("server-label", 22, differentHostKey))
     }
 
     @Test
