@@ -8,9 +8,13 @@ description: Navigate 007droid architecture, source contracts, trust boundaries,
 1. Start with the [architecture map](../../../docs/architecture.md) for
    component ownership, source-set boundaries, runtime flows, and evidence
    limits.
-2. For a symbol's current contract, open its page from the generated
-   [KDoc index](references/kdoc/index.md). The Markdown is generated from
-   Kotlin source by Dokka; source KDoc remains canonical.
+2. For a symbol's current contract, search the generated
+   [application reference](references/kdoc/app.md),
+   [approval reference](references/kdoc/approval.md), or
+   [lab reference](references/kdoc/lab.md). Each package is grouped into one
+   file to keep symbol context together and reduce repeated renderer markup.
+   The Markdown is generated from Kotlin source by Dokka; source KDoc remains
+   canonical.
 3. Use the architecture map's linked test files to inspect what is actually
    asserted. Do not infer a stronger guarantee than the implementation and
    test evidence support. Debug previews can use fixture values.
@@ -35,17 +39,17 @@ description: Navigate 007droid architecture, source contracts, trust boundaries,
 From the repository root, run:
 
 ```sh
-devenv --no-tui shell -- ./gradlew :app:dokkaGeneratePublicationMarkdown
+devenv --no-tui shell -- ./gradlew :app:compactDokkaPublication
 ```
 
-The output is written to
-`.agents/skills/007droid-architecture/references/kdoc/`. Dokka's GFM renderer
-is experimental and pinned to the same version as the Dokka Gradle plugin in
+The output is written to three package-level files under
+`.agents/skills/007droid-architecture/references/kdoc/`. The compact task
+removes repeated member tables and Kotlin standard-library URLs; use source
+KDoc for exact linked type documentation. Dokka's GFM renderer is experimental
+and pinned to the same version as the Dokka Gradle plugin in
 `gradle/libs.versions.toml`. Inherited members are suppressed to avoid GFM's
-cross-enum property-link collisions and keep pages focused on declared
-contracts; follow source and supertypes when inherited behavior matters.
-Review generated output when changing Dokka or Android Gradle Plugin versions;
-do not edit generated pages by hand.
+cross-enum property-link collisions. Review generated output when changing
+Dokka or Android Gradle Plugin versions; do not edit generated pages by hand.
 
 ## Comprehension check
 

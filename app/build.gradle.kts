@@ -37,7 +37,7 @@ apply<DokkaMarkdownPlugin>()
 dokka {
     moduleName.set("007droid")
     dokkaPublications.named("markdown") {
-        outputDirectory.set(rootProject.layout.projectDirectory.dir(".agents/skills/007droid-architecture/references/kdoc"))
+        outputDirectory.set(layout.buildDirectory.dir("dokka-kdoc-raw"))
         // Keep only members declared by each type; inherited enum properties
         // otherwise collide in GFM and can link to an unrelated enum entry.
         suppressInheritedMembers.set(true)
@@ -47,6 +47,163 @@ dokka {
             org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier.Public,
             org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier.Internal,
         )
+    }
+}
+
+val compactDokkaPublication by tasks.registering {
+    dependsOn(tasks.named("dokkaGeneratePublicationMarkdown"))
+
+    doLast {
+        val referenceDirectory =
+            rootProject.layout.projectDirectory
+                .dir(".agents/skills/007droid-architecture/references/kdoc")
+                .asFile
+        val moduleDirectory =
+            layout.buildDirectory
+                .dir("dokka-kdoc-raw")
+                .get()
+                .asFile
+                .resolve("007droid")
+        val packageFiles =
+            listOf(
+                "dev.droid007" to "app.md",
+                "dev.droid007.approval" to "approval.md",
+                "dev.droid007.lab" to "lab.md",
+            )
+        val discoveredPackages =
+            moduleDirectory
+                .listFiles()
+                .orEmpty()
+                .filter { it.isDirectory }
+                .map { it.name }
+                .toSet()
+        check(discoveredPackages == packageFiles.map { it.first }.toSet()) {
+            "Update compact KDoc output mappings for packages: $discoveredPackages"
+        }
+        val kotlinLinks = Regex("""\[([^\]]+)]\(https?://kotlinlang\.org/[^)]*\)""")
+        val localMarkdownLinks = Regex("""\[([^\]]+)]\((?!https?://)[^)]+\)""")
+        val generatedMemberLink = Regex("""\]\([^)]+\.md(?:#[^)]+)?\)""")
+        val compactSections =
+            setOf(
+                "constructors",
+                "functions",
+                "properties",
+                "enum entries",
+                "companion functions",
+                "companion properties",
+            )
+
+        val packageDocuments =
+            packageFiles.map { (packageName, outputName) ->
+                val packageDirectory = moduleDirectory.resolve(packageName)
+                check(packageDirectory.isDirectory) { "Missing Dokka package output: $packageDirectory" }
+
+                val symbols =
+                    packageDirectory
+                        .walkTopDown()
+                        .filter { it.isFile && it.extension == "md" }
+                        .filterNot { it.parentFile == packageDirectory && it.name == "index.md" }
+                        .sortedBy { it.relativeTo(packageDirectory).path.replace("/index.md", "/!index") }
+                        .mapNotNull { page ->
+                            val enumDirectory =
+                                generateSequence(page.parentFile) { it.parentFile }
+                                    .takeWhile { it != packageDirectory.parentFile }
+                                    .firstOrNull {
+                                        val index = it.resolve("index.md")
+                                        index.isFile && "## Entries" in index.readText()
+                                    }
+                            if (
+                                enumDirectory != null &&
+                                page.parentFile == enumDirectory &&
+                                page.name in setOf("entries.md", "value-of.md", "values.md")
+                            ) {
+                                return@mapNotNull null
+                            }
+
+                            val lines = page.readLines()
+                            val titleIndex = lines.indexOfFirst { it.startsWith("# ") }
+                            if (titleIndex < 0) return@mapNotNull null
+
+                            var skipCompactSection = false
+                            var sourceLineIndex = titleIndex
+                            val symbolTitle =
+                                if (page.name.startsWith("-") &&
+                                    page.parentFile != packageDirectory &&
+                                    page.parentFile.resolve("index.md").isFile
+                                ) {
+                                    "${lines[titleIndex].removePrefix("# ").trim()} constructor"
+                                } else {
+                                    lines[titleIndex].removePrefix("# ").trim()
+                                }
+                            val body =
+                                lines.drop(titleIndex + 1).mapNotNull { line ->
+                                    sourceLineIndex += 1
+                                    if (line.startsWith("## ")) {
+                                        val section = line.removePrefix("## ").trim().lowercase()
+                                        val tableLines =
+                                            lines
+                                                .drop(sourceLineIndex + 1)
+                                                .dropWhile { it.isBlank() }
+                                                .takeWhile { it.isBlank() || it.trimStart().startsWith("|") }
+                                        skipCompactSection =
+                                            page.name == "index.md" &&
+                                            section in compactSections &&
+                                            tableLines.any { generatedMemberLink.containsMatchIn(it) }
+                                        if (skipCompactSection) return@mapNotNull null
+                                    } else if (skipCompactSection) {
+                                        return@mapNotNull null
+                                    }
+
+                                    line
+                                        .replace(kotlinLinks, "$1")
+                                        .replace(localMarkdownLinks, "$1")
+                                        .replace(Regex("""\[release](?:<br>)?"""), "")
+                                        .replace("&lt;", "<")
+                                        .replace("&gt;", ">")
+                                        .replace("&amp;", "&")
+                                        .takeUnless { it.isBlank() || it.trim() == "\\" }
+                                }
+                            val compactBody =
+                                body
+                                    .joinToString("\n")
+                                    .trim()
+                                    .replace(Regex("""\n{3,}"""), "\n\n")
+                            val isEnumEntryPage =
+                                enumDirectory != null &&
+                                    page.name == "index.md" &&
+                                    page.parentFile.parentFile == enumDirectory &&
+                                    compactBody == lines[titleIndex].removePrefix("# ").trim()
+                            if (isEnumEntryPage) return@mapNotNull null
+
+                            symbolTitle to compactBody
+                        }.toList()
+
+                check(symbols.isNotEmpty()) { "No Dokka symbols found for $packageName" }
+                val contents =
+                    buildString {
+                        appendLine("# $packageName")
+                        appendLine()
+                        appendLine(
+                            "Generated from release-source KDoc; Kotlin standard-library links and repeated member tables are omitted.",
+                        )
+                        symbols.forEach { (title, body) ->
+                            appendLine()
+                            appendLine("## $title")
+                            if (body.isNotEmpty()) {
+                                appendLine()
+                                appendLine(body)
+                            }
+                        }
+                    }
+                outputName to contents
+            }
+
+        check(packageDocuments.size == packageFiles.size)
+        referenceDirectory.deleteRecursively()
+        referenceDirectory.mkdirs()
+        packageDocuments.forEach { (fileName, contents) ->
+            referenceDirectory.resolve(fileName).writeText(contents)
+        }
     }
 }
 

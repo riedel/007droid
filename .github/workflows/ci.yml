@@ -43,5 +43,5 @@ jobs:
 
       - name: Verify generated KDoc reference
         run: |
-          devenv --no-tui shell -- ./gradlew :app:dokkaGeneratePublicationMarkdown
+          devenv --no-tui shell -- ./gradlew :app:compactDokkaPublication
           test -z "$(git status --porcelain --untracked-files=all -- .agents/skills/007droid-architecture/references/kdoc)"
