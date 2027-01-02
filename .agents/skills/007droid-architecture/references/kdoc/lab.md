@@ -539,7 +539,7 @@ fun createExportableKey(name: String, hostBindings: List<KeyDestinationBinding>,
 ### createKey
 
 fun createKey(name: String, host: String, username: String, pin: ParsedHostKey): EnrolledKey
-Creates a non-exportable signing key in Android Keystore for the supplied destinations.
+Creates a non-exportable signing key in Android Keystore for the supplied destinations. This path does not request per-signature user authentication or StrongBox.
 fun createKey(name: String, hostBindings: List<KeyDestinationBinding>): EnrolledKey
 
 ### createRemoteAddedKey
@@ -652,7 +652,7 @@ suspend fun discover(host: String, port: Int): String
 ## KeyDestinationBinding
 
 internal data class KeyDestinationBinding(val host: String, val username: String, val hostKey: String)
-A user-configured destination label plus the pin and account verified during agent use.
+A user-configured destination label plus the host-key pin and optional username constraint checked during agent use. Blank host or username values are wildcards; the host label is display text, not DNS verification.
 
 ### KeyDestinationBinding constructor
 
@@ -692,8 +692,8 @@ internal enum class KeyStorage : Enum<KeyStorage>
 ## LabAgent
 
 internal class LabAgent(signer: [KeyPair](https://developer.android.com/reference/kotlin/java/security/KeyPair.html), target: LabTarget, reserveSession: (ByteArray) -> Boolean, keystoreBacked: Boolean = false)
-One connection to a pinned target, with at most one explicitly enrolled forwarding hop.
-Protocol/security examples: `LabAgentTest.rejectsAlteredUsernameSessionDestinationAndUnboundAuthentication`, `LabAgentTest.failsClosedOnUnknownKeyManagementAndMalformedFrames`.
+One connection to a pinned target, with at most one explicitly enrolled forwarding hop. Each signature requires a host-bound request for the selected key. Configured destination bindings check the host-key pin and any nonblank username; empty bindings accept any live host-bound destination and surface its fingerprint and username for approval. The agent layer handles SSH-agent frames only; it does not inspect command, repository, or application intent.
+Protocol/security examples: `LabAgentTest.rejectsAlteredUsernameSessionDestinationAndUnboundAuthentication`, `LabAgentTest.signsTheExactHostBoundPayloadOnlyOnce`, `LabAgentTest.destinationBindingsMatchPinnedHostKeyAndOptionalUsername`, `LabAgentTest.emptyDestinationBindingsAreUnrestrictedButShowLiveFingerprintAndUsername`, `LabAgentTest.failsClosedOnUnknownKeyManagementAndMalformedFrames`.
 
 ### LabAgent constructor
 
@@ -733,7 +733,7 @@ val username: String
 ## LabEndpoint
 
 internal data class LabEndpoint(val host: String, val port: Int, val username: String, val fingerprint: String, val socket: String)
-Connection parameters for one enrolled workstation, including its pinned host-key fingerprint and Unix socket.
+Connection parameters for one configured SSH endpoint, including its host-key pin and Unix socket. The pin authenticates the SSH endpoint, not the physical workstation.
 
 ### LabEndpoint constructor
 
@@ -762,7 +762,7 @@ val username: String
 ## LabTarget
 
 internal data class LabTarget(val keyName: String, val hostBindings: List<KeyDestinationBinding>, val destinations: List<LabDestination>, val hopKey: ByteArray?, val hopFingerprint: String?)
-Destination bindings and the optional single forwarding-hop host key authorized for an agent connection.
+Destination bindings and the optional single forwarding-hop host key authorized for an agent connection. Empty destination bindings intentionally allow any live host-bound destination.
 
 ### LabTarget constructor
 
@@ -959,3 +959,8 @@ The open packet's remaining fields are the socket path and OpenSSH's reserved st
 internal fun parseSshEndpoint(value: String): Pair<String, Int>
 Parses `host[:port]` and bracketed IPv6 endpoints; unbracketed IPv6 is treated as a host.
 Uses port 22 when no port is supplied.
+
+## pinnedHostKeyVerifier
+
+internal fun pinnedHostKeyVerifier(fingerprint: String): HostKeyVerifier
+Builds the fingerprint verifier used for an enrolled SSH endpoint.

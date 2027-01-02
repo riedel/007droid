@@ -16,6 +16,7 @@ import net.schmizz.sshj.connection.Connection
 import net.schmizz.sshj.connection.channel.OpenFailException
 import net.schmizz.sshj.connection.channel.forwarded.AbstractForwardedChannel
 import net.schmizz.sshj.connection.channel.forwarded.ForwardedChannelOpener
+import net.schmizz.sshj.transport.verification.FingerprintVerifier
 import net.schmizz.sshj.transport.verification.HostKeyVerifier
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import java.io.Closeable
@@ -24,7 +25,10 @@ import java.security.Security
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Connection parameters for one enrolled workstation, including its pinned host-key fingerprint and Unix socket. */
+/**
+ * Connection parameters for one configured SSH endpoint, including its host-key pin and Unix
+ * socket. The pin authenticates the SSH endpoint, not the physical workstation.
+ */
 internal data class LabEndpoint(
     val host: String,
     val port: Int,
@@ -55,7 +59,7 @@ internal class LabTransport : Closeable {
     ) {
         client.connectTimeout = 5_000
         client.timeout = 5_000
-        client.addHostKeyVerifier(endpoint.fingerprint)
+        client.addHostKeyVerifier(pinnedHostKeyVerifier(endpoint.fingerprint))
         client.connect(endpoint.host, endpoint.port)
         val provider = SecurityUtils.getSecurityProvider()
         try {
@@ -81,6 +85,9 @@ internal class LabTransport : Closeable {
         if (ssh.isInitialized()) client.close()
     }
 }
+
+/** Builds the fingerprint verifier used for an enrolled SSH endpoint. */
+internal fun pinnedHostKeyVerifier(fingerprint: String): HostKeyVerifier = FingerprintVerifier.getInstance(fingerprint)
 
 /** Fetches the negotiated SSH host key without authenticating or trusting it for a session. */
 internal object HostKeyDiscovery {

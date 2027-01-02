@@ -44,7 +44,11 @@ internal data class EnrolledKey(
     val hostBindings: List<KeyDestinationBinding> = listOf(KeyDestinationBinding(host, username, hostKey)),
 )
 
-/** A user-configured destination label plus the pin and account verified during agent use. */
+/**
+ * A user-configured destination label plus the host-key pin and optional username constraint
+ * checked during agent use. Blank host or username values are wildcards; the host label is display
+ * text, not DNS verification.
+ */
 internal data class KeyDestinationBinding(
     val host: String,
     val username: String,
@@ -142,7 +146,10 @@ internal class EnrollmentStore(
         writePublicFiles()
     }
 
-    /** Creates a non-exportable signing key in Android Keystore for the supplied destinations. */
+    /**
+     * Creates a non-exportable signing key in Android Keystore for the supplied destinations.
+     * This path does not request per-signature user authentication or StrongBox.
+     */
     fun createKey(
         name: String,
         host: String,

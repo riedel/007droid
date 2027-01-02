@@ -5,6 +5,7 @@
 - Start with the current product code, this file, and the [README](README.md) for build instructions. Record concise verification notes with the relevant code or PR; track future work in the GitHub feature issues.
 - Reproduce unexpected results with a bounded check and look for upstream workarounds. If none fits, record the blocker and stop dependent work. Ask before changing major scope, trust boundaries, host settings, or pairing a device.
 - Commit verified gates or independently verifiable sub-gates with focused Conventional Commits. Have a separate subagent review each commit’s diff and message; fix actionable findings and re-review follow-ups.
+- Keep the README’s user-facing security claims current and understandable: distinguish implemented controls from assumptions, untrusted context, and protections that are not provided. Mirror security contracts in the architecture map and relevant source KDoc, then link each enforceable claim to downstream tests. If coverage is absent, disclose that gap rather than implying test-backed assurance. Before starting the planned proxy, update the README and architecture map to explain which attack vectors and surfaces it covers, which remain out of scope, and what the user must still trust. Verify claims against implementation and evidence; label open issues as planned, not shipped.
 
 ## Subagents and waiting
 
