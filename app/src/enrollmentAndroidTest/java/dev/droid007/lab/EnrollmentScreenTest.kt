@@ -399,12 +399,12 @@ class EnrollmentScreenTest {
                 .create(context)
                 .record(TraceScreen.KEYS, TraceEvent.FOCUS_ENTERED, TraceFocus.KEY_DELETE)
             val content = trace.readText()
-            assert(content.contains("\"screen\":\"KEYS\""))
-            assert(content.contains("\"event\":\"FOCUS_ENTERED\""))
-            assert(content.contains("\"focus\":\"KEY_DELETE\""))
-            assert(content.contains("\"wall_ms\":"))
-            assert(content.contains("\"elapsed_ms\":"))
-            assert(!content.contains("A11yDisposable"))
+            check(content.contains("\"screen\":\"KEYS\"")) { "Trace did not record its screen" }
+            check(content.contains("\"event\":\"FOCUS_ENTERED\"")) { "Trace did not record its event" }
+            check(content.contains("\"focus\":\"KEY_DELETE\"")) { "Trace did not record its focus token" }
+            check(content.contains("\"wall_ms\":")) { "Trace did not record wall-clock time" }
+            check(content.contains("\"elapsed_ms\":")) { "Trace did not record elapsed time" }
+            check(!content.contains("A11yDisposable")) { "Trace leaked the key's display name" }
         } finally {
             enabled.delete()
             trace.delete()
