@@ -13,6 +13,7 @@ bcprov = "1.84"
 spotless = "8.12.0"
 ktlint = "1.8.0"
 dokka = "2.3.0"
+dependency-license-report = "0.9.91"
 
 [libraries]
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
@@ -31,3 +32,4 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
+dependency-license-report = { id = "com.jaredsburrows.license", version.ref = "dependency-license-report" }

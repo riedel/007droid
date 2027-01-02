@@ -1,6 +1,9 @@
 package dev.droid007.lab
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ActivityNotFoundException
+import android.content.ContextWrapper
+import android.content.Intent
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
@@ -25,12 +28,16 @@ import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.droid007.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +75,9 @@ class EnrollmentScreenTest {
                 .assertIsDisplayed()
             compose.onNodeWithText("Import configuration").assertIsDisplayed()
             compose.onNodeWithText("Export configuration").assertIsDisplayed()
+            compose.onNodeWithText("Third-party licences").assertIsDisplayed()
+            compose.onNodeWithText("Documentation").assertIsDisplayed()
+            compose.onNodeWithText("Report feedback").assertIsDisplayed()
             compose.onNodeWithText("System color scheme").assertIsDisplayed()
             compose.onNodeWithText("Dark color scheme").assertIsDisplayed()
             compose.onNodeWithText("AMOLED color scheme").assertIsDisplayed()
@@ -86,6 +96,75 @@ class EnrollmentScreenTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun globalMenuOpensBundledThirdPartyLicenseNotices() {
+        compose.onNodeWithContentDescription("Global menu").performClick()
+        compose.onNodeWithText("Third-party licences").performClick()
+
+        compose.onNodeWithText("Third-party licences").assertIsDisplayed()
+        compose.onNodeWithText("com.hierynomus:sshj:0.41.2", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("org.bouncycastle:bcprov-jdk18on:1.84", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun feedbackFormPrefillsOnlyTheInstalledAppVersion() {
+        val uri = feedbackIssueUri(BuildConfig.VERSION_NAME)
+
+        assertEquals("https", uri.scheme)
+        assertEquals("github.com", uri.host)
+        assertEquals("/riedel/007droid/issues/new", uri.path)
+        assertEquals("Feedback for 007droid ${BuildConfig.VERSION_NAME}", uri.getQueryParameter("title"))
+        assertEquals(
+            "App version: ${BuildConfig.VERSION_NAME}\n\nPlease describe the feedback you want to share.\n",
+            uri.getQueryParameter("body"),
+        )
+        assertFalse(uri.toString().contains("deviceId"))
+        assertFalse(uri.toString().contains("hostname"))
+    }
+
+    @Test
+    fun feedbackMenuExplainsGitHubSignInAndAppDataScope() {
+        compose.onNodeWithContentDescription("Global menu").performClick()
+        compose.onNodeWithText("Report feedback").performClick()
+
+        compose
+            .onNodeWithText(
+                "GitHub requires sign-in to submit an issue and may associate it with your account.",
+                substring = true,
+            ).assertIsDisplayed()
+        compose.onNodeWithText("Continue to GitHub").assertIsDisplayed()
+    }
+
+    @Test
+    fun failedExternalLinkLaunchShowsDismissableLinkError() {
+        val failingContext =
+            object : ContextWrapper(compose.activity) {
+                override fun startActivity(intent: Intent): Unit = throw ActivityNotFoundException("No browser available")
+            }
+        val errorMessage = "Could not open the 007droid documentation."
+        val currentError = mutableStateOf<String?>(null)
+        launchExternalUri(failingContext, documentationUri()) {
+            currentError.value = errorMessage
+        }
+        assertEquals(errorMessage, currentError.value)
+
+        compose.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                MaterialTheme {
+                    ExternalLinkErrorDialog(
+                        error = currentError.value,
+                        onDismiss = { currentError.value = null },
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Could not open link").assertIsDisplayed()
+        compose.onNodeWithText(errorMessage).assertIsDisplayed()
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText("Could not open link").assertDoesNotExist()
     }
 
     @Test

@@ -618,6 +618,11 @@ fun setKeyBindings(keyId: String, bindings: List<KeyDestinationBinding>)
 
 var workstations: List<EnrolledWorkstation>
 
+## ExternalLinkErrorDialog
+
+@[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)
+internal fun ExternalLinkErrorDialog(error: String?, onDismiss: () -> Unit)
+
 ## FacilitatorA11yTraceFactory
 
 internal object FacilitatorA11yTraceFactory
@@ -886,6 +891,63 @@ constructor(capacity: Int = 256)
 @Synchronized
 fun reserve(session: ByteArray): Boolean
 
+## ThirdPartyLicenseNotice
+
+internal data class ThirdPartyLicenseNotice(val coordinate: String, val project: String, val version: String?, val projectUrl: String?, val developers: List<String>, val licenses: List<ThirdPartyLicenseText>)
+
+### ThirdPartyLicenseNotice constructor
+
+constructor(coordinate: String, project: String, version: String?, projectUrl: String?, developers: List<String>, licenses: List<ThirdPartyLicenseText>)
+
+### coordinate
+
+val coordinate: String
+
+### developers
+
+val developers: List<String>
+
+### licenses
+
+val licenses: List<ThirdPartyLicenseText>
+
+### projectUrl
+
+val projectUrl: String?
+
+### project
+
+val project: String
+
+### version
+
+val version: String?
+
+## ThirdPartyLicenseText
+
+internal data class ThirdPartyLicenseText(val name: String, val url: String?, val text: String)
+
+### ThirdPartyLicenseText constructor
+
+constructor(name: String, url: String?, text: String)
+
+### name
+
+val name: String
+
+### text
+
+val text: String
+
+### url
+
+val url: String?
+
+## ThirdPartyLicensesDialog
+
+@[Composable](https://developer.android.com/reference/kotlin/androidx/compose/runtime/Composable.html)
+internal fun ThirdPartyLicensesDialog(onDismiss: () -> Unit)
+
 ## TraceEvent
 
 internal enum class TraceEvent : Enum<TraceEvent> 
@@ -945,6 +1007,14 @@ internal val agentFailure: ByteArray
 internal fun EnrolledWorkstation.agentSocketPath(): String
 Uses the configured socket, or derives the OpenSSH agent-directory path when omitted.
 
+## documentationUri
+
+internal fun documentationUri(): [Uri](https://developer.android.com/reference/kotlin/android/net/Uri.html)
+
+## feedbackIssueUri
+
+internal fun feedbackIssueUri(versionName: String): [Uri](https://developer.android.com/reference/kotlin/android/net/Uri.html)
+
 ## initializeLabCryptoProvider
 
 internal fun initializeLabCryptoProvider()
@@ -953,6 +1023,18 @@ internal fun initializeLabCryptoProvider()
 
 internal fun isExpectedSocketOpen(packet: Buffer<*>, expectedPath: String): Boolean
 The open packet's remaining fields are the socket path and OpenSSH's reserved string, which must be empty.
+
+## launchExternalUri
+
+internal fun launchExternalUri(context: [Context](https://developer.android.com/reference/kotlin/android/content/Context.html), uri: [Uri](https://developer.android.com/reference/kotlin/android/net/Uri.html), onFailure: () -> Unit)
+
+## loadThirdPartyLicenseNotices
+
+internal fun loadThirdPartyLicenseNotices(context: [Context](https://developer.android.com/reference/kotlin/android/content/Context.html)): List<ThirdPartyLicenseNotice>
+
+## openExternalUri
+
+internal fun openExternalUri(context: [Context](https://developer.android.com/reference/kotlin/android/content/Context.html), uri: [Uri](https://developer.android.com/reference/kotlin/android/net/Uri.html))
 
 ## parseSshEndpoint
 

@@ -40,6 +40,8 @@ jobs:
           :app:assembleDebug
           :app:assembleRelease
           :app:assembleDebugAndroidTest
+          :app:verifyDebugThirdPartyLicenseNotices
+          :app:verifyReleaseThirdPartyLicenseNotices
 
       - name: Verify generated KDoc reference
         run: |

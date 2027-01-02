@@ -67,6 +67,8 @@ After downloading an APK and its `.sha256` file from a release, verify the check
 
 The project is licensed under the [MIT License](LICENSE). Contributors make no claim of copyright in portions generated solely by AI to the extent those portions are not protected by copyright; this does not change the license for human-authored contributions or the terms for third-party materials.
 
+The app's global menu includes an offline **Third-party licences** screen. Its full license texts and dependency metadata are generated from each Android variant's resolved runtime dependencies and packaged into that variant's APK. CI checks the debug and release APK assets and fails if a dependency has no declared license or bundled license text. This generated inventory does not replace review of dependency-specific copyright notices or assets not managed by Gradle.
+
 ## Development environment
 
 The shared Android environment and portable agent skills are pinned as the [`devenv-android` submodule](https://github.com/riedel/devenv-android) at `.agents/skills/android-dev-kit`. **After a fresh clone, pull it before using the build/deploy commands**:
