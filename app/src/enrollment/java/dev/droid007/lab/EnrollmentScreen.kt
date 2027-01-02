@@ -1,5 +1,6 @@
 package dev.droid007.lab
 
+import android.view.KeyEvent as AndroidKeyEvent
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +48,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -84,6 +88,7 @@ internal fun EnrollmentHome(
     controller: EnrollmentController,
     themeMode: AppThemeMode,
     onThemeModeChange: (AppThemeMode) -> Unit,
+    facilitatorA11yTrace: FacilitatorA11yTrace,
 ) {
     val keys = controller.keys
     val workstations = controller.workstations
@@ -103,12 +108,21 @@ internal fun EnrollmentHome(
     var exportPrompt by remember { mutableStateOf(false) }
     var configError by remember { mutableStateOf<String?>(null) }
     var selectedPage by rememberSaveable { mutableStateOf("keys") }
+    val traceScreen =
+        when (selectedPage) {
+            "machines" -> TraceScreen.MACHINES
+            "activity" -> TraceScreen.ACTIVITY
+            else -> TraceScreen.KEYS
+        }
     val addActionLabel = when (selectedPage) {
         "keys" -> "Add SSH key"
         "machines" -> "Add machine"
         else -> null
     }
     var globalMenuExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(traceScreen) {
+        facilitatorA11yTrace.record(traceScreen, TraceEvent.SCREEN_SHOWN)
+    }
     val context = LocalContext.current
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
@@ -161,7 +175,18 @@ internal fun EnrollmentHome(
     }
     val clipboard = LocalClipboardManager.current
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().onPreviewKeyEvent { event ->
+            if (event.nativeKeyEvent.action == AndroidKeyEvent.ACTION_UP) {
+                when (event.nativeKeyEvent.keyCode) {
+                    AndroidKeyEvent.KEYCODE_TAB -> facilitatorA11yTrace.record(traceScreen, TraceEvent.KEY_TAB)
+                    AndroidKeyEvent.KEYCODE_ENTER -> facilitatorA11yTrace.record(traceScreen, TraceEvent.KEY_ENTER)
+                    AndroidKeyEvent.KEYCODE_BACK -> facilitatorA11yTrace.record(traceScreen, TraceEvent.KEY_BACK)
+                }
+            }
+            false
+        },
+    ) {
         Surface(
             color = if (themeMode == AppThemeMode.AMOLED) Color.Black else Color(0xFF0061BC),
             contentColor = Color.White,
@@ -185,7 +210,10 @@ internal fun EnrollmentHome(
                 }
                 IconButton(
                     onClick = { globalMenuExpanded = true },
-                    modifier = Modifier.size(48.dp).semantics { contentDescription = "Global menu" },
+                    modifier =
+                        Modifier.traceFocus(facilitatorA11yTrace, traceScreen, TraceFocus.GLOBAL_MENU)
+                            .size(48.dp)
+                            .semantics { contentDescription = "Global menu" },
                 ) {
                     Text(
                         "⋮",
@@ -290,6 +318,7 @@ internal fun EnrollmentHome(
                             keys.forEach { key ->
                                 KeyRow(
                                     key,
+                                    facilitatorA11yTrace = facilitatorA11yTrace,
                                     onCopy = { clipboard.setText(AnnotatedString(key.publicLine)) },
                                     onManageBindings = { editingKeyBindings = key },
                                     onDelete = { deleteKey = key },
@@ -314,8 +343,9 @@ internal fun EnrollmentHome(
                         if (selectedPage == "keys") addKey = true
                         else addWorkstation = true
                     },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
-                        .semantics { contentDescription = addActionLabel },
+                modifier = Modifier.traceFocus(facilitatorA11yTrace, traceScreen, TraceFocus.ADD_ACTION)
+                    .align(Alignment.BottomEnd).padding(16.dp)
+                    .semantics { contentDescription = addActionLabel },
                 ) {
                     Glyph(Mark.Add, size = 24.dp)
                 }
@@ -330,6 +360,16 @@ internal fun EnrollmentHome(
                 NavigationBarItem(
                     selected = selectedPage == page,
                     onClick = { selectedPage = page },
+                    modifier =
+                        Modifier.traceFocus(
+                            facilitatorA11yTrace,
+                            traceScreen,
+                            when (page) {
+                                "machines" -> TraceFocus.TAB_MACHINES
+                                "activity" -> TraceFocus.TAB_ACTIVITY
+                                else -> TraceFocus.TAB_KEYS
+                            },
+                        ),
                     icon = { Glyph(mark, size = 22.dp) },
                     label = { Text(label) },
                 )
@@ -440,8 +480,14 @@ internal fun EnrollmentHome(
         },
     )
     deleteKey?.let { key ->
+        LaunchedEffect(key.id) {
+            facilitatorA11yTrace.record(TraceScreen.KEY_DELETE_DIALOG, TraceEvent.DIALOG_SHOWN)
+        }
         AlertDialog(
-            onDismissRequest = { deleteKey = null },
+            onDismissRequest = {
+                facilitatorA11yTrace.record(TraceScreen.KEY_DELETE_DIALOG, TraceEvent.DIALOG_DISMISSED)
+                deleteKey = null
+            },
             title = { Text("Delete ${key.name}?") },
             text = {
                 DialogExplanation(
@@ -449,11 +495,36 @@ internal fun EnrollmentHome(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { controller.removeKey(key.id); deleteKey = null }) {
+                TextButton(
+                    modifier =
+                        Modifier.traceFocus(
+                            facilitatorA11yTrace,
+                            TraceScreen.KEY_DELETE_DIALOG,
+                            TraceFocus.DELETE_CONFIRM,
+                        ),
+                    onClick = {
+                        facilitatorA11yTrace.record(TraceScreen.KEY_DELETE_DIALOG, TraceEvent.DELETE_CONFIRMED)
+                        controller.removeKey(key.id)
+                        deleteKey = null
+                    },
+                ) {
                     Text("Delete key ${key.name}")
                 }
             },
-            dismissButton = { TextButton(onClick = { deleteKey = null }) { Text("Keep key") } },
+            dismissButton = {
+                TextButton(
+                    modifier =
+                        Modifier.traceFocus(
+                            facilitatorA11yTrace,
+                            TraceScreen.KEY_DELETE_DIALOG,
+                            TraceFocus.DELETE_CANCEL,
+                        ),
+                    onClick = {
+                        facilitatorA11yTrace.record(TraceScreen.KEY_DELETE_DIALOG, TraceEvent.DIALOG_DISMISSED)
+                        deleteKey = null
+                    },
+                ) { Text("Keep key") }
+            },
         )
     }
     removeWorkstation?.let { workstation ->
@@ -639,6 +710,15 @@ internal fun RemoteKeyImportPrompt(
     }
 }
 
+private fun Modifier.traceFocus(
+    trace: FacilitatorA11yTrace,
+    screen: TraceScreen,
+    token: TraceFocus,
+): Modifier =
+    onFocusChanged { state ->
+        if (state.isFocused) trace.record(screen, TraceEvent.FOCUS_ENTERED, token)
+    }
+
 @Composable
 private fun PageIntro(title: String, description: String) {
     Column(
@@ -658,6 +738,7 @@ private fun PageIntro(title: String, description: String) {
 @Composable
 private fun KeyRow(
     key: EnrolledKey,
+    facilitatorA11yTrace: FacilitatorA11yTrace,
     onCopy: () -> Unit,
     onManageBindings: () -> Unit,
     onDelete: () -> Unit,
@@ -666,8 +747,15 @@ private fun KeyRow(
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .traceFocus(facilitatorA11yTrace, TraceScreen.KEYS, TraceFocus.KEY_ROW)
                 .combinedClickable(
-                    onClick = { menu = !menu },
+                    onClick = {
+                        menu = !menu
+                        facilitatorA11yTrace.record(
+                            TraceScreen.KEYS,
+                            if (menu) TraceEvent.KEY_ACTIONS_EXPANDED else TraceEvent.KEY_ACTIONS_COLLAPSED,
+                        )
+                    },
                     onLongClick = onCopy,
                     role = Role.Button,
                     onClickLabel = if (menu) "Hide actions for ${key.name}" else "Show actions for ${key.name}",
@@ -705,16 +793,38 @@ private fun KeyRow(
         if (menu) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(
-                    onClick = { menu = false; onCopy() },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier =
+                        Modifier.traceFocus(facilitatorA11yTrace, TraceScreen.KEYS, TraceFocus.KEY_COPY)
+                            .fillMaxWidth().heightIn(min = 48.dp),
+                    onClick = {
+                        facilitatorA11yTrace.record(TraceScreen.KEYS, TraceEvent.KEY_ACTION_ACTIVATED, TraceFocus.KEY_COPY)
+                        menu = false
+                        onCopy()
+                    },
                 ) { Text("Copy public key for ${key.name}") }
                 TextButton(
-                    onClick = { menu = false; onManageBindings() },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier =
+                        Modifier.traceFocus(facilitatorA11yTrace, TraceScreen.KEYS, TraceFocus.KEY_BINDINGS)
+                            .fillMaxWidth().heightIn(min = 48.dp),
+                    onClick = {
+                        facilitatorA11yTrace.record(
+                            TraceScreen.KEYS,
+                            TraceEvent.KEY_ACTION_ACTIVATED,
+                            TraceFocus.KEY_BINDINGS,
+                        )
+                        menu = false
+                        onManageBindings()
+                    },
                 ) { Text("Manage destination bindings for ${key.name}") }
                 TextButton(
-                    onClick = { menu = false; onDelete() },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier =
+                        Modifier.traceFocus(facilitatorA11yTrace, TraceScreen.KEYS, TraceFocus.KEY_DELETE)
+                            .fillMaxWidth().heightIn(min = 48.dp),
+                    onClick = {
+                        facilitatorA11yTrace.record(TraceScreen.KEYS, TraceEvent.KEY_ACTION_ACTIVATED, TraceFocus.KEY_DELETE)
+                        menu = false
+                        onDelete()
+                    },
                 ) { Text("Delete key ${key.name}") }
             }
         }
