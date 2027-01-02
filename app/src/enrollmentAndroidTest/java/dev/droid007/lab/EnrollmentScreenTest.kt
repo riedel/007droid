@@ -51,6 +51,13 @@ class EnrollmentScreenTest {
     @Test
     fun globalMenuContainsConfigActionsAndSelectedScheme() {
         compose.onNodeWithContentDescription("Global menu").performClick()
+        val initialScheme =
+            listOf("System", "Light", "Dark", "AMOLED").firstOrNull { scheme ->
+                runCatching { compose.onNodeWithText("$scheme color scheme").assertIsSelected() }.isSuccess
+            } ?: error("No color scheme was selected")
+        compose
+            .onNodeWithContentDescription("Global menu. Import or export configuration, or choose a color scheme.")
+            .assertIsDisplayed()
         compose.onNodeWithText("Import configuration").assertIsDisplayed()
         compose.onNodeWithText("Export configuration").assertIsDisplayed()
         compose.onNodeWithText("System color scheme").assertIsDisplayed()
@@ -59,6 +66,7 @@ class EnrollmentScreenTest {
         compose.onNodeWithText("Light color scheme").performClick()
         compose.onNodeWithContentDescription("Global menu").performClick()
         compose.onNodeWithText("Light color scheme").assertIsSelected()
+        compose.onNodeWithText("$initialScheme color scheme").performClick()
     }
 
     @Test

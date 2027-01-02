@@ -6,6 +6,8 @@ Use the [task sessions and full transcripts](usability-sessions.md) for the stop
 
 On 2026-12-31, `devenv --no-tui --profile waydroid shell -- waydroid-check` verified Android 13 at `192.168.240.112:5555`, with official Google TalkBack `17.2.0.1032531236`. The latest run used `94d1c6b` with local `EnrollmentScreen.kt` blob `ce991262669ac7400cd0229f8125e081034db047`, `EnrollmentActivity.kt` blob `70cf6ddd6f79c4768a600afed5e08fd069f0bf24`, and `EnrollmentScreenTest.kt` blob `bbc367d2990b04fe42eda55be5ee66c7971b1d80`; the enrollment build was reinstalled with `install -r` before the final session. The guest was rebooted during preflight after a SurfaceFlinger crash in a discarded attempt; the final clean session ran after TalkBack was re-enabled.
 
+On 2027-01-02, the configured debug app was rebuilt from `ea5706b` and updated in place with the repository's pinned `devenv` and Waydroid workflow; app data was preserved. The guest ran Android 13 with Google TalkBack 17.2 and eSpeak selected. A fresh simulated participant used the keyboard-only recorder and stopped at the first unclear transition. Raw recorder output and artifact/device identifiers remain local.
+
 | Launcher | Artifact | SHA-256 |
 |---|---|---|
 | `dev.droid007` | `app/build/outputs/apk/debug/app-debug.apk` | `75ae264fcb5834d9d10e66af80c75c4cad2b5fde185282a9d5438e5b3a314e4f` |
@@ -40,6 +42,7 @@ The tests supply expected outcomes. Replace each test's `performClick()` and `pe
 
 | Route | Expected observation | Source |
 |---|---|---|
+| Home → Global menu → close | Opening announces the menu and its available import, export, and color-scheme actions; actions are keyboard reachable, and dismissal returns focus safely. | [EnrollmentScreen.kt:186–195, 340–397][enroll] |
 | Demo home → theme → restore → each key | Named controls; selected account matches the prompt. Listen on entry for “Review request …” and identity. | [ApprovalScreenTest:41–89][ui] |
 | Lab server → Back | Request denied; recent activity names Lab server; no decision buttons remain. | [ApprovalScreenTest:81–89][ui] |
 | New sample → Approve once; separate sample → Deny | Exactly one terminal outcome per request. Recheck focus on return; repeated input cannot reverse a decision. | [ApprovalScreenTest:91–99][ui], [ApprovalModelTest:12–31][model] |
