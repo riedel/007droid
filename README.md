@@ -46,7 +46,7 @@ A compromised phone or Android system can undermine either protection.
 
 If the connection drops during approval, the controller cancels the pending decision. Reconnect and start a fresh sign-in. Model tests cover request expiry and replacement, but there is no end-to-end live-tunnel-loss test.
 
-Protocol/model tests cover host-bound destination and username checks, one-signature behavior, and approval expiry. Android-backed tests cover Keystore non-exportability and encrypted software-key export; CI assembles those tests but does not run them. No current test proves a live workstation host-key handshake or physical StrongBox behavior. See the [architecture map’s test evidence and limits](docs/architecture.md#invariants-and-evidence).
+Protocol/model tests cover host-bound destination and username checks, one-signature behavior, approval expiry, and acceptance/rejection of the pinned SSH endpoint key. Android-backed tests cover Keystore non-exportability and encrypted software-key export; CI assembles those tests but does not run them. There is no live workstation handshake/tunnel test or physical StrongBox test. See the [architecture map’s test evidence and limits](docs/architecture.md#invariants-and-evidence).
 
 ## Keep control of your keys
 

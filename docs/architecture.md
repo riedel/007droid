@@ -95,8 +95,9 @@ The observable contract is covered in part by
 [`LabAgentTest`](../app/src/labTest/java/dev/droid007/lab/LabAgentTest.kt), and
 [`LabTransportTest`](../app/src/labTest/java/dev/droid007/lab/LabTransportTest.kt).
 These tests exercise model/protocol behavior; they are not a live workstation
-or end-to-end network test. `LabTransportTest` checks forwarded-socket frame
-parsing, not acceptance/rejection of a workstation host-key handshake.
+or end-to-end network test. `LabTransportTest` checks that the enrolled SSH
+endpoint pin accepts the matching key and rejects a different key, plus
+forwarded-socket frame parsing; it does not exercise a live handshake.
 
 ### Connection loss while approval is open
 
@@ -137,7 +138,7 @@ Keystore-key generation when an imported key lacks software private material.
 | A signature requires a host-bound request using the selected key and satisfying any configured destination/username bindings. Empty bindings accept any live host-bound destination, not an arbitrary unbound request. | `LabAgent.bind` / `signRequest` / `resolveDestination` | `LabAgentTest.destinationBindingsMatchPinnedHostKeyAndOptionalUsername`, `emptyDestinationBindingsAreUnrestrictedButShowLiveFingerprintAndUsername`, `rejectsAlteredUsernameSessionDestinationAndUnboundAuthentication`, and `signsTheExactHostBoundPayloadOnlyOnce`. |
 | Approval is scoped to one live request ID and deadline; signing consumes one accepted request. | `ApprovalModel`; controller decision coordination; `LabAgent.sign` | `ApprovalModelTest` covers replacement, terminal decisions, and deadline behavior; `LabAgentTest.signsTheExactHostBoundPayloadOnlyOnce` verifies one signature. There is no end-to-end UI-approval-to-SSH-signing test. |
 | Losing a connection denies pending decisions; reconnection needs a new request. | `EnrollmentController.disconnect` and `confirm` | Code path is implemented; model and protocol tests cover adjacent lifecycle rules, but do not simulate a live tunnel loss end-to-end. |
-| Workstation transport and destination signing identities are distinct; workstation connection uses the saved host-key pin. | `EnrollmentStore` profiles and `LabTransport.connect` | `LabTransportTest` checks socket-frame parsing only; host-key acceptance/rejection and live workstation deployment have no integration test yet. |
+| Workstation transport and destination signing identities are distinct; workstation connection uses the saved host-key pin. | `EnrollmentStore` profiles and `LabTransport.connect` | `LabTransportTest.workstationHostKeyPinAcceptsOnlyTheMatchingKey` checks the same verifier used by `connect`; no live SSH handshake or workstation deployment test exists. |
 | Android Keystore signing keys are non-exportable through the app and do not require per-signature user authentication. | `EnrollmentStore.generateKeystoreKey` and export paths | `EnrollmentStoreTest.keystoreProfilesPersistAndDeletionRevokesAndRemovesAliases` checks both absent encoded private-key bytes and `KeyInfo.isUserAuthenticationRequired == false`. StrongBox selection and physical hardware behavior are not guaranteed. |
 | Software private material is portable only in a password-protected bundle and is wrapped at rest with Android Keystore. | `EnrollmentConfigCodec` / `EnrollmentStore` | `EnrollmentConfigTest.softwarePrivateMaterialCanOnlyTravelInsideAnEncryptedBundle` and `EnrollmentStoreTest.exportableSoftwareKeyIsWrappedAndOnlyPortableInPasswordProtectedConfig`. |
 | Caller context cannot replace host-key/session verification. | `LabAgent` and `VerifiedIdentity` construction | Protocol tests cover destination binding. No optional helper context path is implemented here. |

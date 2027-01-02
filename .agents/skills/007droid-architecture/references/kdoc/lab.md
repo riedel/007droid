@@ -959,3 +959,8 @@ The open packet's remaining fields are the socket path and OpenSSH's reserved st
 internal fun parseSshEndpoint(value: String): Pair<String, Int>
 Parses `host[:port]` and bracketed IPv6 endpoints; unbracketed IPv6 is treated as a host.
 Uses port 22 when no port is supplied.
+
+## pinnedHostKeyVerifier
+
+internal fun pinnedHostKeyVerifier(fingerprint: String): HostKeyVerifier
+Builds the fingerprint verifier used for an enrolled SSH endpoint.
