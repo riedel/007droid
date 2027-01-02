@@ -41,6 +41,7 @@ jobs:
           devenv --no-tui shell -- ./gradlew
           :app:testDebugUnitTest
           :app:assembleDebug
+          :app:verifyDebugThirdPartyLicenseNotices
 
       - name: Prepare the release artifact
         shell: bash

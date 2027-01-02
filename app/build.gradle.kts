@@ -1,5 +1,16 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 import org.jetbrains.dokka.gradle.formats.DokkaFormatPlugin
 import org.jetbrains.dokka.gradle.internal.InternalDokkaGradlePluginApi
+import java.util.zip.ZipFile
 
 buildscript {
     if (providers.gradleProperty("enableHotSwan").orNull == "true") {
@@ -16,6 +27,71 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.dokka)
+    alias(libs.plugins.dependency.license.report)
+}
+
+licenseReport {
+    generateCsvReport = false
+    generateHtmlReport = false
+    generateJsonReport = false
+    generateJsonFullReport = true
+    generateTextReport = false
+    copyJsonFullReportToAssets = false
+    showVersions = true
+}
+
+abstract class GenerateThirdPartyLicenseAsset : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val reportFile: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val overrideFile: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @Suppress("UNCHECKED_CAST")
+    @TaskAction
+    fun generate() {
+        val source = reportFile.get().asFile
+        val report = JsonSlurper().parse(source) as MutableMap<String, Any?>
+        val licenseTexts =
+            report["license_texts"] as? MutableMap<String, String>
+                ?: error("$source has no bundled license texts")
+        val dependencies =
+            report["dependencies"] as? List<MutableMap<String, Any?>>
+                ?: error("$source has no dependency list")
+        val overrides =
+            JsonSlurper().parse(overrideFile.get().asFile) as Map<String, Map<String, String>>
+        val usedOverrides = mutableSetOf<String>()
+
+        dependencies.forEach { dependency ->
+            val licenses = dependency["licenses"] as? List<MutableMap<String, Any?>> ?: return@forEach
+            licenses.forEach { license ->
+                val licenseName = license["license"]?.toString().orEmpty()
+                if (license["license_key"] == null) {
+                    val override =
+                        overrides[licenseName]
+                            ?: error("No full license text override for '$licenseName' in ${dependency["dependency"]}")
+                    val key = override["key"] ?: error("License override '$licenseName' has no key")
+                    val text = override["text"] ?: error("License override '$licenseName' has no text")
+                    licenseTexts[key] = text
+                    license["license_key"] = key
+                    override["url"]?.let { license["license_url"] = it }
+                    usedOverrides += licenseName
+                }
+            }
+        }
+        check(usedOverrides == overrides.keys) {
+            "Stale or unused third-party license overrides: ${(overrides.keys - usedOverrides).joinToString()}"
+        }
+
+        val outputFile = outputDirectory.file("open_source_licenses.full.json").get().asFile
+        outputFile.parentFile.mkdirs()
+        outputFile.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(report)) + "\n")
+    }
 }
 
 // Dokka's optional GitHub-Flavored Markdown renderer is experimental; pin it
@@ -315,4 +391,116 @@ dependencies {
     androidTestImplementation(libs.test.ext.junit)
     implementation(libs.sshj)
     implementation(libs.bcprov)
+}
+
+fun validateThirdPartyLicenseReport(
+    contents: String,
+    source: String,
+) {
+    val report =
+        JsonSlurper().parseText(contents) as? Map<*, *>
+            ?: error("$source is not a JSON object")
+    val licenseTexts =
+        report["license_texts"] as? Map<*, *>
+            ?: error("$source has no bundled license texts")
+    val dependencies =
+        report["dependencies"] as? List<*>
+            ?: error("$source has no dependency list")
+    check(dependencies.isNotEmpty()) { "$source contains no dependencies" }
+
+    val missing =
+        dependencies.flatMap { rawDependency ->
+            val dependency =
+                rawDependency as? Map<*, *>
+                    ?: error("$source contains an invalid dependency entry")
+            val coordinate = dependency["dependency"]?.toString() ?: "<unknown dependency>"
+            val licenses = dependency["licenses"] as? List<*>
+            if (licenses.isNullOrEmpty()) {
+                listOf("$coordinate (no license metadata)")
+            } else {
+                licenses.mapNotNull { rawLicense ->
+                    val license =
+                        rawLicense as? Map<*, *>
+                            ?: error("$source contains an invalid license entry for $coordinate")
+                    val name = license["license"]?.toString().orEmpty()
+                    val key = license["license_key"]?.toString()
+                    if (name.isBlank() || key == null || (licenseTexts[key] as? String).isNullOrBlank()) {
+                        "$coordinate (${name.ifBlank { "unnamed license" }}; no bundled full text)"
+                    } else {
+                        null
+                    }
+                }
+            }
+        }
+    check(missing.isEmpty()) {
+        "$source has dependencies without license metadata or bundled license text:\n${missing.joinToString("\n")}"
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val variantName = variant.name
+    if (variantName == "debug" || variantName == "release") {
+        val capitalizedVariant = variantName.replaceFirstChar(Char::uppercase)
+        val reportAssetName = "open_source_licenses.full.json"
+        val licenseReportFile = layout.buildDirectory.file("reports/licenses/license${capitalizedVariant}Report.full.json")
+        val licenseOverrideFile = rootProject.layout.projectDirectory.file("config/third-party-license-overrides.json")
+        val generateAsset =
+            tasks.register<GenerateThirdPartyLicenseAsset>("generate${capitalizedVariant}ThirdPartyLicenseAsset") {
+                group = "verification"
+                description = "Adds reviewed, complete third-party license text to the $variantName asset report."
+                dependsOn("license${capitalizedVariant}Report")
+                reportFile.set(licenseReportFile)
+                overrideFile.set(licenseOverrideFile)
+                outputDirectory.set(layout.buildDirectory.dir("generated/third-party-licenses/$variantName/assets"))
+            }
+        variant.sources.assets?.addGeneratedSourceDirectory(generateAsset, GenerateThirdPartyLicenseAsset::outputDirectory)
+
+        if (variantName == "release") {
+            tasks.configureEach {
+                if (name == "licenseReleaseReport") {
+                    // The license plugin assigns both variant reports the same output directory.
+                    // Finish the debug consumer before the release report writes there.
+                    mustRunAfter("licenseDebugReport", "generateDebugThirdPartyLicenseAsset")
+                }
+            }
+        }
+
+        tasks.register("verify${capitalizedVariant}ThirdPartyLicenseNotices") {
+            group = "verification"
+            description = "Checks the $variantName APK contains complete third-party license notices for its runtime dependencies."
+            dependsOn(generateAsset, "assemble$capitalizedVariant")
+
+            doLast {
+                val generatedAssetFile =
+                    generateAsset
+                        .get()
+                        .outputDirectory
+                        .file(reportAssetName)
+                        .get()
+                        .asFile
+                check(generatedAssetFile.isFile) {
+                    "The $variantName third-party license report was not generated at $generatedAssetFile"
+                }
+                validateThirdPartyLicenseReport(generatedAssetFile.readText(), generatedAssetFile.toString())
+
+                val apkOutputDirectory =
+                    layout.buildDirectory
+                        .dir("outputs/apk/$variantName")
+                        .get()
+                        .asFile
+                val apkFile =
+                    listOf("app-$variantName.apk", "app-$variantName-unsigned.apk")
+                        .map(apkOutputDirectory::resolve)
+                        .firstOrNull { it.isFile }
+                        ?: error("The $variantName APK was not built under $apkOutputDirectory")
+                ZipFile(apkFile).use { apk ->
+                    val entry =
+                        apk.getEntry("assets/$reportAssetName")
+                            ?: error("$apkFile does not contain assets/$reportAssetName")
+                    val bundledReport = apk.getInputStream(entry).bufferedReader().use { it.readText() }
+                    validateThirdPartyLicenseReport(bundledReport, "$apkFile:assets/$reportAssetName")
+                }
+            }
+        }
+    }
 }

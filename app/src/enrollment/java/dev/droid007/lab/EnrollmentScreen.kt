@@ -75,6 +75,7 @@ import dev.droid007.approval.AppThemeMode
 import dev.droid007.approval.Glyph
 import dev.droid007.approval.Mark
 import dev.droid007.approval.Panel
+import dev.droid007.BuildConfig
 import java.io.ByteArrayOutputStream
 import java.text.DateFormat
 import java.util.Date
@@ -125,6 +126,8 @@ internal fun EnrollmentHome(
         else -> null
     }
     var globalMenuExpanded by remember { mutableStateOf(false) }
+    var showThirdPartyLicenses by rememberSaveable { mutableStateOf(false) }
+    var showFeedbackNotice by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(traceScreen) {
         facilitatorA11yTrace.record(traceScreen, TraceEvent.SCREEN_SHOWN)
     }
@@ -412,6 +415,28 @@ internal fun EnrollmentHome(
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) { Text("Export configuration") }
+                    TextButton(
+                        onClick = {
+                            globalMenuExpanded = false
+                            showThirdPartyLicenses = true
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Third-party licences") }
+                    TextButton(
+                        onClick = {
+                            globalMenuExpanded = false
+                            runCatching { openExternalUri(context, documentationUri()) }
+                                .onFailure { configError = "Could not open the 007droid documentation." }
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Documentation") }
+                    TextButton(
+                        onClick = {
+                            globalMenuExpanded = false
+                            showFeedbackNotice = true
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Report feedback") }
                     Text(
                         "Color scheme",
                         Modifier.padding(top = 8.dp).semantics { heading() },
@@ -445,6 +470,34 @@ internal fun EnrollmentHome(
             },
             confirmButton = {
                 TextButton(onClick = { globalMenuExpanded = false }) { Text("Close menu") }
+            },
+        )
+    }
+    if (showThirdPartyLicenses) {
+        ThirdPartyLicensesDialog(onDismiss = { showThirdPartyLicenses = false })
+    }
+    if (showFeedbackNotice) {
+        AlertDialog(
+            onDismissRequest = { showFeedbackNotice = false },
+            title = { Text("Report feedback") },
+            text = {
+                Text(
+                    "The app will open a GitHub issue form with only the installed app version prefilled. " +
+                        "It will not attach device identifiers, keys, hostnames, or logs. GitHub requires sign-in to submit an issue and may associate it with your account.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showFeedbackNotice = false
+                        runCatching {
+                            openExternalUri(context, feedbackIssueUri(BuildConfig.VERSION_NAME))
+                        }.onFailure { configError = "Could not open the GitHub feedback form." }
+                    },
+                ) { Text("Continue to GitHub") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFeedbackNotice = false }) { Text("Cancel") }
             },
         )
     }
