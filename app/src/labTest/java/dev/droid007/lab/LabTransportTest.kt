@@ -1,6 +1,5 @@
 package dev.droid007.lab
 
-import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.common.Buffer
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -47,7 +46,13 @@ class LabTransportTest {
                     MessageDigest.getInstance("SHA-256").digest(hostBlob),
                 )
 
-        assertTrue(DefaultConfig().keyAlgorithms.any { it.name == "ecdsa-sha2-nistp384" })
+        val offeredHostKeyAlgorithms = hostKeyDiscoveryConfig().keyAlgorithms.map { it.name }
+        assertTrue(offeredHostKeyAlgorithms.contains("ssh-ed25519"))
+        assertTrue(offeredHostKeyAlgorithms.contains("ecdsa-sha2-nistp256"))
+        assertTrue(offeredHostKeyAlgorithms.contains("ecdsa-sha2-nistp384"))
+        assertTrue(offeredHostKeyAlgorithms.contains("ecdsa-sha2-nistp521"))
+        assertTrue(offeredHostKeyAlgorithms.contains("rsa-sha2-256"))
+        assertTrue(offeredHostKeyAlgorithms.contains("rsa-sha2-512"))
         assertTrue(pinnedHostKeyVerifier(fingerprint).verify("server-label", 22, enrolledHostKey))
         assertFalse(pinnedHostKeyVerifier(fingerprint).verify("server-label", 22, differentHostKey))
     }
